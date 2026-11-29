@@ -22,6 +22,11 @@ minor bump may break you.
 
 ### fixed
 
+- **`/web` on the `--web` page draws its QR code as a picture**, black on white with the quiet
+  zone of two modules the terminal keeps. It was text made of block characters, which a camera could not always
+  read: the rows had gaps under the page's line height, the blocks could come from a fallback font
+  of another width, a narrow screen wrapped the lines, and the light theme drew the code reversed.
+  The page decodes the lines back into the code, so the session sends what it always did.
 - **An attached file shows up in the `--web` page's chat when it is attached**, rather than at the
   next rebuild of the chat. A note added with `/note` or by the model does too.
 

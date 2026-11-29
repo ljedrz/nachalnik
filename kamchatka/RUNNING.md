@@ -234,7 +234,8 @@ $ kamchatka --web 192.168.1.5:8080 -m qwen3-coder
 
 A phone on the same network can open the printed address, `http://192.168.1.5:8080/<key>`, or scan
 the QR code printed below it. The screen covers both as it opens, so with a screen the code is shown
-in a panel when the session starts, and `/web` shows it again. But every other device on the network
+in a panel when the session starts, and `/web` shows it again. `/web` typed on the page shows the
+code there too, so a phone can scan it off a laptop's screen. But every other device on the network
 that learns the address can open it, and can read it from the traffic: whoever has it can control
 the session, including running shell commands as you. kamchatka warns about this at startup and in
 each session. Host names, `0.0.0.0` and public addresses are refused. On a network you do not trust,
