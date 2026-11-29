@@ -5,6 +5,26 @@ All notable changes to this crate are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) - with the usual pre-1.0 caveat that a
 minor bump may break you.
 
+## [unreleased]
+
+### added
+
+- **The `--web` page attaches files from the device it runs on.** The **attach** button left of
+  the prompt picks files, and a file dropped on the prompt or pasted into the box is attached too.
+  What is in the box is asked about them, as `/attach report.pdf what is wrong with this?` asks.
+  `/attach` reads a path on the session's machine, so until now the page could only attach files
+  already there. A client sends the new `Command::Upload`, which carries the file's name and its
+  contents in base64. The session builds the item with the new `App::upload` the way `/attach`
+  does, and refuses it in the same cases: during a turn, or over 16 MB. The item is labelled `<name> (uploaded)`, so the model does not
+  take it for a path it can read. The page posts a file to a new `/upload` route, which takes a
+  body of up to 23 MB; every other command is still refused at a megabyte. `attach::MOST`, the
+  16 MB limit, is now public, and the page refuses a larger file before sending it.
+
+### fixed
+
+- **An attached file shows up in the `--web` page's chat when it is attached**, rather than at the
+  next rebuild of the chat. A note added with `/note` or by the model does too.
+
 ## [0.24.0] - 2026-11-26
 
 ### breaking

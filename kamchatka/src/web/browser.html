@@ -131,6 +131,8 @@
   #fonts label { display: flex; flex-direction: column; gap: 4px; }
   #fonts label.toggle { flex-direction: row; align-items: center; }
   #send.stop { border-color: var(--bad); color: var(--bad); }
+  /* a file held over the prompt, which is where letting go of it attaches it */
+  #prompt.dropping textarea { border-style: dashed; border-color: var(--fg); }
   /* note: `min-height: 0` because a flex item will not shrink below its content without it, and
      the log is the one thing here that must: when the box grows to three lines the room comes out
      of the conversation, never out of the footer, which is the half of the page somebody is
@@ -429,6 +431,11 @@
     <!-- sends `/continue`; shown only while a turn is paused at its request budget, see `offer`.
          Left of the prompt rather than beside `send`, so it is the first thing seen -->
     <button id="continue" type="button" title="carry on the paused turn, as /continue does" hidden>continue</button>
+    <!-- a file from this device, as `/attach` attaches one from the session's machine; see
+         `upload` -->
+    <button id="file" type="button"
+            title="attach a file from this device, and ask what is in the box about it; a file dropped on the box or pasted into it is attached too">attach</button>
+    <input id="picked" type="file" multiple hidden>
     <textarea id="line" rows="1" placeholder="ask for something, or /help" autocomplete="off"></textarea>
     <!-- `stop` while a turn runs and the box is empty; see `button` -->
     <button id="send" type="submit">send</button>
@@ -607,9 +614,9 @@ function clipped(el, l) {
  * response is thrown away makes a 409, a 502 and a dead network all look like a command that
  * worked, with the typed line gone off the screen.
  */
-async function send(command) {
+async function send(command, route = "do") {
   try {
-    const answer = await fetch(`${ROOT}do?tab=${tab}`, {
+    const answer = await fetch(`${ROOT}${route}?tab=${tab}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(command),
@@ -2036,6 +2043,104 @@ line.addEventListener("input", () => {
 });
 
 /**
+ * The most the session attaches, which is `attach::MOST` on the other side of the relay.
+ *
+ * note: a copy, so that a file the session would refuse is refused here, before somebody waits for
+ * it to go up a phone's connection only to be told no. Spelled out, as `MAX_LINE` is, so that
+ * `tests/remote/refused.rs` can hold it to the Rust one by reading it.
+ */
+const MOST_FILE = 16777216;
+
+/**
+ * Sends files from this device to be attached, and asks what is in the box about them.
+ *
+ * note: the question goes with the last file, so the turn it starts has all of them. Sent with the
+ * first, it would start a turn the rest are refused by, as `/attach` is refused during a turn.
+ *
+ * note: refused here while a turn runs, which the session would refuse too, so that a file is not
+ * sent only to be turned away and the question is not taken out of the box for nothing. A line
+ * starting with `/` is a command and not a question, so it stays where it is.
+ */
+async function upload(files) {
+  if (!files.length) return;
+  if (turning) {
+    say("error", "attach: not while a turn is running; stop it or let it finish, and attach again");
+    return;
+  }
+  const big = files.find((file) => file.size > MOST_FILE);
+  if (big) {
+    const mb = (bytes) => Math.ceil(bytes / (1024 * 1024));
+    say("error", `attach: ${big.name} is ${mb(big.size)} MB, and the session attaches nothing over ${mb(MOST_FILE)} MB`);
+    return;
+  }
+  const text = line.value.trim();
+  const asked = text.startsWith("/") ? "" : text;
+  if (asked) {
+    line.value = "";
+    line.style.height = "auto";
+    button();
+  }
+  for (const [at, file] of files.entries()) {
+    let data;
+    try {
+      data = await base64(file);
+    } catch (e) {
+      say("error", `attach: could not read ${file.name}: ${e.message}`);
+      break;
+    }
+    const last = at === files.length - 1;
+    const command = { do: "upload", name: file.name, data, asked: last ? asked : "" };
+    if (!(await send(command, "upload"))) {
+      if (asked && !line.value) line.value = asked;
+      break;
+    }
+  }
+}
+
+/** A file's contents in base64, which is how the session takes them. */
+function base64(file) {
+  return new Promise((done, failed) => {
+    const reader = new FileReader();
+    // a data address: everything after the first comma is the base64
+    reader.onload = () => done(String(reader.result).split(",", 2)[1] ?? "");
+    reader.onerror = () => failed(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+const picked = document.getElementById("picked");
+document.getElementById("file").onclick = () => picked.click();
+picked.onchange = () => {
+  const files = [...picked.files];
+  // cleared, so that picking the same file again is a change and attaches it again
+  picked.value = "";
+  upload(files);
+};
+// a file dropped on the prompt or pasted into the box. Only files are taken over: text dropped or
+// pasted goes into the box as it always has
+const carrying = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+prompt.addEventListener("dragover", (e) => {
+  if (!carrying(e)) return;
+  e.preventDefault();
+  prompt.classList.add("dropping");
+});
+prompt.addEventListener("dragleave", (e) => {
+  if (!prompt.contains(e.relatedTarget)) prompt.classList.remove("dropping");
+});
+prompt.addEventListener("drop", (e) => {
+  prompt.classList.remove("dropping");
+  if (!carrying(e)) return;
+  e.preventDefault();
+  upload([...e.dataTransfer.files]);
+});
+line.addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files ?? [])];
+  if (!files.length) return;
+  e.preventDefault();
+  upload(files);
+});
+
+/**
  * Stops the running turn, as `esc` and `/stop` do at the terminal: whatever arrived is kept.
  *
  * note: `interrupt` rather than a `/stop` line, because that is the command for it and has been in
@@ -2281,6 +2386,11 @@ function happened(e) {
       // record says an item exists and not one word of what it holds, which is where `inspect`
       // earns its place
       if (e.kind === "user_message" && !claim(e.id)) inspect(e.id, "user");
+      // note: a reference - a file attached here, at the terminal or from somewhere else, or a
+      // note - has a line in the chat that the session works out from the item, and this page
+      // cannot. Without asking, an attached file showed up only on the next rebuild, so the person
+      // who attached it saw nothing happen
+      if (e.kind === "reference") restale();
       break;
     // a request is on its way, so whatever arrives next belongs to it and nothing before it does
     case "model.requested": open = answer = null; streaming = true; doing("waiting"); break;

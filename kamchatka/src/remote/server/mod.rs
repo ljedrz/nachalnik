@@ -1317,6 +1317,18 @@ async fn apply(app: &mut App, command: Command) -> Option<Message> {
                 },
             },
         ),
+        // note: answered as a submitted line is, because it is `/attach` for a file the session
+        // cannot read for itself: what it says goes to every client, and the reply says only that
+        // it ran
+        Command::Upload { name, data, asked } => {
+            let reply = app.upload(&name, &data, &asked);
+
+            Some(Message::Replied {
+                did: reply.did,
+                page: None,
+                busy: app.working(),
+            })
+        }
         // note: refused here and at the two line drivers, because the protocol is open to any
         // client and a blank line handed to `App::submit` is a message: an empty turn sent to the
         // model, and a request some endpoints refuse outright
@@ -1637,6 +1649,7 @@ fn name(command: &Command) -> &'static str {
         Command::Rule { .. } => "rule",
         Command::Revise { .. } => "revise",
         Command::ReviseReasoning { .. } => "revise_reasoning",
+        Command::Upload { .. } => "upload",
         Command::Unknown => "unknown",
     }
 }

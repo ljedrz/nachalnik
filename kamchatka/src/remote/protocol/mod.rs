@@ -183,6 +183,28 @@ pub enum Command {
         /// What it should hold now.
         text: String,
     },
+    /// Attach a file from the client's machine, as `/attach` attaches one from the session's.
+    ///
+    /// note: its own command rather than a [`Command::Submit`] line, because `/attach` reads a path
+    /// on the machine the session runs on, and the file is somewhere else. The bytes have to travel,
+    /// and a slash command cannot carry them. The session builds the item the way `/attach` does,
+    /// refuses it at the same moments, and answers with [`Message::Replied`], so what it says about
+    /// the file reaches every client as `/attach`'s lines do. See [`crate::app::App::upload`].
+    ///
+    /// note: the file goes in whole, as base64, in the one frame. The limit on what the session
+    /// attaches is 16 MB, which is about 21.3 MB encoded, under [`MAX_LINE`]. The session refuses
+    /// a larger file and says why; the wire does not cut it off.
+    Upload {
+        /// What the file is called on the client's machine. Only the last part of a path is kept,
+        /// and the extension decides the media type, as it does for `/attach`.
+        name: String,
+        /// The file's contents, in standard base64 with padding.
+        data: String,
+        /// What to ask about it, as `/attach report.pdf what is wrong with this?` asks; empty asks
+        /// nothing.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        asked: String,
+    },
     /// Tell the policy what to answer about one row of the permissions tab from here on.
     ///
     /// note: a command of its own rather than [`Command::Submit`] of a line, as [`Command::Cycle`]

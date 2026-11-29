@@ -22,7 +22,7 @@ use serde_json::json;
 /// endpoints accept. Without the cap, a mistyped path at a video file builds a request nothing will
 /// take, spends a minute uploading it, and leaves a session log that cannot be written. Refusing
 /// costs a sentence.
-const MOST: u64 = 16 * 1024 * 1024;
+pub const MOST: u64 = 16 * 1024 * 1024;
 
 /// What this program is prepared to call a file, by extension.
 ///
@@ -75,15 +75,6 @@ fn media_type(path: &str) -> Option<&'static str> {
 /// costs the model nothing: a document followed by the path it came from reads as a caption.
 pub fn attached(path: &str) -> Result<ContextItem> {
     let bytes = contents(path)?;
-
-    let Some(media_type) = media_type(path) else {
-        // read as text, and the conversion's own error when the file is not text: `TYPES` is the
-        // list of things that is not an error for
-        let content = String::from_utf8(bytes).with_context(|| format!("could not read {path}"))?;
-
-        return Ok(ContextItem::file(path, content));
-    };
-
     // note: use `name`, not the whole path, because the attachment part of the conventional dialect
     // treats `filename` as a label, not a location on this machine. See `Blob::meta`: nothing in
     // the runtime knows this key
@@ -91,13 +82,87 @@ pub fn attached(path: &str) -> Result<ContextItem> {
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or(path);
+
+    built(path, name, bytes, format!("(attached from {path})"))
+}
+
+/// Builds the context item for a file a client sent, as [`attached`] does for one on this machine.
+///
+/// `name` is what the client called the file and `data` is its contents in standard base64.
+///
+/// note: the label says the file was uploaded, because the model has a filesystem tool and a label
+/// that looks like a path is one it will try to read. The file is not on this machine, and a `read`
+/// that fails is a turn spent finding that out. For the same reason only the last part of the name
+/// is kept: a client may send a whole path, and it is a path on the client's machine.
+///
+/// note: the size is checked on the encoded text before it is decoded, so a client sending a
+/// hundred megabytes does not get them decoded only to be refused.
+pub fn uploaded(name: &str, data: &str) -> Result<ContextItem> {
+    let name = upload_name(name);
+    let too_large = |bytes: u64| {
+        anyhow::anyhow!(
+            "{name} is {} MB, and this will not attach anything over {} MB: what goes on the wire \
+             is a third larger again, and no endpoint here would take it",
+            bytes.div_ceil(1024 * 1024),
+            MOST / (1024 * 1024),
+        )
+    };
+    // three bytes to four characters, and a little over for padding and a stray newline
+    let encoded = data.len() as u64;
+    if encoded / 4 * 3 > MOST + 3 {
+        return Err(too_large(encoded / 4 * 3));
+    }
+    let bytes = STANDARD
+        .decode(data.trim())
+        .with_context(|| format!("{name} did not arrive as base64"))?;
+    if bytes.len() as u64 > MOST {
+        return Err(too_large(bytes.len() as u64));
+    }
+    let label = format!("{name} (uploaded)");
+    let caption = format!("(uploaded by a client as {name}; it is not a file on this machine)");
+
+    built(&label, &name, bytes, caption)
+}
+
+/// The name an uploaded file goes by: the last part of what the client sent, on one line.
+///
+/// note: a name with nothing left in it is called `upload`, because a label has to say something
+/// and the chat line for the item starts with it.
+fn upload_name(sent: &str) -> String {
+    let last = sent.rsplit(['/', '\\']).next().unwrap_or(sent);
+    let name: String = last
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(200)
+        .collect();
+
+    match name.trim() {
+        "" => "upload".to_owned(),
+        name => name.to_owned(),
+    }
+}
+
+/// The item for a file's bytes: text as text, or the bytes with a caption after them.
+///
+/// `label` names the item, `name` is what the file is called, which decides its media type and
+/// travels with the payload, and `caption` is the sentence that follows the payload.
+fn built(label: &str, name: &str, bytes: Vec<u8>, caption: String) -> Result<ContextItem> {
+    let Some(media_type) = media_type(name) else {
+        // read as text, and the conversion's own error when the file is not text: `TYPES` is the
+        // list of things that is not an error for
+        let content =
+            String::from_utf8(bytes).with_context(|| format!("could not read {label}"))?;
+
+        return Ok(ContextItem::file(label, content));
+    };
+
     let blob = Blob::new(media_type, STANDARD.encode(&bytes)).with_meta(json!({ "name": name }));
 
     Ok(ContextItem::file(
-        path,
+        label,
         Content::blocks([
             Block::text(Content::Blob(blob.into())),
-            Block::text(Content::text(format!("(attached from {path})"))),
+            Block::text(Content::text(caption)),
         ]),
     ))
 }
@@ -229,7 +294,7 @@ mod tests {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use nachalnik::{Content, ContextItem};
 
-    use super::caution;
+    use super::{MOST, caution, upload_name, uploaded};
 
     /// A picture whose bytes do not start as its type does is said with the `/exclude` that takes
     /// it out; one that does is said nothing about.
@@ -279,5 +344,30 @@ mod tests {
 
         // a type it knows no start of is the person's claim, and nothing is said
         assert_eq!(caution(&item("application/pdf", b"not a pdf")), None);
+    }
+
+    /// An uploaded file goes by the last part of the name it was sent with, on one line, and by
+    /// something even when that is empty.
+    #[test]
+    fn an_upload_goes_by_the_last_part_of_its_name() {
+        assert_eq!(upload_name("/home/somebody/notes.md"), "notes.md");
+        assert_eq!(upload_name(r"C:\Users\somebody\shot.png"), "shot.png");
+        assert_eq!(upload_name("two\nlines.txt"), "two lines.txt");
+        assert_eq!(upload_name("dir/"), "upload");
+        assert_eq!(upload_name("   "), "upload");
+    }
+
+    /// An upload larger than an attachment may be is refused before it is decoded; one exactly
+    /// that large is taken.
+    #[test]
+    fn an_upload_is_refused_over_the_most_an_attachment_may_be() {
+        let most = usize::try_from(MOST).expect("it fits");
+        let exact = STANDARD.encode(vec![0u8; most]);
+        let taken = uploaded("big.png", &exact).expect("a file exactly at the limit is attached");
+        assert_eq!(*taken.content.blobs()[0].data, *exact);
+
+        let over = STANDARD.encode(vec![0u8; most + 3]);
+        let refused = uploaded("big.png", &over).expect_err("a file over the limit is refused");
+        assert!(refused.to_string().contains("over 16 MB"), "{refused}");
     }
 }

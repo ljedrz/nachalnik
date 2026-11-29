@@ -398,6 +398,18 @@ fn the_page_knows_the_line_limit_the_session_has() {
     assert!(page.contains(&copy), "the page does not say `{copy}`");
 }
 
+/// The browser page's copy of the most a file may be is the most the session attaches.
+///
+/// note: the page refuses a larger file before sending it, so a copy that drifted lower would
+/// refuse files the session takes, and one that drifted higher would send files only to have them
+/// refused.
+#[test]
+fn the_page_knows_the_most_a_file_may_be() {
+    let page = include_str!("../../src/web/browser.html");
+    let copy = format!("const MOST_FILE = {};", kamchatka::attach::MOST);
+    assert!(page.contains(&copy), "the page does not say `{copy}`");
+}
+
 /// An address without a scheme is refused rather than guessed at.
 #[test]
 fn an_address_says_what_kind_of_thing_it_is() {

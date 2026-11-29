@@ -4,7 +4,7 @@
 use nachalnik::{ContextId, ContextItem, ContextKind, ContextState, selectors::Selector};
 
 use crate::app::{
-    App, Proposed, Speaker,
+    App, Did, Proposed, Reply, Speaker,
     text::{MID_TURN, short, thousands},
 };
 
@@ -74,8 +74,50 @@ impl App {
                 .find(|(path, _)| std::fs::metadata(path).is_ok())
                 .unwrap_or_else(|| rest.split_once(' ').unwrap_or((rest, ""))),
         };
-        let item = match crate::attach::attached(path) {
-            Ok(item) => item.because("attached at the prompt"),
+        self.put_attached(
+            crate::attach::attached(path).map(|item| item.because("attached at the prompt")),
+            asked,
+        );
+    }
+
+    /// Attaches a file a client sent, and asks about it if `asked` says anything.
+    ///
+    /// `name` is what the client called the file and `data` its contents in standard base64; see
+    /// [`crate::attach::uploaded`].
+    ///
+    /// note: `/attach` for a file that is on the client's machine rather than this one, and it
+    /// answers the same way: refusals and cautions are said, so every client and the terminal see
+    /// them, and the item gets the same chat line an attached file gets.
+    ///
+    /// note: refused while a command is still out at the endpoint, where a typed `/attach` would
+    /// be held until it came back. Holding it would put up to 16 MB in the queue of typed lines,
+    /// which only holds lines, and sending the file again a moment later costs the person little.
+    pub fn upload(&mut self, name: &str, data: &str, asked: &str) -> Reply {
+        let (from, pages) = (self.loose.len(), self.previews);
+        if self.in_flight() {
+            self.say(
+                Speaker::Error,
+                "not while a command is still out at the endpoint; send the file again when it \
+                 has come back",
+            );
+        } else if self.mid_turn() {
+            self.say(Speaker::Error, MID_TURN);
+        } else {
+            self.put_attached(
+                crate::attach::uploaded(name, data)
+                    .map(|item| item.because("uploaded from a client")),
+                asked.trim(),
+            );
+        }
+
+        self.replied(Did::Ran, from, pages)
+    }
+
+    /// Puts an attached file into the context, or says why it could not be, and then asks
+    /// `asked` if it says anything.
+    fn put_attached(&mut self, item: anyhow::Result<ContextItem>, asked: &str) {
+        let item = match item {
+            Ok(item) => item,
             // `{e:#}` for the whole chain: what could not be done, and then the operating
             // system's own account of why
             Err(e) => {

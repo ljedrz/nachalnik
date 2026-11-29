@@ -483,6 +483,9 @@ known type nor valid text is refused.
 pinning: a file given on the command line is part of the session's setup, so `-f` pins it; one
 attached at the prompt isn't pinned, and <kbd>p</kbd> pins it.
 
+`/attach` reads the file on the machine the session runs on. The `--web` page's **attach** button
+sends one from the device the page is open on instead; [RUNNING.md](RUNNING.md) has the details.
+
 **`/note` does the same with a message instead of a file.**
 
 ```text

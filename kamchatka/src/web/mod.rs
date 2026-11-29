@@ -5,7 +5,7 @@
 //! ```
 //!
 //! Browsers can't open raw TCP connections, so this serves the page over HTTP and relays each
-//! browser tab to the session as an ordinary protocol client. It has three routes and needs no
+//! browser tab to the session as an ordinary protocol client. It has four routes and needs no
 //! dependency the crate doesn't already have.
 //!
 //! # Why server-sent events
@@ -21,8 +21,10 @@
 //! everything else    ->              data: {…}     best-effort, lost if missed
 //! ```
 //!
-//! Commands go the other way as one `POST` each. A WebSocket would save a connection, but needs a
-//! handshake, frame masking and fragmentation (or a dependency), plus reconnection code.
+//! Commands go the other way as one `POST` each, to `/do`, or to `/upload` for a file from the
+//! browser's device, which is the one command allowed a body larger than a megabyte. A WebSocket
+//! would save a connection, but needs a handshake, frame masking and fragmentation (or a
+//! dependency), plus reconnection code.
 //!
 //! # Security
 //!
@@ -73,6 +75,14 @@ const MAX_HEAD: usize = 16 * 1024;
 
 /// The longest body, which is one command.
 const MAX_BODY: usize = 1024 * 1024;
+
+/// The longest body `/upload` takes, which is one [`Command::Upload`]: a file of up to 16 MB in
+/// base64, with its name and a question beside it.
+///
+/// note: a route of its own rather than [`MAX_BODY`] raised, so that every other command is still
+/// refused at a megabyte. The body is read after the key is checked, so a peer without the key
+/// cannot make this hold 23 MB.
+const MAX_UPLOAD: usize = 23 * 1024 * 1024;
 
 /// How long a connection has to send its request head before it is closed.
 ///
@@ -474,13 +484,24 @@ async fn serve(
                 .and_then(|it| it.parse().ok());
             stream(&mut write, session, tabs, named, tab, since, from).await
         }
-        ("POST", "/do") => {
+        ("POST", route @ ("/do" | "/upload")) => {
+            let uploading = route == "/upload";
+            let most = if uploading { MAX_UPLOAD } else { MAX_BODY };
             // a command that cannot be read is answered rather than hung up on, so the page reports
             // a refusal and not a network failure
-            let command = match body(&mut reader, &request).await.and_then(|body| {
+            let command = match body(&mut reader, &request, most).await.and_then(|body| {
                 serde_json::from_slice::<Command>(&body)
                     .map_err(|e| format!("that is not a command: {e}"))
             }) {
+                // `/upload` takes only a file, and a file is taken only at `/upload`, so the larger
+                // limit never applies to any other command
+                Ok(command) if uploading != matches!(command, Command::Upload { .. }) => {
+                    let said: &[u8] = match uploading {
+                        true => b"only a file is sent to /upload",
+                        false => b"a file is sent to /upload",
+                    };
+                    return reply(&mut write, "400 Bad Request", "text/plain", said).await;
+                }
                 Ok(command) => command,
                 Err(e) => {
                     return reply(&mut write, "400 Bad Request", "text/plain", e.as_bytes()).await;
@@ -919,17 +940,20 @@ async fn head<R: AsyncBufRead + Unpin>(reader: &mut R) -> Result<Option<Request>
     }))
 }
 
-/// Reads the body a request said it was sending.
+/// Reads the body a request said it was sending, if it is no longer than `most`.
 async fn body<R: AsyncBufRead + Unpin>(
     reader: &mut R,
     request: &Request,
+    most: usize,
 ) -> Result<Vec<u8>, String> {
     let length: usize = request
         .header("content-length")
         .and_then(|it| it.parse().ok())
         .unwrap_or(0);
-    if length > MAX_BODY {
-        return Err(format!("a body of {length} bytes, which is not a command"));
+    if length > most {
+        return Err(format!(
+            "a body of {length} bytes, longer than the {most} this route takes"
+        ));
     }
     let mut body = vec![0; length];
     reader
@@ -1267,12 +1291,12 @@ mod tests {
             headers: vec![("content-length".to_owned(), length.to_string())],
         };
         let over = vec![b'x'; MAX_BODY + 1];
-        let refused = body(&mut over.as_slice(), &request(MAX_BODY + 1)).await;
+        let refused = body(&mut over.as_slice(), &request(MAX_BODY + 1), MAX_BODY).await;
         let refused = refused.expect_err("a body one byte over the limit is refused");
-        assert!(refused.contains("not a command"), "{refused}");
+        assert!(refused.contains(&MAX_BODY.to_string()), "{refused}");
 
         let exact = vec![b'x'; MAX_BODY];
-        let read = body(&mut exact.as_slice(), &request(MAX_BODY))
+        let read = body(&mut exact.as_slice(), &request(MAX_BODY), MAX_BODY)
             .await
             .expect("a body exactly at the limit is read");
         assert_eq!(read.len(), MAX_BODY);
@@ -1294,6 +1318,56 @@ mod tests {
         assert_eq!(request.header("x-padding").map(str::len), Some(4096));
     }
 
+    /// A file goes to `/upload` and everything else to `/do`, and `/upload` reads a body longer
+    /// than a command. That `/do` does not is `a_body_is_read_up_to_the_most_a_command_can_be`.
+    ///
+    /// note: no tab is open, so a command that got through every check is answered `409 no such
+    /// tab`. That is how the test tells "taken" from "refused" without a session behind it.
+    #[tokio::test]
+    async fn only_a_file_goes_to_upload_and_only_there_is_a_long_body_read() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+
+        let web = Web::bind("127.0.0.1:0", "tcp:127.0.0.1:1")
+            .await
+            .expect("it listens");
+        let at = web.listener.local_addr().expect("its address");
+        let key = web.key.clone();
+        let running = tokio::spawn(web.run(|_| {}));
+        // the status line of the answer to `command` posted to `route`
+        let status = |route: &'static str, command: Command| {
+            let key = key.clone();
+            async move {
+                let body = serde_json::to_vec(&command).expect("a command");
+                let mut browser = TcpStream::connect(at).await.expect("it answers");
+                let head = format!(
+                    "POST /{key}{route}?tab=none HTTP/1.1\r\nHost: {at}\r\n\
+                     Content-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+                    body.len()
+                );
+                browser.write_all(head.as_bytes()).await.expect("the head");
+                browser.write_all(&body).await.expect("the body");
+                let mut answer = String::new();
+                let _ = browser.read_to_string(&mut answer).await;
+                answer.lines().next().unwrap_or_default().to_owned()
+            }
+        };
+        let file = |bytes: usize| Command::Upload {
+            name: "big.txt".to_owned(),
+            data: "A".repeat(bytes),
+            asked: String::new(),
+        };
+        let line = || Command::Submit {
+            line: "hello".to_owned(),
+        };
+
+        assert!(status("/upload", file(MAX_BODY * 2)).await.contains("409"));
+        assert!(status("/do", line()).await.contains("409"));
+        assert!(status("/upload", line()).await.contains("400"));
+        assert!(status("/do", file(16)).await.contains("400"));
+
+        running.abort();
+    }
+
     /// A command of a few kilobytes is read, since a command can carry a long line typed at the
     /// page.
     #[tokio::test]
@@ -1305,7 +1379,7 @@ mod tests {
             headers: vec![("content-length".to_owned(), "4096".to_owned())],
         };
         let mut reader = BufReader::new(text.as_bytes());
-        let got = body(&mut reader, &request)
+        let got = body(&mut reader, &request, MAX_BODY)
             .await
             .expect("a command of that size is read");
         assert_eq!(got.len(), 4096);
