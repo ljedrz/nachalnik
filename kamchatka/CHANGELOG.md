@@ -9,7 +9,7 @@ minor bump may break you.
 
 ### added
 
-- **The `--web` page attaches files from the device it runs on.** The **attach** button left of
+- **The `--web` page attaches files from the device it runs on.** The **+** button left of
   the prompt picks files, and a file dropped on the prompt or pasted into the box is attached too.
   What is in the box is asked about them, as `/attach report.pdf what is wrong with this?` asks.
   `/attach` reads a path on the session's machine, so until now the page could only attach files

@@ -432,9 +432,9 @@
          Left of the prompt rather than beside `send`, so it is the first thing seen -->
     <button id="continue" type="button" title="carry on the paused turn, as /continue does" hidden>continue</button>
     <!-- a file from this device, as `/attach` attaches one from the session's machine; see
-         `upload` -->
-    <button id="file" type="button"
-            title="attach a file from this device, and ask what is in the box about it; a file dropped on the box or pasted into it is attached too">attach</button>
+         `upload`. A `+` to keep the footer one row on a phone, so it is named for a screen reader -->
+    <button id="file" type="button" aria-label="attach a file"
+            title="attach a file from this device, and ask what is in the box about it; a file dropped on the box or pasted into it is attached too">+</button>
     <input id="picked" type="file" multiple hidden>
     <textarea id="line" rows="1" placeholder="ask for something, or /help" autocomplete="off"></textarea>
     <!-- `stop` while a turn runs and the box is empty; see `button` -->
