@@ -280,6 +280,9 @@
   .rules button.asks[aria-pressed="true"] { color: var(--changes); }
   .rules button.denied[aria-pressed="true"] { color: var(--bad); }
   .line { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* a QR code is drawn black on white in either theme, because a camera may not read one that is
+     reversed; see `code` */
+  .line svg.qr { display: block; margin: 8px 0; max-width: 100%; height: auto; }
   .line::before { color: var(--dim); }
   .user { color: var(--user); } .user::before { content: "> "; }
   .model::before { content: ""; }
@@ -654,6 +657,100 @@ function fill(el, text) {
   el.raw = text;
   if (el.classList.contains("model")) el.replaceChildren(markdown(text));
   else el.replaceChildren(linked(text));
+}
+
+/**
+ * Which modules of a QR code each character stands for, as `[top, bottom]` with `true` for dark.
+ *
+ * note: the characters `qr::Code::lines` draws a code with, two rows of modules to a line. They
+ * draw a light module as a block, because a terminal draws text light on dark. The `web` tests in
+ * `web/mod.rs` decode a real code with this table and compare it with the code itself.
+ */
+const CODE_DRAWN = {
+  "█": [false, false],
+  "▀": [false, true],
+  "▄": [true, false],
+  " ": [true, true],
+};
+
+/** Whether a line is part of a QR code: nothing but its characters, and at least one block. */
+function codeLine(text) {
+  return [...text].every((c) => c in CODE_DRAWN) && /[█▀▄]/.test(text);
+}
+
+/**
+ * A page a command opened, as a note: its title, then its text, with any QR code in it drawn as a
+ * picture.
+ *
+ * note: drawn rather than left as text, because text drawn this way is not a code a camera can be
+ * sure of reading. The rows of blocks only meet where the line height is exactly the font's, the
+ * blocks may come from a fallback font of another width, a narrow screen wraps the lines, and on a
+ * light background the code comes out reversed. A line of the code holds its modules exactly, so
+ * the picture is the code the session drew, at any font and in either theme.
+ */
+function printed(title, body) {
+  const el = say("note", "");
+  el.raw = `--- ${title} ---\n${body}`;
+  const parts = document.createDocumentFragment();
+  const lines = el.raw.split("\n");
+  let text = [];
+  for (let at = 0; at < lines.length; ) {
+    let end = at;
+    while (end < lines.length && codeLine(lines[end])) end++;
+    const drawn = end > at ? code(lines.slice(at, end)) : null;
+    if (!drawn) {
+      text.push(lines[at]);
+      at++;
+      continue;
+    }
+    if (text.length) parts.append(linked(text.join("\n")));
+    parts.append(drawn);
+    text = [];
+    at = end;
+  }
+  if (text.length) parts.append(linked(text.join("\n")));
+  el.replaceChildren(parts);
+}
+
+/**
+ * A QR code's lines as a picture, black on white, or `null` where they are not a whole code.
+ *
+ * note: a code is square, so its width in modules is the length of a line, and the last line's
+ * lower half is past the bottom of the code when that is odd. Lines that do not make a square are
+ * left as text rather than drawn as something no camera will read.
+ *
+ * note: the quiet zone is the two modules the lines keep. The standard asks for four, for print; a
+ * camera reads a code off a screen with two, as it does off the terminal, and more is only a wider
+ * white border.
+ */
+function code(lines) {
+  const side = [...lines[0]].length;
+  if (lines.length !== Math.ceil(side / 2) || lines.some((l) => [...l].length !== side)) return null;
+  const rows = lines.flatMap((l) => {
+    const halves = [...l].map((c) => CODE_DRAWN[c]);
+    return [halves.map((h) => h[0]), halves.map((h) => h[1])];
+  }).slice(0, side);
+  // a whole number of pixels to a module, so every edge falls on a pixel
+  const size = 6;
+  let dark = "";
+  rows.forEach((row, y) => row.forEach((on, x) => { if (on) dark += `M${x} ${y}h1v1h-1z`; }));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "qr");
+  svg.setAttribute("viewBox", `0 0 ${side} ${side}`);
+  svg.setAttribute("width", side * size);
+  svg.setAttribute("height", side * size);
+  svg.setAttribute("shape-rendering", "crispEdges");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "a QR code of the page's address");
+  const light = document.createElementNS(svg.namespaceURI, "rect");
+  light.setAttribute("width", side);
+  light.setAttribute("height", side);
+  light.setAttribute("fill", "#fff");
+  const modules = document.createElementNS(svg.namespaceURI, "path");
+  modules.setAttribute("d", dark);
+  modules.setAttribute("fill", "#000");
+  svg.append(light, modules);
+  return svg;
 }
 
 /**
@@ -2330,7 +2427,7 @@ function heard(m) {
     case "replied": {
       working(m.busy);
       if (m.did && m.did.asked !== undefined) claim(m.did.asked);
-      if (m.page) for (const p of m.page.pages) say("note", `--- ${m.page.title} ---\n${p.body}`);
+      if (m.page) for (const p of m.page.pages) printed(m.page.title, p.body);
       break;
     }
     case "missed":

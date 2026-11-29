@@ -1368,6 +1368,49 @@ mod tests {
         running.abort();
     }
 
+    /// The page reads a QR code's lines back into the code they were drawn from.
+    ///
+    /// note: the page draws a code from `CODE_DRAWN`, its own table of what each character
+    /// `qr::Code::lines` uses stands for. A table that disagreed would draw a code a camera reads
+    /// as something else, or not at all, and nothing on the page would look wrong. So this reads
+    /// the table out of the page and decodes a real code with it, quiet zone included.
+    #[test]
+    fn the_page_reads_a_code_as_it_was_drawn() {
+        let table = |c: char| -> (bool, bool) {
+            let entry = format!("\"{c}\": [");
+            let at = PAGE
+                .find(&entry)
+                .unwrap_or_else(|| panic!("the page has no `{entry}`"));
+            let rest = &PAGE[at + entry.len()..];
+            let pair = &rest[..rest.find(']').expect("the entry ends")];
+            let (top, bottom) = pair.split_once(", ").expect("two halves");
+            (top == "true", bottom == "true")
+        };
+        let code = crate::qr::Code::new("http://192.168.100.200:65535/0123abcd").expect("a code");
+        let lines = code.lines();
+        let side = code.size() + 4;
+        let dark = |x: usize, y: usize| {
+            (2..side - 2).contains(&x) && (2..side - 2).contains(&y) && code.is_dark(x - 2, y - 2)
+        };
+
+        for (row, line) in lines.iter().enumerate() {
+            assert_eq!(line.chars().count(), side, "a line is as wide as the code");
+            for (x, c) in line.chars().enumerate() {
+                let (top, bottom) = table(c);
+                let y = row * 2;
+                assert_eq!(top, dark(x, y), "module {x},{y} read from {c:?}");
+                if y + 1 < side {
+                    assert_eq!(
+                        bottom,
+                        dark(x, y + 1),
+                        "module {x},{} read from {c:?}",
+                        y + 1
+                    );
+                }
+            }
+        }
+    }
+
     /// A command of a few kilobytes is read, since a command can carry a long line typed at the
     /// page.
     #[tokio::test]
