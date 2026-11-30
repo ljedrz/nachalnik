@@ -310,6 +310,9 @@
     border-left: 2px solid var(--line); font: inherit;
   }
   .model pre code { color: inherit; }
+  /* a block and the button that copies it, side by side as a context row's box and its button */
+  .model .block { display: flex; gap: 8px; align-items: flex-start; }
+  .model .block pre { flex: 1; min-width: 0; margin: 0; }
   .model blockquote { margin-left: 0; padding-left: 10px; color: var(--dim); font-style: italic; }
   .model hr { border: 0; border-top: 1px solid var(--line); }
   .model ul, .model ol { padding-left: 2ch; }
@@ -944,7 +947,10 @@ function markdown(text, depth = 0) {
       if (language) code.dataset.language = language;
       code.textContent = body.join("\n");
       pre.append(code);
-      out.append(pre);
+      const block = document.createElement("div");
+      block.className = "block";
+      block.append(pre, copier(() => code.textContent, "copy this block to this browser's clipboard"));
+      out.append(block);
       continue;
     }
     if ((m = heading(l))) {
@@ -1303,19 +1309,30 @@ function traced(name) {
 function boxed(box, absent) {
   const wrap = document.createElement("div");
   wrap.className = absent ? "boxed absent" : "boxed";
+  wrap.append(box, copier(() => box.value, "copy what this box holds to this browser's clipboard"));
+  return wrap;
+}
+
+/**
+ * A button that copies what `text` returns when it is pressed, and says for a moment whether it
+ * did.
+ *
+ * note: the text is read at the press, not when the button is made, so a box edited since or a
+ * code block still arriving is copied as it stands then.
+ */
+function copier(text, title) {
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "copy";
   copy.textContent = "copy";
-  copy.title = "copy what this box holds to this browser's clipboard";
+  copy.title = title;
   copy.onclick = async (e) => {
-    // inside the row, which a tap would otherwise close
+    // inside a context row, which a tap would otherwise close
     e.stopPropagation();
-    copy.textContent = (await toClipboard(box.value)) ? "copied" : "not copied";
+    copy.textContent = (await toClipboard(text())) ? "copied" : "not copied";
     setTimeout(() => { copy.textContent = "copy"; }, 1500);
   };
-  wrap.append(box, copy);
-  return wrap;
+  return copy;
 }
 
 /**
@@ -2096,12 +2113,12 @@ prompt.onsubmit = async (e) => {
     if (turning) stop();
     return;
   }
-  line.value = "";
-  line.style.height = "auto";
+  putLine("");
+  remember(text);
   // a command is sent and not drawn, as the terminal never shows a typed command in the chat; what
   // it leads to is said back, and that is drawn
   if (text.startsWith("/")) {
-    if (!(await send({ do: "submit", line: text })) && !line.value) line.value = text;
+    if (!(await send({ do: "submit", line: text })) && !line.value) putLine(text);
     return;
   }
   // drawn here rather than waiting for the record, because the record will not carry the words -
@@ -2117,7 +2134,7 @@ prompt.onsubmit = async (e) => {
   if (!(await send({ do: "submit", line: text }))) {
     pending.splice(pending.indexOf(drawn), 1);
     drawn.remove();
-    if (!line.value) line.value = text;
+    if (!line.value) putLine(text);
   }
 };
 
@@ -2128,16 +2145,95 @@ prompt.onsubmit = async (e) => {
 // page is open
 const touch = matchMedia("(pointer: coarse)");
 line.addEventListener("keydown", (e) => {
+  // a key that finishes a word in an input method - Japanese, Chinese, Korean - belongs to it, and
+  // an enter there picks the word rather than sending a half-typed line. Safari says so with 229
+  if (e.isComposing || e.keyCode === 229) return;
   if (e.key === "Enter" && !e.shiftKey && !touch.matches) {
     e.preventDefault();
     prompt.requestSubmit();
   }
+  // `up` in an empty box puts the last line back, and `down` takes it out again while the box
+  // still holds exactly that, as at the terminal. Anywhere else, or with a modifier held, they are
+  // the browser's
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key === "ArrowUp" && !line.value && lastLine !== null) {
+    e.preventDefault();
+    putLine(lastLine);
+    recalledLine = lastLine;
+  } else if (e.key === "ArrowDown" && recalledLine !== null && line.value === recalledLine) {
+    e.preventDefault();
+    putLine("");
+  }
 });
 line.addEventListener("input", () => {
+  grow();
+  button();
+  draft.keep();
+});
+
+/** Sizes the box to what is in it, up to a third of the screen. */
+function grow() {
   line.style.height = "auto";
   line.style.height = Math.min(line.scrollHeight, visible() * 0.3) + "px";
+}
+
+/**
+ * Puts `text` in the box, the cursor at its end, as if it had been typed.
+ *
+ * note: everything that sets the box goes through here, so that the size, the button and the kept
+ * draft never fall behind what the box holds.
+ */
+function putLine(text) {
+  line.value = text;
+  // only in a box being typed in: on a phone, moving the cursor can focus the box and open the
+  // keyboard, which a draft put back as the page loads must not do
+  if (document.activeElement === line) line.setSelectionRange(text.length, text.length);
+  grow();
   button();
-});
+  draft.keep();
+  recalledLine = null;
+}
+
+/**
+ * The last line sent from this page, for `up` to put back, and what it put back, for `down`.
+ *
+ * note: this page's own last line, not the session's, which may have been typed at the terminal.
+ * What it is for is a line the session turned down after it left the box, such as the question
+ * that went with a refused file. A line the gateway refused is put back in the box by itself. It
+ * is not kept across a reload; the draft is.
+ */
+let lastLine = null;
+let recalledLine = null;
+function remember(text) {
+  if (text) lastLine = text;
+}
+
+/**
+ * What is in the box and not yet sent, kept in `localStorage` so that a reload, or a phone closing
+ * a tab it has put away, does not lose it.
+ *
+ * note: this browser's, as the font is. Guarded the same way: where storage is blocked the box
+ * works and the draft is simply not kept.
+ */
+const draft = (() => {
+  const KEY = "kamchatka.draft";
+  return {
+    keep() {
+      try {
+        if (line.value) localStorage.setItem(KEY, line.value);
+        else localStorage.removeItem(KEY);
+      } catch {
+        // too big to keep, or storage is blocked: an older draft must not come back in its place
+        try { localStorage.removeItem(KEY); } catch { /* storage is blocked */ }
+      }
+    },
+    saved() {
+      try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; }
+    },
+  };
+})();
+// what was being typed when this page was last closed
+putLine(draft.saved());
 
 /**
  * The most the session attaches, which is `attach::MOST` on the other side of the relay.
@@ -2173,9 +2269,8 @@ async function upload(files) {
   const text = line.value.trim();
   const asked = text.startsWith("/") ? "" : text;
   if (asked) {
-    line.value = "";
-    line.style.height = "auto";
-    button();
+    putLine("");
+    remember(asked);
   }
   for (const [at, file] of files.entries()) {
     let data;
@@ -2188,7 +2283,7 @@ async function upload(files) {
     const last = at === files.length - 1;
     const command = { do: "upload", name: file.name, data, asked: last ? asked : "" };
     if (!(await send(command, "upload"))) {
-      if (asked && !line.value) line.value = asked;
+      if (asked && !line.value) putLine(asked);
       break;
     }
   }
