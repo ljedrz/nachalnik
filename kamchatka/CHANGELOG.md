@@ -24,6 +24,11 @@ minor bump may break you.
 - **<kbd>up</kbd> in the `--web` page's empty box brings back the last line sent from it**, and
   <kbd>down</kbd> puts it away while it is unchanged, as in the terminal. This brings back a line
   the session turned down after it left the box, such as the question that went with a refused file.
+- **The `--web` page can notify when a turn ends while it is hidden**, with the first line of the
+  answer or of the error the turn stopped on. It uses the same switch in the **Aa** panel as the
+  notification for a waiting question, so you can start a long turn on a phone and switch apps.
+- **The `--web` page has a ↓ latest button while the chat is scrolled up**, which goes back to the
+  end. The chat only follows new output when it is already at the end.
 - **The `--web` page keeps an unsent draft across reloads**, in the browser's `localStorage` like the
   font choice. A phone that closed the tab in the background used to lose what was being typed.
 
@@ -31,11 +36,11 @@ minor bump may break you.
 
 - **<kbd>enter</kbd> on the `--web` page no longer sends while an input method is composing.**
   Picking a word in a Japanese, Chinese or Korean input method sent the half-typed line.
-- **`/web` on the `--web` page draws its QR code as a picture**, black on white with the quiet
-  zone of two modules the terminal keeps. It was text made of block characters, which a camera could not always
-  read: the rows had gaps under the page's line height, the blocks could come from a fallback font
-  of another width, a narrow screen wrapped the lines, and the light theme drew the code reversed.
-  The page decodes the lines back into the code, so the session sends what it always did.
+- **`/web` on the `--web` page draws its QR code as a picture**, black on white with the quiet zone
+  of two modules the terminal keeps. It was text made of block characters, which a camera could not
+  always read: the rows had gaps under the page's line height, the blocks could come from a fallback
+  font of another width, a narrow screen wrapped the lines, and the light theme drew the code
+  reversed. The page decodes the lines back into the code, so the session sends what it always did.
 - **An attached file shows up in the `--web` page's chat when it is attached**, rather than at the
   next rebuild of the chat. A note added with `/note` or by the model does too.
 

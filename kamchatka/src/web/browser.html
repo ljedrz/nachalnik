@@ -328,6 +328,12 @@
   footer {
     flex: none; border-top: 1px solid var(--line); padding: 8px;
     padding-bottom: max(8px, env(safe-area-inset-bottom));
+    position: relative;
+  }
+  /* over the bottom of the chat, just above the footer, so it moves up as the box grows */
+  #latest {
+    position: absolute; right: 12px; bottom: calc(100% + 8px);
+    background: var(--bg); font-size: var(--small);
   }
   form { display: flex; gap: 8px; }
   /* 16px at least, or iOS zooms the whole page when the box is focused */
@@ -419,7 +425,7 @@
          autocomplete="off" spellcheck="false">
   <!-- shown only where the browser can notify at all; see `attention` -->
   <label class="toggle" id="notifying" hidden>
-    <input id="notify" type="checkbox"> notify me when a question waits and this page is hidden
+    <input id="notify" type="checkbox"> notify me when a question waits or a turn ends and this page is hidden
   </label>
 </div>
 
@@ -433,6 +439,8 @@
 <div id="panel"></div>
 
 <footer>
+  <!-- shown while the chat is scrolled away from its end; see `showJump` -->
+  <button id="latest" type="button" hidden title="scroll to the end of the chat">↓ latest</button>
   <form id="prompt">
     <!-- sends `/continue`; shown only while a turn is paused at its request budget, see `offer`.
          Left of the prompt rather than beside `send`, so it is the first thing seen -->
@@ -1167,6 +1175,7 @@ function show(next) {
   document.body.className = next;
   document.getElementById("view").textContent = next;
   draw();
+  showJump();
   // every view but the chat is drawn from a projection, so every one of them asks for a fresh one
   // on the way in. The chat is the exception because the stream keeps it current; see `restale`
   if (next !== "chat") send({ do: "project" });
@@ -1174,6 +1183,24 @@ function show(next) {
 
 document.getElementById("view").onclick = () => {
   show(VIEWS[(VIEWS.indexOf(showing) + 1) % VIEWS.length]);
+};
+
+/**
+ * Shows the `↓ latest` button while the chat is scrolled away from its end, which on a phone is a
+ * long way to swipe back.
+ *
+ * note: away by the same 60 pixels that decide whether the chat follows what arrives (see `say`),
+ * so the button is there exactly when new output would arrive out of sight.
+ */
+const jump = document.getElementById("latest");
+function showJump() {
+  jump.hidden = showing !== "chat" || log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+}
+log.addEventListener("scroll", showJump, { passive: true });
+addEventListener("resize", showJump);
+jump.onclick = () => {
+  log.scrollTop = log.scrollHeight;
+  showJump();
 };
 
 /**
@@ -2001,6 +2028,22 @@ const attention = (() => {
         note.onclick = () => { window.focus(); note.close(); };
       } catch { /* a browser that will only notify from a service worker says nothing */ }
     },
+    /**
+     * Tells somebody a turn has ended, if asked to and the page is hidden, with the first line of
+     * whatever the chat ends with: the answer, or the error the turn stopped on.
+     */
+    ended() {
+      if (!box.checked || !document.hidden) return;
+      const end = log.lastElementChild;
+      const said = (end?.raw ?? end?.textContent ?? "").split("\n").find((l) => l.trim()) ?? "";
+      try {
+        const note = new Notification(
+          paused ? "kamchatka paused at the request budget" : "kamchatka finished the turn",
+          { body: said, tag: "kamchatka-turn" },
+        );
+        note.onclick = () => { window.focus(); note.close(); };
+      } catch { /* as above */ }
+    },
   };
 })();
 
@@ -2674,6 +2717,7 @@ function working(busy) {
   // `projected` case for why it is held back rather than done and undone
   if (!busy && stale) send({ do: "project" });
   if (!busy) { phase = null; running = 0; }
+  if (turning && !busy) attention.ended();
   turning = busy;
   indicator();
   offer();
