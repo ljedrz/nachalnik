@@ -288,10 +288,14 @@ to wait for the turn. The **+** left of the box attaches files from the device t
 as `/attach` attaches one from the session's machine: what is in the box is asked about them, and a
 file dropped on the box or pasted into it is attached the same way. A file goes in under its name
 with `(uploaded)` after it, so the model does not try to read it from disk, and the limit is 16 MB,
-as for `/attach`. A waiting question colours the tab button, and a mark in the top left blinks
+as for `/attach`. <kbd>up</kbd> in an empty box brings back the last line sent from the page, and
+<kbd>down</kbd> puts it away if you haven't changed it, as in the terminal. That brings back a line
+the session turned down, such as the question that went with a refused file. What is in the box and not yet sent is kept by
+the browser, so a reload, or a phone closing the tab in the background, does not lose it. A waiting question colours the tab button, and a mark in the top left blinks
 while a turn is running. The browser tab's title starts with `?` while a question waits and `●`
 while a turn runs. The model's answers are rendered as markdown, never as raw
-HTML, and links only work for `http`, `https` and `mailto`. Answers stream in as they're written and
+HTML, and links only work for `http`, `https` and `mailto`. Each code block has a **copy** button
+beside it. Answers stream in as they're written and
 are then replaced by the saved version, as in the terminal.
 
 The **Aa** button next to the tab button sets the page's text size and font: smaller, larger or

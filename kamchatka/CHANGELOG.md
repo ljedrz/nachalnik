@@ -19,9 +19,18 @@ minor bump may break you.
   take it for a path it can read. The page posts a file to a new `/upload` route, which takes a
   body of up to 23 MB; every other command is still refused at a megabyte. `attach::MOST`, the
   16 MB limit, is now public, and the page refuses a larger file before sending it.
+- **The `--web` page puts a copy button beside each code block in the model's answers**, as the
+  context view has beside each box. Selecting a block's text on a phone is hard.
+- **<kbd>up</kbd> in the `--web` page's empty box brings back the last line sent from it**, and
+  <kbd>down</kbd> puts it away while it is unchanged, as in the terminal. This brings back a line
+  the session turned down after it left the box, such as the question that went with a refused file.
+- **The `--web` page keeps an unsent draft across reloads**, in the browser's `localStorage` like the
+  font choice. A phone that closed the tab in the background used to lose what was being typed.
 
 ### fixed
 
+- **<kbd>enter</kbd> on the `--web` page no longer sends while an input method is composing.**
+  Picking a word in a Japanese, Chinese or Korean input method sent the half-typed line.
 - **`/web` on the `--web` page draws its QR code as a picture**, black on white with the quiet
   zone of two modules the terminal keeps. It was text made of block characters, which a camera could not always
   read: the rows had gaps under the page's line height, the blocks could come from a fallback font
