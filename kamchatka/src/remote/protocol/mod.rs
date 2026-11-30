@@ -554,6 +554,18 @@ pub enum Message {
         /// The item's own text, as the terminal's `/copy` takes it.
         text: String,
     },
+    /// A file on the session's machine that this client asked `/download` for, to save on its own.
+    ///
+    /// note: sent to the client that asked and nobody else, just before the answer to the line, as
+    /// [`Message::Copy`] is. The file is not on the client's machine, which is why it was asked for.
+    File {
+        /// What the file is called: the last part of its path, which is what to save it as.
+        name: String,
+        /// What it is, where the session names a type, and `application/octet-stream` otherwise.
+        media_type: String,
+        /// Its contents, in standard base64.
+        data: String,
+    },
     /// How many fragments the client was not sent: while it was not keeping up, or because one was
     /// too long for a frame.
     ///

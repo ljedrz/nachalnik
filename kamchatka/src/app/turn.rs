@@ -261,6 +261,17 @@ impl App {
                     ),
                 );
             }
+            // and a `/download` with it
+            if let Some((path, _)) = self.offered.take() {
+                self.say(
+                    Speaker::Note,
+                    format!(
+                        "{path} was not sent: `/download` had to wait for the command before it, \
+                         and by then the reply it would have been sent back in was gone. Type \
+                         `/download {path}` again"
+                    ),
+                );
+            }
             if !keys && let Some(Overlay::Text { title, pages, .. }) = reply.page {
                 self.say(
                     Speaker::Note,

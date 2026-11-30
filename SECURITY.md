@@ -237,8 +237,10 @@ What changes to this workspace must keep true about what is and isn't enforced.
   means running commands as the person who started it. `--serve` binds to loopback only and makes
   its socket `0600`; there is no other authentication. `--web` serves a page for the session whose
   only credential is a random key in its address, printed at startup; whoever has the address
-  controls the session like the person at the keyboard. The key is 32 bits so it can be typed on a
-  phone; after 10 wrong keys the page refuses everything for a minute, which puts guessing it at
+  controls the session like the person at the keyboard. That includes `/attach` and `/download`,
+  which read any file the person who started the session can read, outside the sandbox, and send it
+  to the model or to the client that asked. The key is 32 bits so it can be typed on a phone; after
+  10 wrong keys the page refuses everything for a minute, which puts guessing it at
   about 400 years for even odds. A connection has 10 seconds to send its request, and at most 64 may
   be waiting at once, so a device that can reach the port without the key can keep the page from
   loading for as long as it keeps trying, but cannot use up the file descriptors the session needs

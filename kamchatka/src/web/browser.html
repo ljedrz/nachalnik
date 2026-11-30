@@ -882,6 +882,36 @@ async function copied(id, text) {
   el.append(button);
 }
 
+/**
+ * Saves a file that `/download` sent, and leaves a line with a link that saves it again.
+ *
+ * note: saved by clicking a link to it, which is the only way a page can hand a browser a file. A
+ * browser that wants a click of the person's own for that, or asks first, still has the link.
+ *
+ * note: the base64 is turned into bytes by fetching it as a `data:` address, which the browser does
+ * without the page building a string of 16 MB one character at a time.
+ */
+async function received(m) {
+  let file;
+  try {
+    file = await (await fetch(`data:${m.media_type};base64,${m.data}`)).blob();
+  } catch (e) {
+    say("error", `${m.name} could not be saved: ${e.message}`);
+    return;
+  }
+  const at = URL.createObjectURL(file);
+  const save = () => {
+    const a = document.createElement("a");
+    a.href = at;
+    a.download = m.name;
+    a.textContent = "save again";
+    return a;
+  };
+  const el = say("note", `${m.name} handed to this browser to save: ${file.size.toLocaleString()} bytes · `);
+  el.append(save());
+  save().click();
+}
+
 /** A line that a fragment has just grown, drawn again once per frame however many arrive in it. */
 function grown(el) {
   if (el.owed) return;
@@ -2558,6 +2588,7 @@ function heard(m) {
       break;
     }
     case "copy": copied(m.id, m.text); break;
+    case "file": received(m); break;
     // note: `paused` rides on `busy` because the two change together - a turn starting clears it
     // and a turn pausing sets it - and a session that predates it sends neither, which reads as
     // nothing to carry on

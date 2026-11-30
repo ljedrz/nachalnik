@@ -536,3 +536,22 @@ async fn an_attachment_waits_for_the_turn_to_end() {
         "an item pushed now lands between a call and its result: {screen}"
     );
 }
+
+/// `/download` typed at the session's own screen sends nothing anywhere: the file is already on
+/// this machine, so it says where, and that the command is for the web page and `--connect`.
+#[tokio::test]
+async fn a_download_at_the_sessions_own_screen_says_where_the_file_is() {
+    let dir = scratch("download-here");
+    let path = dir.join("report.pdf");
+    std::fs::write(&path, PNG).expect("written");
+
+    let mut harness = Harness::new([]);
+    harness.send(&format!("/download {}", path.display())).await;
+
+    let screen = harness.flat();
+    assert!(screen.contains("on this machine already"), "{screen}");
+    assert!(
+        harness.app.offered.is_none(),
+        "nothing is waiting to be sent"
+    );
+}

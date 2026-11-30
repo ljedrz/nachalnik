@@ -1064,6 +1064,38 @@ impl Serving {
                         }
                     }
                 }
+                // and a `/download` the same way, with the file
+                if let Some((path, file)) = app.offered.take() {
+                    let size = file.size;
+                    let sent = Message::File {
+                        name: file.name,
+                        media_type: file.media_type.to_owned(),
+                        data: file.data,
+                    };
+                    match protocol::framed(&sent)
+                        .ok()
+                        .and_then(|it| protocol::overlong(&it))
+                    {
+                        Some(bytes) => app.say(
+                            Speaker::Error,
+                            format!(
+                                "{path} was not sent: it is {} bytes as a message, more than a \
+                                 connection carries in one",
+                                crate::app::text::thousands(bytes)
+                            ),
+                        ),
+                        None => {
+                            app.say(
+                                Speaker::Note,
+                                format!(
+                                    "{path} sent to the client that asked for it: {} bytes",
+                                    crate::app::text::thousands(size)
+                                ),
+                            );
+                            standing.push(sent);
+                        }
+                    }
+                }
                 // note: seated only with a projection it can be sent. One too long for a frame is
                 // refused by the connection, by name - see `connection::watermark` - and seated
                 // first, the client there before was let go for a newcomer that was then refused,

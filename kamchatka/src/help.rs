@@ -326,6 +326,9 @@ pub const COMMANDS: &str = "  COMMANDS, typed at the prompt on the chat tab
                         item N: the terminal's, or the browser's when typed in
                         the web page. `y` on the context tab is the same act on
                         the row it is standing on
+    /download PATH      send a file on the session's machine to the web page or
+                        --connect client this is typed in, to save there: what
+                        the model made, a report or a picture. Up to 16 MB
     /compact            what the compactor would take, listed, and then `y` or
                         `n`. It takes what the last turn read, and while the
                         request is over the limit, what it never read too. The

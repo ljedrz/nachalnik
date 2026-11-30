@@ -408,6 +408,8 @@ impl App {
             // and at the prompt are the same act; a second implementation is a second place for the
             // media types to go stale
             "attach" => self.attach(rest),
+            // the other way: a file on this machine, sent to the client that typed this
+            "download" => self.download(rest),
             // the same act as `/attach` with nothing to open: something the model should have,
             // put where it will read it, without asking it to say anything back
             "note" => self.note(rest),

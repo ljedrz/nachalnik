@@ -19,6 +19,14 @@ minor bump may break you.
   take it for a path it can read. The page posts a file to a new `/upload` route, which takes a
   body of up to 23 MB; every other command is still refused at a megabyte. `attach::MOST`, the
   16 MB limit, is now public, and the page refuses a larger file before sending it.
+- **`/download PATH` sends a file on the session's machine to the client that typed it.** The web
+  page saves it through the browser and leaves a link that saves it again; `--connect` saves it in
+  the directory it runs in, as ` (1)`, ` (2)` and so on beside a file of the same name. Until now a
+  file the model made could not leave the session's machine from either. The session reads it as
+  `/attach` does, refusing anything but a regular file and anything over 16 MB, and sends it in a
+  new `Message::File`, just before the answer to the line, as it sends `Message::Copy`. Typed at
+  the session's own screen it says where the file is. An older `--connect` reads `Message::File` as
+  a message it does not know, as it did `Message::Copy`, and an older page ignores it.
 - **The `--web` page puts a copy button beside each code block in the model's answers**, as the
   context view has beside each box. Selecting a block's text on a phone is hard.
 - **<kbd>up</kbd> in the `--web` page's empty box brings back the last line sent from it**, and
