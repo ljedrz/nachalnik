@@ -4,6 +4,9 @@
 //! flag and command would make `-f report.pdf` fail with a decoding error, so `-f` takes any file
 //! as what it is.
 //!
+//! It is also where `/download` reads a file to send to a client, since that is the same read with
+//! the same dangers: a pipe, a device, a file too large to carry.
+//!
 //! note: the extension decides, and only for the types listed below. Sniffing content fails: an
 //! uncompressed PDF is valid UTF-8 for pages at a time, so it looks like text and the model gets
 //! PDF source instead of the document. The table names the media types this program is prepared to
@@ -74,7 +77,7 @@ fn media_type(path: &str) -> Option<&'static str> {
 /// displays. Payload first makes that cell `[application/pdf, 292.47kB]` at any terminal width, and
 /// costs the model nothing: a document followed by the path it came from reads as a caption.
 pub fn attached(path: &str) -> Result<ContextItem> {
-    let bytes = contents(path)?;
+    let bytes = contents(path, Act::Attach)?;
     // note: use `name`, not the whole path, because the attachment part of the conventional dialect
     // treats `filename` as a label, not a location on this machine. See `Blob::meta`: nothing in
     // the runtime knows this key
@@ -124,6 +127,41 @@ pub fn uploaded(name: &str, data: &str) -> Result<ContextItem> {
     built(&label, &name, bytes, caption)
 }
 
+/// A file on this machine, as `/download` sends it to a client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Download {
+    /// The last part of the path, which is what the client saves it as.
+    pub name: String,
+    /// What the file is, where `/attach` would name a type for it, and `application/octet-stream`
+    /// otherwise.
+    pub media_type: &'static str,
+    /// The contents, in standard base64.
+    pub data: String,
+    /// How many bytes the file is.
+    pub size: usize,
+}
+
+/// Reads a file to send to a client, refusing what [`attached`] refuses.
+///
+/// note: any type, not only those `/attach` names. The client saves bytes; it does not hand them to
+/// an endpoint, so a media type nothing here names is no reason to refuse. It goes as
+/// `application/octet-stream`, which a browser saves rather than tries to show.
+pub fn download(path: &str) -> Result<Download> {
+    let bytes = contents(path, Act::Download)?;
+    let name = Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("download")
+        .to_owned();
+
+    Ok(Download {
+        media_type: media_type(&name).unwrap_or("application/octet-stream"),
+        data: STANDARD.encode(&bytes),
+        size: bytes.len(),
+        name,
+    })
+}
+
 /// The name an uploaded file goes by: the last part of what the client sent, on one line.
 ///
 /// note: a name with nothing left in it is called `upload`, because a label has to say something
@@ -167,6 +205,13 @@ fn built(label: &str, name: &str, bytes: Vec<u8>, caption: String) -> Result<Con
     ))
 }
 
+/// What a file is being read for, which decides what a refusal says.
+#[derive(Clone, Copy)]
+enum Act {
+    Attach,
+    Download,
+}
+
 /// Returns the whole contents of a file no larger than [`MOST`].
 ///
 /// note: accept only a regular file, including a symlink to one. A pipe, a device, or a file under
@@ -180,7 +225,7 @@ fn built(label: &str, name: &str, bytes: Vec<u8>, caption: String) -> Result<Con
 /// note: opened without blocking and then asked what it is, rather than asked by path and then
 /// opened, so a file swapped for a pipe in between is still refused. Opening a pipe with no
 /// writer would otherwise wait.
-fn contents(path: &str) -> Result<Vec<u8>> {
+fn contents(path: &str, act: Act) -> Result<Vec<u8>> {
     use std::io::Read as _;
     use std::os::unix::fs::OpenOptionsExt as _;
 
@@ -193,9 +238,13 @@ fn contents(path: &str) -> Result<Vec<u8>> {
         .metadata()
         .with_context(|| format!("could not read {path}"))?;
     if !meta.is_file() {
+        let done = match act {
+            Act::Attach => "attached",
+            Act::Download => "downloaded",
+        };
         bail!(
-            "{path} is not a file, and only a file can be attached: anything else is read until \
-             it ends, which a pipe or a device may never do"
+            "{path} is not a file, and only a file can be {done}: anything else is read until it \
+             ends, which a pipe or a device may never do"
         );
     }
     // a read of a regular file is meant to block, and a filesystem may honour the flag for one
@@ -203,12 +252,17 @@ fn contents(path: &str) -> Result<Vec<u8>> {
     rustix::fs::fcntl_setfl(&file, flags - rustix::fs::OFlags::NONBLOCK)
         .with_context(|| format!("could not read {path}"))?;
     let too_large = |size: u64| {
-        anyhow::anyhow!(
-            "{path} is {} MB, and this will not attach anything over {} MB: what goes on the wire \
-             is a third larger again, and no endpoint here would take it",
-            size.div_ceil(1024 * 1024),
-            MOST / (1024 * 1024),
-        )
+        let (mb, most) = (size.div_ceil(1024 * 1024), MOST / (1024 * 1024));
+        match act {
+            Act::Attach => anyhow::anyhow!(
+                "{path} is {mb} MB, and this will not attach anything over {most} MB: what goes \
+                 on the wire is a third larger again, and no endpoint here would take it"
+            ),
+            Act::Download => anyhow::anyhow!(
+                "{path} is {mb} MB, and this will not send anything over {most} MB to a client: \
+                 it goes as base64 in one message, which makes it a third larger"
+            ),
+        }
     };
     if meta.len() > MOST {
         return Err(too_large(meta.len()));
@@ -294,7 +348,7 @@ mod tests {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     use nachalnik::{Content, ContextItem};
 
-    use super::{MOST, caution, upload_name, uploaded};
+    use super::{MOST, caution, download, upload_name, uploaded};
 
     /// A picture whose bytes do not start as its type does is said with the `/exclude` that takes
     /// it out; one that does is said nothing about.
@@ -369,5 +423,52 @@ mod tests {
         let over = STANDARD.encode(vec![0u8; most + 3]);
         let refused = uploaded("big.png", &over).expect_err("a file over the limit is refused");
         assert!(refused.to_string().contains("over 16 MB"), "{refused}");
+    }
+
+    /// A download goes by the last part of its path, as bytes in base64, with a media type where
+    /// one is named and `application/octet-stream` where none is; a directory and a file over the
+    /// limit are refused, and say it is a download that was refused.
+    #[test]
+    fn a_download_is_any_file_up_to_the_most_an_attachment_may_be() {
+        let dir = std::env::temp_dir().join(format!("kamchatka-download-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a scratch directory");
+
+        let bytes = [0x00, 0xff, 0x80, b'\n'];
+        for (name, media_type) in [
+            ("plot.png", "image/png"),
+            ("data.parquet", "application/octet-stream"),
+        ] {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).expect("written");
+            let sent = download(path.to_str().expect("a path")).expect("a file is sent");
+            assert_eq!(sent.name, name);
+            assert_eq!(sent.media_type, media_type);
+            assert_eq!(STANDARD.decode(&sent.data).expect("base64"), bytes);
+            assert_eq!(sent.size, bytes.len());
+        }
+
+        let refused = download(dir.to_str().expect("a path")).expect_err("a directory");
+        assert!(
+            refused
+                .to_string()
+                .contains("only a file can be downloaded"),
+            "{refused}"
+        );
+
+        // sparse, so this costs no disk
+        let big = dir.join("big.bin");
+        std::fs::File::create(&big)
+            .and_then(|file| file.set_len(MOST + 1))
+            .expect("a large file");
+        let refused = download(big.to_str().expect("a path")).expect_err("over the limit");
+        assert!(
+            refused
+                .to_string()
+                .contains("will not send anything over 16 MB"),
+            "{refused}"
+        );
+
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -573,6 +573,9 @@ pub struct App {
     /// note: not [`App::clipboard`], which goes to this session's own terminal. The client's
     /// clipboard is on the client's machine: a browser's, or the terminal `--connect` runs in.
     pub handed: Option<(ContextId, String)>,
+    /// A file a client asked `/download` for, and the path it was typed as, for the served loop to
+    /// send back to that client and nobody else, as it does [`App::handed`].
+    pub offered: Option<(String, crate::attach::Download)>,
     /// The line [`App::copy`] said about what is in [`App::clipboard`], and the item it was about,
     /// for [`App::not_copied`] to take back.
     ///
@@ -891,6 +894,7 @@ impl App {
             restart: false,
             clipboard: None,
             handed: None,
+            offered: None,
             receipt: None,
             spend: None,
             rendered: 0,

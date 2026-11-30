@@ -21,7 +21,7 @@ use tokio::io::{AsyncBufRead, AsyncWrite, BufReader};
 use crate::{
     app::{
         Speaker,
-        text::{one_line, plural},
+        text::{one_line, plural, thousands},
     },
     remote::protocol::{self, Address, Attached, Command, Message, Reached},
 };
@@ -598,6 +598,19 @@ impl<'a> Client<'a> {
                     self.tell(&format!("[{id}] was not copied: {why}"))
                 }
             },
+            // a `/download`, saved where this client runs, which is where the person who typed it
+            // is. Not counted as an answer, for the same reason as a `/copy`
+            Message::File { name, data, .. } => {
+                self.prose.fresh_line()?;
+                match save(std::path::Path::new("."), &name, &data) {
+                    Ok((path, size)) => self.tell(&format!(
+                        "{name} saved as {}: {} bytes",
+                        path.display(),
+                        thousands(size)
+                    )),
+                    Err(why) => self.tell(&format!("{name} was not saved: {why}")),
+                }
+            }
             Message::Replied { page, busy, .. } => {
                 self.busy = busy;
                 self.answered();
@@ -1337,6 +1350,56 @@ impl<'a> Client<'a> {
     }
 }
 
+/// Saves a file a session sent into `dir`, and returns where it went and how many bytes it was.
+///
+/// note: under the last part of its name only, and never over a file already there: the name comes
+/// from the session, and a name that is taken gets ` (1)`, ` (2)` and so on before its extension,
+/// as a browser does. `create_new` checks and creates in one step, so nothing written between the
+/// two is lost.
+fn save(
+    dir: &std::path::Path,
+    name: &str,
+    data: &str,
+) -> Result<(std::path::PathBuf, usize), String> {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+
+    let bytes = STANDARD
+        .decode(data.trim())
+        .map_err(|e| format!("it did not arrive as base64: {e}"))?;
+    let last = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    let name = match last.trim() {
+        "" | "." | ".." => "download",
+        last if last.chars().any(char::is_control) => "download",
+        last => last,
+    };
+    let (stem, extension) = match name.rsplit_once('.') {
+        Some((stem, extension)) if !stem.is_empty() => (stem, format!(".{extension}")),
+        _ => (name, String::new()),
+    };
+    for n in 0..1000 {
+        let path = match n {
+            0 => dir.join(name),
+            n => dir.join(format!("{stem} ({n}){extension}")),
+        };
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(&bytes).map_err(|e| e.to_string())?;
+                return Ok((path, bytes.len()));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+
+    Err(format!(
+        "{name} and a thousand numbered names beside it are all taken"
+    ))
+}
+
 /// Opens whichever kind of connection the address asks for.
 ///
 /// Also used by `web`, whose page is a client too.
@@ -1418,5 +1481,44 @@ fn speaks(speaker: Speaker) -> &'static str {
         Speaker::Result => "<",
         Speaker::Note => "·",
         Speaker::Error => "!",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+
+    use super::save;
+
+    /// A file a session sends is saved under the last part of its name, never over a file already
+    /// there, and never anywhere but the directory it is saved in.
+    #[test]
+    fn a_sent_file_is_saved_beside_what_is_there_and_nowhere_else() {
+        let dir = std::env::temp_dir().join(format!("kamchatka-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a scratch directory");
+        let data = STANDARD.encode([1u8, 2, 3]);
+
+        let first = save(&dir, "report.pdf", &data).expect("saved");
+        assert_eq!(first, (dir.join("report.pdf"), 3));
+        let second = save(&dir, "report.pdf", &data).expect("saved");
+        assert_eq!(second.0, dir.join("report (1).pdf"));
+        assert_eq!(std::fs::read(&first.0).expect("read"), [1, 2, 3]);
+
+        assert_eq!(
+            save(&dir, "../../escape.txt", &data).expect("saved").0,
+            dir.join("escape.txt")
+        );
+        assert_eq!(
+            save(&dir, "..", &data).expect("saved").0,
+            dir.join("download")
+        );
+        assert_eq!(
+            save(&dir, ".hidden", &data).expect("saved").0,
+            dir.join(".hidden")
+        );
+
+        assert!(save(&dir, "bad.bin", "not base64!").is_err());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

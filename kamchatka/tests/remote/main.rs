@@ -48,6 +48,7 @@ mod common;
 mod asking;
 mod attaching;
 mod client;
+mod downloading;
 mod items;
 mod program;
 mod questions;

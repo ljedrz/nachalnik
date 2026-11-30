@@ -486,6 +486,11 @@ attached at the prompt isn't pinned, and <kbd>p</kbd> pins it.
 `/attach` reads the file on the machine the session runs on. The `--web` page's **+** button
 sends one from the device the page is open on instead; [RUNNING.md](RUNNING.md) has the details.
 
+**`/download PATH` goes the other way**, for a file the model made: a report, a plot, a recording.
+Typed in the `--web` page or in `--connect`, it sends the file on the session's machine to that
+client, to save there. Any kind of file goes, up to 16 MB, and only to the client that typed it.
+Typed at the session's own screen, it says where the file is, since it is already on that machine.
+
 **`/note` does the same with a message instead of a file.**
 
 ```text

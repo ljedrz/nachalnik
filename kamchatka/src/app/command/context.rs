@@ -80,6 +80,47 @@ impl App {
         );
     }
 
+    /// `/download PATH` sends a file on this machine to the client that typed it, to save on its
+    /// own device.
+    ///
+    /// note: the reverse of an upload, for what the model made: a report, a picture, a recording.
+    /// The file is read here and handed to the served loop, which sends it to that client alone,
+    /// just before the answer to the line, as it sends a `/copy`. See `App::offered`.
+    ///
+    /// note: the whole of what follows is the path, spaces and all, since nothing is asked with it.
+    /// Typed at this session's own terminal there is nowhere to send it, and the file is already
+    /// here, so that answer says where it is.
+    pub(super) fn download(&mut self, rest: &str) {
+        let path = rest.trim();
+        if path.is_empty() {
+            self.say(
+                Speaker::Error,
+                "`/download` takes a path on the session's machine: `/download out/report.pdf`. It \
+                 sends the file to the web page or the `--connect` client that typed it",
+            );
+            return;
+        }
+        if !self.remote {
+            match std::fs::canonicalize(path) {
+                Ok(whole) => self.say(
+                    Speaker::Note,
+                    format!(
+                        "{} is on this machine already. `/download` sends a file to the web page \
+                         or a `--connect` client, from wherever it is typed there",
+                        whole.display()
+                    ),
+                ),
+                Err(e) => self.say(Speaker::Error, format!("could not find {path}: {e}")),
+            }
+            return;
+        }
+
+        match crate::attach::download(path) {
+            Ok(file) => self.offered = Some((path.to_owned(), file)),
+            Err(e) => self.say(Speaker::Error, format!("{e:#}")),
+        }
+    }
+
     /// Attaches a file a client sent, and asks about it if `asked` says anything.
     ///
     /// `name` is what the client called the file and `data` its contents in standard base64; see
