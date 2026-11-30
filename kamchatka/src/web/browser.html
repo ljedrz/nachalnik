@@ -643,6 +643,35 @@ async function send(command, route = "do") {
   return false;
 }
 
+/**
+ * Sends one command as `send` does, and calls `sent` with the share of it sent so far, from 0 to 1,
+ * as it goes up.
+ *
+ * note: `XMLHttpRequest` rather than `fetch`, because only it says how much of a body has been
+ * sent. That matters for a file of several megabytes going up a phone's connection, which is the
+ * one thing this is used for; every other command is small and goes through `send`.
+ */
+function sendWatched(command, route, sent) {
+  return new Promise((done) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `${ROOT}${route}?tab=${tab}`);
+    request.setRequestHeader("Content-Type", "application/json");
+    request.upload.onprogress = (e) => { if (e.lengthComputable) sent(e.loaded / e.total); };
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) return done(true);
+      say("error", `${command.do}: the gateway said ${request.status} ${request.statusText}`);
+      done(false);
+    };
+    // a request that ends without an answer, by failing or by being stopped, says so; either
+    // way the promise settles, so the upload does not wait for ever
+    request.onerror = request.onabort = () => {
+      say("error", `${command.do}: the connection failed`);
+      done(false);
+    };
+    request.send(JSON.stringify(command));
+  });
+}
+
 /** Adds a line, keeping the view at the bottom if it was already there. */
 function say(kind, text, item) {
   const stuck = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
@@ -2346,16 +2375,25 @@ async function upload(files) {
     remember(asked);
   }
   for (const [at, file] of files.entries()) {
+    // one line per file while it goes up, taken away once the gateway has taken it, after which
+    // the file's own line follows in the chat, or once an error has said why it was not taken
+    const of = files.length > 1 ? ` (${at + 1} of ${files.length})` : "";
+    const going = say("note", `uploading ${file.name}${of}: reading it`);
     let data;
     try {
       data = await base64(file);
     } catch (e) {
+      going.remove();
       say("error", `attach: could not read ${file.name}: ${e.message}`);
       break;
     }
     const last = at === files.length - 1;
     const command = { do: "upload", name: file.name, data, asked: last ? asked : "" };
-    if (!(await send(command, "upload"))) {
+    const sent = await sendWatched(command, "upload", (share) => {
+      going.textContent = `uploading ${file.name}${of}: ${Math.floor(share * 100)}%`;
+    });
+    going.remove();
+    if (!sent) {
       if (asked && !line.value) putLine(asked);
       break;
     }

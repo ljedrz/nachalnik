@@ -18,7 +18,8 @@ minor bump may break you.
   does, and refuses it in the same cases: during a turn, or over 16 MB. The item is labelled `<name> (uploaded)`, so the model does not
   take it for a path it can read. The page posts a file to a new `/upload` route, which takes a
   body of up to 23 MB; every other command is still refused at a megabyte. `attach::MOST`, the
-  16 MB limit, is now public, and the page refuses a larger file before sending it.
+  16 MB limit, is now public, and the page refuses a larger file before sending it. While a file
+  goes up, a line in the chat shows how much of it has been sent.
 - **`/download PATH` sends a file on the session's machine to the client that typed it.** The web
   page saves it through the browser and leaves a link that saves it again; `--connect` saves it in
   the directory it runs in, as ` (1)`, ` (2)` and so on beside a file of the same name. Until now a
