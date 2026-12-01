@@ -1364,6 +1364,80 @@ async fn what_stops_being_sent_comes_back_off_the_anchored_figure() {
     );
 }
 
+/// A turn whose thinking was not in the request comes off the anchored figure without it.
+///
+/// note: an endpoint that does not take reasoning back was sent the answer alone, and the thinking
+/// is most of what such a turn holds. Taken off whole, it took more than the provider's figure had
+/// in it, and an `/exclude all` read `~0` while the tool definitions were still going out.
+#[tokio::test]
+async fn a_turn_sent_without_its_thinking_comes_off_without_it() {
+    let mut harness = Harness::new([
+        ModelResponse {
+            reasoning: Some(Content::text("let me think about this. ".repeat(2_000))),
+            ..ModelResponse::text("done")
+        },
+        ModelResponse {
+            usage: Some(Usage {
+                input_tokens: Some(3_000),
+                ..Default::default()
+            }),
+            ..ModelResponse::text("ok")
+        },
+    ]);
+    // the projection a session on the OpenAI dialect gets, which sends a turn's answer back and
+    // not its thinking
+    harness
+        .app
+        .kernel
+        .set_projector(Arc::new(nachalnik::LinearProjector {
+            send_reasoning: false,
+            ..nachalnik::LinearProjector::default()
+        }));
+
+    harness.send("go").await;
+    harness.settle().await;
+    let thought = harness
+        .app
+        .kernel
+        .items()
+        .into_iter()
+        .find(|item| item.thinking().next().is_some())
+        .expect("a turn that thought");
+    assert!(
+        thought.tokens > 3_000,
+        "the turn holds more than the whole request was charged: {}",
+        thought.tokens
+    );
+    harness.send("again").await;
+    harness.settle().await;
+    let anchored = |harness: &Harness| {
+        harness
+            .app
+            .anchored(&harness.app.going(), &harness.app.kernel.budget())
+            .expect("anchored")
+    };
+    let before = anchored(&harness);
+
+    harness
+        .app
+        .kernel
+        .set_state([thought.id], ContextState::Excluded, Some("by hand".into()));
+    let after = anchored(&harness);
+    assert!(
+        before - after < 20,
+        "what came off should be the answer it sent, not the thinking it did not: {before} -> {after}"
+    );
+
+    // and with nothing left, what remains is what the request was charged for besides the
+    // context, which no exclusion takes away
+    harness.app.submit("/exclude all").await;
+    let after = anchored(&harness);
+    assert!(
+        after > 2_950,
+        "an empty context still leaves what the provider charged around it: {before} -> {after}"
+    );
+}
+
 /// An item elided since the request it was in comes off the anchored figure by what it holds.
 ///
 /// note: the third of [`App::valued`]'s three answers, and the one the other two cannot reach. An

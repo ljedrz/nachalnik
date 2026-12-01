@@ -57,6 +57,12 @@ minor bump may break you.
   reversed. The page decodes the lines back into the code, so the session sends what it always did.
 - **An attached file shows up in the `--web` page's chat when it is attached**, rather than at the
   next rebuild of the chat. A note added with `/note` or by the model does too.
+- **Excluding or eliding a turn whose thinking was not sent back no longer drops the token figure
+  to `~0`.** On an endpoint that does not take reasoning back, a request carries a turn's answer
+  and not its thinking. When such a turn was excluded or elided, the figure in the corner and on the
+  `--web` page subtracted the whole turn, thinking included, from what the provider last charged.
+  After a few turns of a reasoning model, `/exclude all` read `~0`, though the tool definitions
+  were still being sent. Now only what the turn sent is subtracted.
 
 ## [0.24.0] - 2026-11-26
 

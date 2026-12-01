@@ -7,7 +7,7 @@
 //! hands control back; nothing waits on a channel for an answer.
 
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     sync::Arc,
     time::{Instant, SystemTime},
 };
@@ -254,6 +254,14 @@ pub struct Anchor {
     /// it holds from a figure that only ever held a line of text: if a large attachment is elided
     /// and a request goes out without it, the corner would read `~0` for the rest of the session.
     pub sent: Vec<ContextId>,
+    /// The turns among [`Anchor::sent`] whose thinking was not in that request.
+    ///
+    /// note: an endpoint that will not take reasoning back is sent what a turn said and none of
+    /// what it thought, and the thinking is most of what a reasoning model's turn holds. Once such a
+    /// turn stops being sent, what comes off the provider's figure is what it holds less its
+    /// thinking. Taking off the whole of it took tens of thousands of tokens that figure never had
+    /// in it, and an `/exclude all` read `~0` with the tool definitions still going out.
+    pub thought_kept: BTreeSet<ContextId>,
     /// What everything else in it came to: the markers standing where an elided item was.
     ///
     /// note: a stored figure, the one exception to re-estimating on the way past. Re-estimating
