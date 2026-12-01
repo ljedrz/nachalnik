@@ -40,6 +40,11 @@ minor bump may break you.
   end. The chat only follows new output when it is already at the end.
 - **The `--web` page keeps an unsent draft across reloads**, in the browser's `localStorage` like the
   font choice. A phone that closed the tab in the background used to lose what was being typed.
+- **The `--web` page's send button says `continue` while the box is empty** and no turn is
+  running, once the chat holds something you or the model said, and sends `/continue`. A turn that
+  ended on the model's thinking alone, or that was stopped or failed, is carried on with one press.
+  The `continue` button left of the prompt, for a turn paused at its request budget, now shows
+  only while something is typed, so the page never shows two `continue` buttons at once.
 
 ### fixed
 
