@@ -240,12 +240,29 @@ impl App {
     /// the provider's figure and what must come back out; the marker in its place is already
     /// counted on the other side. An item that no longer exists, because an undo took it, is worth
     /// nothing anybody can recover, and the next request puts the accounting straight.
+    ///
+    /// note: less its thinking, for a turn whose thinking was not in that request - see
+    /// [`Anchor::thought_kept`](super::Anchor::thought_kept). Counted now, with the same counter as
+    /// what it holds, so that the two are on one scale.
     fn valued(&self, going: &Going, id: ContextId) -> usize {
         match self.kernel.item(id) {
             Some(item) if going.sends_content(&item) => {
                 going.costs.get(&id).copied().unwrap_or(item.tokens)
             }
-            Some(item) => item.tokens,
+            Some(item) => {
+                let held = going.holds(&item);
+                let kept = self
+                    .anchor
+                    .as_ref()
+                    .is_some_and(|anchor| anchor.thought_kept.contains(&id));
+                match kept {
+                    true => {
+                        let counter = self.kernel.counter();
+                        held.saturating_sub(item.thinking().map(|it| counter.count(it)).sum())
+                    }
+                    false => held,
+                }
+            }
             None => 0,
         }
     }

@@ -70,13 +70,18 @@ impl App {
                 // elided item would look as though it had gone out as a marker
                 let going = self.going();
                 self.pending = items.iter().fold(Anchor::default(), |mut anchor, id| {
-                    match self
-                        .kernel
-                        .item(id)
-                        .is_some_and(|it| going.sends_content(&it))
-                    {
-                        true => anchor.sent.push(id),
-                        false => anchor.markers += going.costs.get(&id).copied().unwrap_or(0),
+                    match self.kernel.item(id).filter(|it| going.sends_content(it)) {
+                        Some(item) => {
+                            anchor.sent.push(id);
+                            // `None` where the projection cannot say which message is which
+                            // item's, and counted as sent then, as every turn was before this
+                            if item.thinking().next().is_some()
+                                && going.sends_reasoning(&item) == Some(false)
+                            {
+                                anchor.thought_kept.insert(id);
+                            }
+                        }
+                        None => anchor.markers += going.costs.get(&id).copied().unwrap_or(0),
                     }
 
                     anchor
