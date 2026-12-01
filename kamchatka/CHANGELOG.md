@@ -63,6 +63,12 @@ minor bump may break you.
   `--web` page subtracted the whole turn, thinking included, from what the provider last charged.
   After a few turns of a reasoning model, `/exclude all` read `~0`, though the tool definitions
   were still being sent. Now only what the turn sent is subtracted.
+- **A `--connect` client with a `y` piped in no longer leaves before the turn it allowed is over.**
+  The answer to a command, which says whether a turn is running, could reach the client after an
+  older message saying the session was idle. That message then overruled the answer, and a client
+  whose input had closed took it as the end of the turn. The session now numbers what it says to
+  every client, each answer carries that number, and a connection sends the answer after what was
+  said before it and before what was said after it.
 
 ## [0.24.0] - 2026-11-26
 

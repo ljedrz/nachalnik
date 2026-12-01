@@ -310,7 +310,7 @@ async fn a_clients_copy_is_sent_back_to_the_client() {
         line: "/copy".to_owned(),
     })
     .await;
-    let heard = peer
+    let mut heard = peer
         .until(|message| matches!(message, Message::Replied { .. }))
         .await;
     assert!(
@@ -319,9 +319,17 @@ async fn a_clients_copy_is_sent_back_to_the_client() {
         ),
         "the text, for the client's clipboard: {heard:?}"
     );
-    let heard = peer
-        .until(|message| said(message, "sent to the client that asked for it"))
-        .await;
+    // note: the note is said to everybody while the line is handled, so it is written ahead of
+    // the reply when it was said before the reply went, and after it otherwise
+    if !heard
+        .iter()
+        .any(|message| said(message, "sent to the client that asked for it"))
+    {
+        heard.extend(
+            peer.until(|message| said(message, "sent to the client that asked for it"))
+                .await,
+        );
+    }
     assert!(
         !heard
             .iter()

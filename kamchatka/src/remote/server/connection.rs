@@ -14,7 +14,7 @@ use crate::{
     remote::protocol::{self, Command, Message},
 };
 
-use super::{Answered, FromClient, name};
+use super::{Answered, FromClient, Voice, name};
 
 /// One connection, from the moment it arrives to the moment it goes.
 pub(super) async fn serve<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(
@@ -217,13 +217,28 @@ where
                         //
                         // note: and what is for this client alone - the text of a `/copy` - just
                         // before the answer, so it has arrived by the time the line is answered
+                        //
+                        // note: and what the session said to everybody before it answered, and
+                        // nothing it said after; see `Voice` for why both halves matter
                         Ok(Answered {
                             message: Some(message),
+                            spoken,
                             standing,
                             ..
                         }) => {
                             caught_up(&mut events, kernel, &mut last, write, progress_recorded)
                                 .await?;
+                            voiced_before(
+                                &mut voice,
+                                spoken,
+                                &mut events,
+                                kernel,
+                                &mut last,
+                                write,
+                                progress_recorded,
+                                asks,
+                            )
+                            .await?;
                             for message in &standing {
                                 voiced(write, message).await?;
                             }
@@ -290,27 +305,10 @@ where
                     caught_up(&mut events, kernel, &mut last, write, progress_recorded).await?;
                     voiced(write, &message).await?;
                 }
-                // the program's own lines are in no log either, and the same rule applies to them.
-                //
-                // note: among them is state said only when it changes - whether the session is
-                // busy, the model, a network question - so its current value is asked for and said
-                // again after the records, as `busy` always is
+                // the program's own lines are in no log either, and the same rule applies to them
                 Err(broadcast::error::RecvError::Lagged(frames)) => {
-                    flush(kernel, &mut last, write).await?;
-                    protocol::write(write, &Message::Missed { frames }).await?;
-                    let (answer, answered) = oneshot::channel();
-                    if asks.send(FromClient::Standing { answer }).is_ok()
-                        && let Ok(standing) = answered.await
-                    {
-                        caught_up(&mut events, kernel, &mut last, write, progress_recorded)
-                            .await?;
-                        // note: through `voiced`, like every other line the session says: one
-                        // too long for a client to read goes out as missed, since sending it
-                        // would close the connection
-                        for message in &standing {
-                            voiced(write, message).await?;
-                        }
-                    }
+                    restated(frames, &mut events, kernel, &mut last, write, progress_recorded, asks)
+                        .await?;
                 }
                 // note: the session has ended, and this is the last thing this connection does:
                 // write out whatever the log grew while it was being written to. Which branch sees
@@ -366,7 +364,7 @@ async fn watermark<W: AsyncWrite + Unpin>(
     asks: &mpsc::UnboundedSender<FromClient>,
     client: u64,
     write: &mut W,
-) -> Result<(u64, broadcast::Receiver<Arc<Message>>), Refused> {
+) -> Result<(u64, Voice), Refused> {
     let Command::Attach {
         since,
         session,
@@ -597,6 +595,65 @@ async fn caught_up<W: AsyncWrite + Unpin>(
     }
 }
 
+/// Writes what the session said to every client before it had said `spoken` messages, and that
+/// this one has not been sent yet; for the moment before an answer made at that point. See
+/// [`Voice`].
+#[allow(clippy::too_many_arguments)]
+async fn voiced_before<W: AsyncWrite + Unpin>(
+    voice: &mut Voice,
+    spoken: u64,
+    events: &mut broadcast::Receiver<Event>,
+    kernel: &Kernel,
+    last: &mut u64,
+    write: &mut W,
+    progress_recorded: bool,
+    asks: &mpsc::UnboundedSender<FromClient>,
+) -> Result<(), String> {
+    while let Some(said) = voice.before(spoken) {
+        match said {
+            Ok(message) => voiced(write, &message).await?,
+            Err(broadcast::error::TryRecvError::Lagged(frames)) => {
+                restated(frames, events, kernel, last, write, progress_recorded, asks).await?;
+            }
+            Err(_) => break,
+        }
+    }
+
+    Ok(())
+}
+
+/// Says that `frames` of what the session said went past this client, and then says again the
+/// state it says only when it changes.
+///
+/// note: among what went past is state said only when it changes - whether the session is busy,
+/// the model, a network question - so its current value is asked for and said again after the
+/// records, as `busy` always is.
+async fn restated<W: AsyncWrite + Unpin>(
+    frames: u64,
+    events: &mut broadcast::Receiver<Event>,
+    kernel: &Kernel,
+    last: &mut u64,
+    write: &mut W,
+    progress_recorded: bool,
+    asks: &mpsc::UnboundedSender<FromClient>,
+) -> Result<(), String> {
+    flush(kernel, last, write).await?;
+    protocol::write(write, &Message::Missed { frames }).await?;
+    let (answer, answered) = oneshot::channel();
+    if asks.send(FromClient::Standing { answer }).is_ok()
+        && let Ok(standing) = answered.await
+    {
+        caught_up(events, kernel, last, write, progress_recorded).await?;
+        // note: through `voiced`, like every other line the session says: one too long for a
+        // client to read goes out as missed, since sending it would close the connection
+        for message in &standing {
+            voiced(write, message).await?;
+        }
+    }
+
+    Ok(())
+}
+
 /// Writes a fragment, or counts it as missed where it is too long for a frame.
 ///
 /// note: the rule [`flush`] holds records to, for the half of the stream no record holds. A line of
@@ -750,7 +807,8 @@ mod tests {
                 busy: false,
                 paused: false,
             }),
-            voice: Some(heard),
+            voice: Some(Voice::new(heard, 0)),
+            spoken: 0,
             standing: Vec::new(),
         });
         // more than the channel holds, before the connection has read any of it
@@ -777,5 +835,103 @@ mod tests {
             }
         }
         assert_eq!(missed[1], 1, "{missed:?}");
+    }
+
+    /// A command's answer reaches the client after what the session said to everybody before
+    /// it answered and before what it said after, so neither overrules the answer's `busy`.
+    ///
+    /// note: both halves are races CI and a loop hit. A `y` piped in to answer a question restarts
+    /// the turn. Written ahead of the `busy: false` from the turn stopping at the question, the
+    /// answer was overruled by it, and a client whose input had closed left before the rest of the
+    /// turn. Written after the `busy: false` that ended the turn it restarted, the answer's
+    /// `busy: true` was the last word, and the client never left.
+    #[tokio::test]
+    async fn an_answer_goes_out_where_it_was_made_among_what_was_said() {
+        let (theirs, ours) = tokio::io::duplex(64 * 1024);
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let kernel = Kernel::new(nachalnik::Config::default());
+        tokio::spawn(serve(1, ours, kernel, asks, Arc::new(Notify::new())));
+
+        let (read, mut write) = tokio::io::split(theirs);
+        let mut frames = protocol::Frames::new(BufReader::new(read));
+        protocol::write(
+            &mut write,
+            &Command::Attach {
+                since: Some(0),
+                session: None,
+                version: None,
+                relaying: None,
+            },
+        )
+        .await
+        .expect("written");
+        let Some(FromClient::Asked { answer, .. }) = asked.recv().await else {
+            panic!("the attach was not put to the session");
+        };
+        let (voice, heard) = broadcast::channel(16);
+        let _ = answer.send(Answered {
+            message: Some(Message::Busy {
+                busy: true,
+                paused: false,
+            }),
+            voice: Some(Voice::new(heard, 0)),
+            spoken: 0,
+            standing: Vec::new(),
+        });
+
+        // the `y` is with the session, and while it is, the session says the turn stopped at the
+        // question, answers it by starting the turn again, and says that turn has ended - all
+        // before the connection gets round to writing the answer
+        protocol::write(
+            &mut write,
+            &Command::Decide {
+                id: nachalnik::PermissionId(1),
+                grant: nachalnik::Grant::Allow,
+                remember: false,
+            },
+        )
+        .await
+        .expect("written");
+        let Some(FromClient::Asked { answer, .. }) = asked.recv().await else {
+            panic!("the answer was not put to the session");
+        };
+        let _ = voice.send(Arc::new(Message::Busy {
+            busy: false,
+            paused: false,
+        }));
+        let after = Message::Busy {
+            busy: false,
+            paused: false,
+        };
+        let _ = voice.send(Arc::new(after));
+        let _ = answer.send(Answered {
+            message: Some(Message::Done {
+                about: "decide".to_owned(),
+                busy: true,
+            }),
+            voice: None,
+            spoken: 1,
+            standing: Vec::new(),
+        });
+
+        let mut busy = Vec::new();
+        while busy.len() < 4 {
+            match protocol::read::<Message>(&mut frames).await {
+                Ok(Some(Message::Busy { busy: now, .. })) => busy.push(("busy", now)),
+                Ok(Some(Message::Done { busy: now, .. })) => busy.push(("done", now)),
+                Ok(Some(_)) => {}
+                other => panic!("the connection ended early: {other:?}"),
+            }
+        }
+        assert_eq!(
+            busy,
+            [
+                ("busy", true),
+                ("busy", false),
+                ("done", true),
+                ("busy", false)
+            ],
+            "the answer went out somewhere other than where it was made"
+        );
     }
 }

@@ -153,7 +153,9 @@ struct Answered {
     /// The message that answers it, where it has one; `None` means the records will carry it.
     message: Option<Message>,
     /// The program's own voice, from this moment on.
-    voice: Option<broadcast::Receiver<Arc<Message>>>,
+    voice: Option<Voice>,
+    /// How many messages the voice had said when this was answered; see [`Voice`].
+    spoken: u64,
     /// What goes to this client alone, ahead of the answer: where the session stands on what the
     /// voice says only when it changes, for a resume, and the text of a `/copy` it asked for.
     ///
@@ -162,6 +164,62 @@ struct Answered {
     /// otherwise keep showing the old one, and answer a network question it never heard of with a
     /// `y` that went to the model as a message. Taken with the subscription, for its reason.
     standing: Vec<Message>,
+}
+
+/// A subscription to the program's own voice that counts what it has been handed.
+///
+/// note: the count is what puts a command's answer in its place among what the voice says. The
+/// answer travels on a channel of its own and carries `busy`, and a client whose input has closed
+/// leaves on `busy: false`. Written ahead of what the voice said before it, an older `busy: false`
+/// overruled the answer's `busy: true`; written after what the voice said since, the answer's
+/// `busy: true` overruled the `busy: false` that ended the turn, and the client never left. So the
+/// session counts what it says, an answer carries the count, and a connection writes what the
+/// voice said up to that count before the answer and nothing after it.
+pub(super) struct Voice {
+    /// The subscription.
+    heard: broadcast::Receiver<Arc<Message>>,
+    /// How many messages the voice had said before the next one this hands over.
+    at: u64,
+}
+
+impl Voice {
+    /// A subscription taken when the voice had said `at` messages.
+    pub(super) fn new(heard: broadcast::Receiver<Arc<Message>>, at: u64) -> Self {
+        Self { heard, at }
+    }
+
+    /// The next message, waiting for it.
+    pub(super) async fn recv(&mut self) -> Result<Arc<Message>, broadcast::error::RecvError> {
+        let next = self.heard.recv().await;
+        match &next {
+            Ok(_) => self.at += 1,
+            Err(broadcast::error::RecvError::Lagged(missed)) => self.at += missed,
+            Err(broadcast::error::RecvError::Closed) => {}
+        }
+
+        next
+    }
+
+    /// The next message said before the voice had said `before`, without waiting; `None` once
+    /// there is no such message.
+    pub(super) fn before(
+        &mut self,
+        before: u64,
+    ) -> Option<Result<Arc<Message>, broadcast::error::TryRecvError>> {
+        if self.at >= before {
+            return None;
+        }
+        let next = self.heard.try_recv();
+        match &next {
+            Ok(_) => self.at += 1,
+            Err(broadcast::error::TryRecvError::Lagged(missed)) => self.at += missed,
+            // note: nothing waiting can only be a session that has ended, because whatever it said
+            // before an answer was sent before the answer was
+            Err(_) => return None,
+        }
+
+        Some(next)
+    }
 }
 
 /// One thing a client has asked for, waiting for the loop that owns the [`App`] to do it.
@@ -746,6 +804,11 @@ fn apply_press(app: &mut App, stopping: &mut bool) -> bool {
 pub struct Serving {
     /// What every attached client hears the program say.
     voice: broadcast::Sender<Arc<Message>>,
+    /// How many messages it has said; see [`Voice`].
+    ///
+    /// note: every one, including one said while nobody listened. A subscription is taken here, on
+    /// the same loop, so it starts counting from this figure and the two never disagree.
+    spoken: u64,
     /// The end each connection puts its commands into, cloned into every one of them.
     asks: mpsc::UnboundedSender<FromClient>,
     /// The end the loop takes them out of.
@@ -795,6 +858,7 @@ impl Serving {
 
         Self {
             voice,
+            spoken: 0,
             asks,
             asked,
             said: 0,
@@ -897,7 +961,7 @@ impl Serving {
         if self.cleared != app.cleared() {
             self.cleared = app.cleared();
             self.said = 0;
-            let _ = self.voice.send(Arc::new(Message::Cleared));
+            self.speak(Message::Cleared);
         }
         // the program has one voice and every client hears it, which is most of the difference
         // between a session several people are attached to and several sessions
@@ -908,7 +972,7 @@ impl Serving {
         let proposed = proposal(app);
         if self.proposing != proposed {
             self.proposing = proposed.clone();
-            let _ = self.voice.send(Arc::new(Message::Proposal { proposed }));
+            self.speak(Message::Proposal { proposed });
         }
         // note: on a change and nothing else. The answer to a command closes the gap between a
         // client asking for something and being told what came of it; every command has one, and it
@@ -917,10 +981,10 @@ impl Serving {
         let now = (app.working(), app.paused());
         if self.announced != now {
             self.announced = now;
-            let _ = self.voice.send(Arc::new(Message::Busy {
+            self.speak(Message::Busy {
                 busy: now.0,
                 paused: now.1,
-            }));
+            });
         }
         // the same rule for the model: a switch finishes inside the provider the kernel already
         // holds, so a client that did not ask for a fresh projection kept naming the previous
@@ -932,7 +996,7 @@ impl Serving {
         let model = app.kernel.model_info();
         if self.model != model {
             self.model = model.clone();
-            let _ = self.voice.send(Arc::new(Message::Model { model }));
+            self.speak(Message::Model { model });
         }
         // and the same again for a command that reached for the network, which is in no record at
         // all: the question is the gate's, not the kernel's, so this is the only way a client
@@ -940,20 +1004,24 @@ impl Serving {
         let reaching = app.policy.reaching().waiting();
         if self.reaching != reaching {
             self.reaching = reaching.clone();
-            let _ = self
-                .voice
-                .send(Arc::new(Message::Reaching { waiting: reaching }));
+            self.speak(Message::Reaching { waiting: reaching });
         }
+    }
+
+    /// Says one message to every attached client, and counts it; see [`Voice`].
+    fn speak(&mut self, message: Message) {
+        self.spoken += 1;
+        let _ = self.voice.send(Arc::new(message));
     }
 
     /// Says every line of the program's own since the last one said, and moves the mark past them.
     fn say(&mut self, app: &App) {
         for entry in app.notes(self.said) {
             self.said += 1;
-            let _ = self.voice.send(Arc::new(Message::Said {
+            self.speak(Message::Said {
                 speaker: entry.speaker,
                 text: entry.text.clone(),
-            }));
+            });
         }
     }
 
@@ -1012,6 +1080,7 @@ impl Serving {
                             error: protocol::REPLACED_WHY.to_owned(),
                         }),
                         voice: None,
+                        spoken: self.spoken,
                         standing: Vec::new(),
                     });
                     return;
@@ -1028,8 +1097,8 @@ impl Serving {
                 // taken before the projection rather than after it, so that a line said between the
                 // two would arrive twice rather than not at all. Nothing runs in between today; the
                 // order is which way to be wrong if anything ever does
-                let voice =
-                    matches!(command, Command::Attach { .. }).then(|| self.voice.subscribe());
+                let voice = matches!(command, Command::Attach { .. })
+                    .then(|| Voice::new(self.voice.subscribe(), self.spoken));
                 let mut standing = match command {
                     Command::Attach { since: Some(_), .. } => standing(app),
                     _ => Vec::new(),
@@ -1106,6 +1175,7 @@ impl Serving {
                 let _ = answer.send(Answered {
                     message,
                     voice,
+                    spoken: self.spoken,
                     standing,
                 });
             }
