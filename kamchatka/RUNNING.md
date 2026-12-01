@@ -79,8 +79,8 @@ An endpoint that reports no usage at all is mentioned once, instead of silently 
 can never be reached, since someone who set a limit expects the run to be limited.
 
 `--max-requests-per-turn 8` is the default number of requests one turn sends before it pauses for
-`/continue`, or for the `continue` button left of the prompt on the `--web` page. `/requests` shows it,
-and `/requests N` changes it while the session runs, so raising it needs no restart. The new limit
+`/continue`, or for the `continue` button on the `--web` page. `/requests` shows it, and
+`/requests N` changes it while the session runs, so raising it needs no restart. The new limit
 holds from the next request, including in a turn that is already running. `/requests 0` removes
 it, as `--max-requests-per-turn 0` does. A `/restart` or a resumed session starts from
 `--max-requests-per-turn` again.
@@ -284,24 +284,28 @@ The prompt is only on the chat. With a mouse, <kbd>enter</kbd> sends and <kbd>sh
 starts a new line, as in the terminal; on a touch screen, <kbd>enter</kbd> starts a new line and the
 **send** button sends. While a turn is running and the box is empty, that button is **stop**, which
 stops the turn and keeps what arrived, as <kbd>esc</kbd> does; type something and it sends again, to
-wait for the turn. The **+** left of the box attaches files from the device the page is on, as
-`/attach` attaches one from the session's machine: what is in the box is asked about them, and a
-file dropped on the box or pasted into it is attached the same way. A file goes in under its name
-with `(uploaded)` after it, so the model does not try to read it from disk, and the limit is 16 MB,
-as for `/attach`. While a file goes up, a line in the chat shows how much of it has been sent.
-`/download PATH` goes the other way: it sends a file on the session's machine to the page, and the
-browser saves it, with a **save again** link left in the chat. `--connect` saves it in the directory
-it runs in, beside any file of that name rather than over it. <kbd>up</kbd> in an empty box brings
-back the last line sent from the page, and <kbd>down</kbd> puts it away if you haven't changed it,
-as in the terminal. That brings back a line the session turned down, such as the question that went
-with a refused file. What is in the box and not yet sent is kept by the browser, so a reload, or a
-phone closing the tab in the background, does not lose it. A waiting question colours the tab
-button, and a mark in the top left blinks while a turn is running. The browser tab's title starts
-with `?` while a question waits and `●` while a turn runs. The model's answers are rendered as
-markdown, never as raw HTML, and links only work for `http`, `https` and `mailto`. Each code block
-has a **copy** button beside it. When the chat is scrolled up, a **↓ latest** button above the box
-takes it back to the end. Answers stream in as they're written and are then replaced by the saved
-version, as in the terminal.
+wait for the turn. While no turn is running and the box is empty, it is **continue** once the chat
+holds something you or the model said, and sends `/continue`: one press carries on a turn that ended
+on the model's thinking, or one that was stopped or failed. When a turn is paused at its request
+budget, a second **continue** button shows left of the box while you type, so you can carry on the
+turn without losing what you typed. The **+** left of the box attaches files from the device the
+page is on, as `/attach` attaches one from the session's machine: what is in the box is asked about
+them, and a file dropped on the box or pasted into it is attached the same way. A file goes in under
+its name with `(uploaded)` after it, so the model does not try to read it from disk, and the limit
+is 16 MB, as for `/attach`. While a file goes up, a line in the chat shows how much of it has been
+sent. `/download PATH` goes the other way: it sends a file on the session's machine to the page, and
+the browser saves it, with a **save again** link left in the chat. `--connect` saves it in the
+directory it runs in, beside any file of that name rather than over it. <kbd>up</kbd> in an empty
+box brings back the last line sent from the page, and <kbd>down</kbd> puts it away if you haven't
+changed it, as in the terminal. That brings back a line the session turned down, such as the
+question that went with a refused file. What is in the box and not yet sent is kept by the browser,
+so a reload, or a phone closing the tab in the background, does not lose it. A waiting question
+colours the tab button, and a mark in the top left blinks while a turn is running. The browser tab's
+title starts with `?` while a question waits and `●` while a turn runs. The model's answers are
+rendered as markdown, never as raw HTML, and links only work for `http`, `https` and `mailto`. Each
+code block has a **copy** button beside it. When the chat is scrolled up, a **↓ latest** button
+above the box takes it back to the end. Answers stream in as they're written and are then replaced
+by the saved version, as in the terminal.
 
 The **Aa** button next to the tab button sets the page's text size and font: smaller, larger or back
 to the start, and monospace, sans-serif, serif or any font on the device typed by name. The choice

@@ -451,7 +451,8 @@
             title="attach a file from this device, and ask what is in the box about it; a file dropped on the box or pasted into it is attached too">+</button>
     <input id="picked" type="file" multiple hidden>
     <textarea id="line" rows="1" placeholder="ask for something, or /help" autocomplete="off"></textarea>
-    <!-- `stop` while a turn runs and the box is empty; see `button` -->
+    <!-- `stop` while a turn runs and the box is empty, `continue` while none does over a chat that
+         is not; see `button` -->
     <button id="send" type="submit">send</button>
   </form>
   <div id="question">
@@ -593,6 +594,9 @@ function conversation(lines) {
     if (l.clipped != null) clipped(el, l);
   }
   log.scrollTop = stuck ? log.scrollHeight : was;
+  // a conversation rebuilt empty, as after `/undo` takes the first message back, has nothing to
+  // carry on
+  button();
 }
 
 /**
@@ -682,6 +686,7 @@ function say(kind, text, item) {
   if (item !== undefined) el.dataset.item = item;
   log.append(el);
   if (stuck) log.scrollTop = log.scrollHeight;
+  button();
   return el;
 }
 
@@ -2211,8 +2216,9 @@ prompt.onsubmit = async (e) => {
   e.preventDefault();
   const text = line.value.trim();
   if (!text) {
-    // the button says `stop` exactly when this is what it does; see `button`
+    // the button says `stop` and `continue` exactly when these are what it does; see `button`
     if (turning) stop();
+    else if (spoken()) send({ do: "submit", line: "/continue" });
     return;
   }
   putLine("");
@@ -2236,6 +2242,8 @@ prompt.onsubmit = async (e) => {
   if (!(await send({ do: "submit", line: text }))) {
     pending.splice(pending.indexOf(drawn), 1);
     drawn.remove();
+    // it may have been the only line, and the button said `continue` because of it
+    button();
     if (!line.value) putLine(text);
   }
 };
@@ -2454,19 +2462,39 @@ function stop() {
 }
 
 /**
- * Says on the prompt's button what pressing it does: `stop` while a turn runs and the box is empty,
- * `send` otherwise.
+ * Whether the chat holds anything the person or the model said, which is when `/continue` can
+ * have something to carry on.
+ *
+ * note: the program's own notes and errors do not count. A fresh session's only lines may be
+ * those, and a `continue` offered over them would only be told there is nothing to answer.
+ */
+function spoken() {
+  return !!log.querySelector(".line:not(.note):not(.error)");
+}
+
+/**
+ * Says on the prompt's button what pressing it does while the box is empty: `stop` while a turn
+ * runs, `continue` while none does over a chat that is not empty, and `send` otherwise.
  *
  * note: `send` again as soon as anything is typed, because a line sent into a running turn waits
  * for it and gets a turn of its own, as at the terminal. One button rather than two keeps the
  * footer one row on a phone; the colour is the one the question's `stop` has.
+ *
+ * note: `continue` because an empty box has nothing else to send, and a turn that ended on the
+ * model's thinking alone, or was stopped or failed, is carried on by exactly that. Where there is
+ * nothing to carry on, the session says so, as it does for a typed `/continue`.
  */
 function button() {
-  const stopping = turning && !line.value.trim();
+  const empty = !line.value.trim();
+  const stopping = turning && empty;
+  const continuing = !turning && empty && spoken();
   const el = document.getElementById("send");
-  el.textContent = stopping ? "stop" : "send";
+  el.textContent = stopping ? "stop" : continuing ? "continue" : "send";
   el.classList.toggle("stop", stopping);
-  el.title = stopping ? "stop the turn and keep what has arrived, as esc does" : "";
+  el.title = stopping
+    ? "stop the turn and keep what has arrived, as esc does"
+    : continuing ? "carry on the conversation, as /continue does" : "";
+  offer();
 }
 
 // `esc` stops a running turn from the prompt or from nowhere in particular, as at the terminal,
@@ -2799,9 +2827,13 @@ function working(busy) {
  *
  * note: hidden while a turn is running. A click starts a turn, and the `busy` that follows hides
  * the button, so a second click cannot start a second turn.
+ *
+ * note: hidden while the box is empty too, because the prompt's own button says `continue` then,
+ * and two buttons saying it would read as two different things. It is back as soon as something
+ * is typed, which is when the prompt's button goes back to `send`.
  */
 function offer() {
-  resume.hidden = !paused || turning;
+  resume.hidden = !paused || turning || !line.value.trim();
 }
 
 resume.onclick = () => send({ do: "submit", line: "/continue" });
