@@ -907,17 +907,36 @@ pub(crate) fn stopped_short(stop: &StopReason, asked: bool) -> Option<String> {
 /// What a command that changes the context says when a turn is running or waiting on an answer.
 pub(super) const MID_TURN: &str = "not while a turn is running or a call is waiting to be answered";
 
-/// What the policy's tab says where there is nothing to list; `/permissions` prints it then.
+/// What the policy's tab says where there is nothing to list, before [`guarded`]; `/permissions`
+/// prints it then. See `App::nothing_decided`.
 ///
 /// note: here rather than in the drawing pane, because `/permissions` is answered in a build with
 /// no screen. The tab reads this same string, so the two cannot disagree about what an empty policy
 /// means.
 pub(crate) const NOTHING_DECIDED: &str = "nothing has been decided yet, so everything is asked \
      about - an empty list does not mean anything is allowed.\n\nAnswer a question with `a` to add \
-     a rule here, where it can be changed later; `y` and `n` answer only that one call. A few paths \
-     that usually hold credentials are always asked about by the file tools, even once their \
-     capability is allowed. Those don't apply to shell commands, which the sandbox below limits \
-     instead.";
+     a rule here, where it can be changed later; `y` and `n` answer only that one call.";
+
+/// What the file tools do about paths that usually hold credentials, and that the shell is held by
+/// the sandbox instead, for a session offering the file tools and, or not, the shell; nothing
+/// where it offers no file tools.
+///
+/// note: said only for the tools there are. A session with neither was told about the file tools
+/// and "the sandbox below", and there was no sandbox below.
+pub(crate) fn guarded(files: bool, shell: bool) -> Option<&'static str> {
+    match (files, shell) {
+        (true, true) => Some(
+            "A few paths that usually hold credentials are always asked about by the file tools, \
+             even once their capability is allowed. Those don't apply to shell commands, which the \
+             sandbox below limits instead.",
+        ),
+        (true, false) => Some(
+            "A few paths that usually hold credentials are always asked about by the file tools, \
+             even once their capability is allowed.",
+        ),
+        (false, _) => None,
+    }
+}
 
 /// The word a verdict is read back in, for a line a person reads.
 ///

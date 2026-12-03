@@ -1021,7 +1021,7 @@ pub(super) fn draw_permissions(frame: &mut Frame, app: &mut App, area: Rect) -> 
             Layout::vertical([Constraint::Length(1), Constraint::Min(0)]).areas(area);
         frame.render_widget(Paragraph::new(RULES.line()), title);
         frame.render_widget(
-            Paragraph::new(crate::app::text::NOTHING_DECIDED)
+            Paragraph::new(app.nothing_decided())
                 .style(quiet())
                 .wrap(ratatui::widgets::Wrap { trim: false }),
             area,
@@ -1072,7 +1072,7 @@ pub(super) fn draw_permissions(frame: &mut Frame, app: &mut App, area: Rect) -> 
     if rows.is_empty() {
         items.push(ListItem::new(RULES.line()));
         items.extend(
-            super::text::wrapped(crate::app::text::NOTHING_DECIDED, width, "")
+            super::text::wrapped(&app.nothing_decided(), width, "")
                 .into_iter()
                 .map(|line| ListItem::new(Line::styled(line, quiet()))),
         );

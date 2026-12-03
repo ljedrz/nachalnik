@@ -3,7 +3,7 @@
 
 use crate::app::{
     App, Speaker, Tab,
-    text::{NOTHING_DECIDED, plural, thousands, verdict_word},
+    text::{plural, thousands, verdict_word},
 };
 
 impl App {
@@ -87,7 +87,7 @@ impl App {
     /// What the policy will answer about, and where the tab is to change any of it.
     ///
     /// note: the same rows the permissions tab draws, out of the same [`App::permissions`], and the
-    /// same [`NOTHING_DECIDED`](crate::app::text::NOTHING_DECIDED) where there are none. A headless run gets this page rather
+    /// same [`App::nothing_decided`] where there are none. A headless run gets this page rather
     /// than the tab: a tab is where somebody changes a rule, and a caller with no keys changes
     /// nothing, but it may ask what the rules are, and silence answers like a policy that allows
     /// nothing.
@@ -117,7 +117,7 @@ impl App {
         body.push(String::new());
         body.push("the rules:".to_owned());
         if rows.is_empty() {
-            body.push(NOTHING_DECIDED.to_owned());
+            body.push(self.nothing_decided());
         } else {
             for row in rows {
                 body.push(format!(

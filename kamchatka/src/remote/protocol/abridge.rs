@@ -463,6 +463,7 @@ mod tests {
             undecided: 0,
             all_permissions: Vec::new(),
             together: Vec::new(),
+            guarded: None,
             queued: waiting.first().cloned(),
             queued_behind: waiting.iter().skip(1).cloned().collect(),
             confinement: None,

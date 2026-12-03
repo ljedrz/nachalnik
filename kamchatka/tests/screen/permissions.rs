@@ -3621,6 +3621,10 @@ async fn the_permissions_tab_lists_the_sandbox() {
     harness.app.kernel.add_tool(Arc::new(
         ConstTool::new("shell", "ran").with_capabilities([Capability::exec("run")]),
     ));
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("fs", "read")
+            .with_capabilities([Capability::fs("read"), Capability::fs("write")]),
+    ));
     harness.app.confinement = Confinement::Full;
     harness.app.roots = Some(kamchatka::sandbox::Roots {
         workdir: "/work".into(),
@@ -3800,6 +3804,64 @@ async fn the_permissions_tab_lists_the_sandbox() {
     assert!(!screen.contains("closed ports"), "{screen}");
 }
 
+/// The sandbox is listed only while the file tools or a shell are offered, and what the tab says
+/// names only the ones that are: with neither, a session that would be confined lists no sandbox
+/// and says nothing of the file tools or of a sandbox below.
+#[tokio::test]
+async fn the_sandbox_is_listed_only_for_the_tools_it_holds() {
+    let shell = || ConstTool::new("shell", "ran").with_capabilities([Capability::exec("run")]);
+    let files = || {
+        ConstTool::new("fs", "read")
+            .with_capabilities([Capability::fs("read"), Capability::fs("write")])
+    };
+    let screen = |tools: Vec<ConstTool>| {
+        let mut harness = Harness::new([]);
+        for tool in tools {
+            harness.app.kernel.add_tool(Arc::new(tool));
+        }
+        harness.app.confinement = Confinement::Full;
+        harness.app.roots = Some(kamchatka::sandbox::Roots::new("/work".into()));
+        harness.tab(Tab::Permissions);
+        let screen = harness.sized(160, 40);
+        (screen, harness.app.nothing_decided())
+    };
+
+    // a tool the sandbox does not hold, and neither of the two
+    let (neither, said) = screen(vec![ConstTool::new("context", "listed")]);
+    assert!(!neither.contains("the sandbox ·"), "{neither}");
+    assert!(!neither.contains("working directory"), "{neither}");
+    assert!(
+        !said.contains("file tools") && !said.contains("sandbox"),
+        "{said}"
+    );
+
+    let (only_files, said) = screen(vec![files()]);
+    assert!(
+        only_files.contains("the sandbox · no shell · "),
+        "{only_files}"
+    );
+    assert!(said.contains("asked about by the file tools"), "{said}");
+    assert!(!said.contains("shell commands"), "{said}");
+
+    let (only_shell, said) = screen(vec![shell()]);
+    assert!(
+        only_shell.contains("shell commands can reach only what is listed below"),
+        "{only_shell}"
+    );
+    assert!(!only_shell.contains("file tools"), "{only_shell}");
+    assert!(!said.contains("file tools"), "{said}");
+
+    let (both, said) = screen(vec![shell(), files()]);
+    assert!(
+        both.contains("shell commands and the file tools can reach only what is listed below"),
+        "{both}"
+    );
+    assert!(
+        said.contains("which the sandbox below limits instead"),
+        "{said}"
+    );
+}
+
 /// With nothing confined there is no part to list, and the tab is what it was.
 #[tokio::test]
 async fn nothing_confined_lists_no_sandbox() {
@@ -3818,6 +3880,10 @@ async fn an_unconfined_shell_is_said_in_the_sandboxs_heading() {
     let mut harness = Harness::new([]);
     harness.app.kernel.add_tool(Arc::new(
         ConstTool::new("shell", "ran").with_capabilities([Capability::exec("run")]),
+    ));
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("fs", "read")
+            .with_capabilities([Capability::fs("read"), Capability::fs("write")]),
     ));
     harness.app.confinement = Confinement::Unavailable;
     harness.app.unconfined_because = Some("Landlock is not enabled".to_owned());

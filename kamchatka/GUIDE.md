@@ -235,7 +235,8 @@ covers is never wider than the rule, and a rule that matches nothing says so. To
 answer the first question with <kbd>a</kbd> to allow it from then on, or use a flag. <kbd>n</kbd>
 refuses that one call, and a standing refusal is a row here or `--auto-deny`.
 
-Under the rules, **the sandbox** lists what a shell command and the file tools can reach. Its
+Under the rules, **the sandbox** lists what a shell command and the file tools can reach. It's
+there only while the session offers one of the two, and names only the ones it offers. Its
 heading says whether it holds the shell at all, because that's the one thing on this tab you can't
 negotiate with: a registered `shell` that isn't refused can read, write and use the network
 whatever the rows above say. It's `confined`, `partly confined` (on a kernel too old for all of it,

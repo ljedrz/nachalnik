@@ -767,10 +767,16 @@ pub struct Attached {
     /// The sandbox, as the permissions tab lists it under the rules.
     ///
     /// note: what [`Attached::confinement`] says in a line, and what it holds a command to beside
-    /// it. `None` where nothing holds the tools to anything, and from a session older than the
-    /// field; the line is all a client has to draw then.
+    /// it. `None` where nothing holds the tools to anything or neither the file tools nor a shell
+    /// is offered, and from a session older than the field; the line is all a client has to draw
+    /// then.
     #[serde(default)]
     pub sandbox: Option<Sandboxing>,
+    /// What the permissions view adds, where nothing has been decided, about paths that hold
+    /// credentials and the sandbox, for the tools this session offers; nothing where they do not
+    /// apply, and from a session older than the field.
+    #[serde(default)]
+    pub guarded: Option<String>,
 }
 
 /// What the advisor made of the command the waiting question is about.
