@@ -5,6 +5,16 @@ All notable changes to this crate are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) - with the usual pre-1.0 caveat that a
 minor bump may break you.
 
+## [unreleased]
+
+### changed
+
+- **The answer to a call whose arguments did not parse says when the model sent the same
+  arguments before.** Where the model's last answers asked the same tool with the same text, word
+  for word, the kernel's answer ends by saying how many of them did, and to write the arguments
+  differently. A model in a loop used to get the same sentence every time until the turn's request
+  ceiling ended it. The count is read from the context, so it holds across a resume and an undo.
+
 ## [0.12.0] - 2026-11-26
 
 ### breaking
