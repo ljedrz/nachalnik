@@ -659,11 +659,15 @@ pub struct Probed {
     pub why: Option<String>,
     /// Whether a confined command's network can be held while somebody is asked; see
     /// [`crate::tools::Shell`].
+    ///
+    /// note: inferred rather than tried: it is true wherever the confinement took. The gate is the
+    /// seccomp filter and supervisor that confined the probe's command, so a kernel that started
+    /// one runs the other, and trying it would be a second sandbox and a socket at every start.
     pub gated: bool,
 }
 
-/// Checks whether a confinement would hold here, and the network's questions with it, by running
-/// `true` under one.
+/// Checks whether a confinement would hold here by running `true` under one, and so whether the
+/// network's questions would; see [`Probed::gated`].
 ///
 /// note: on a thread of its own with a runtime of its own, since sandlock's supervisor is a task
 /// and this is asked from inside a runtime and outside one alike. A confined command is a child, so
