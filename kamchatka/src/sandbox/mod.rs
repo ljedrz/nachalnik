@@ -1080,20 +1080,42 @@ impl Drop for Starting {
 /// letting go only there kept two descriptors a command until the process ran out of them.
 pub(crate) fn began(sandbox: sandlock_core::Controller) {
     let mut sandboxes = SANDBOXES.lock().unwrap_or_else(PoisonError::into_inner);
-    live(&mut sandboxes);
+    live(&mut sandboxes, sandlock_core::Controller::process_groups);
     sandboxes.push(sandbox);
 }
 
-/// The process groups of every sandbox in `sandboxes` with something left in it; the others are
-/// let go of.
-fn live(sandboxes: &mut Vec<sandlock_core::Controller>) -> Vec<i32> {
-    let mut live = Vec::new();
-    sandboxes.retain(|sandbox| match sandbox.process_groups() {
-        Ok(groups) if !groups.is_empty() => {
-            live.extend(groups);
+/// What the sandboxes still running hold.
+#[derive(Debug, Default, PartialEq)]
+struct Live {
+    /// The process groups with something left in them.
+    groups: Vec<i32>,
+    /// Whether a sandbox's groups could not be read, so that any process may be in it.
+    unreadable: bool,
+}
+
+/// The process groups of every sandbox in `sandboxes` with something left in it, as `groups` reads
+/// them; the ones with nothing left are let go of.
+///
+/// note: a sandbox whose groups cannot be read is kept, and said to be. Below Linux 6.9 sandlock
+/// cannot signal a group through its leader's pidfd, and a group whose leader has exited with
+/// members left - a shell gone with `sleep 30 &` still running - is an error rather than a group.
+/// Let go of as an empty sandbox, its job was no longer told apart from any other process. The
+/// error lasts while the group has members, and reads as no group once it has none.
+fn live<S>(
+    sandboxes: &mut Vec<S>,
+    groups: impl Fn(&S) -> Result<Vec<i32>, sandlock_core::SandlockError>,
+) -> Live {
+    let mut live = Live::default();
+    sandboxes.retain(|sandbox| match groups(sandbox) {
+        Ok(groups) => {
+            let kept = !groups.is_empty();
+            live.groups.extend(groups);
+            kept
+        }
+        Err(_) => {
+            live.unreadable = true;
             true
         }
-        _ => false,
     });
 
     live
@@ -1119,12 +1141,16 @@ fn live(sandboxes: &mut Vec<sandlock_core::Controller>) -> Vec<i32> {
 ///
 /// note: every process, while a command is being started; see [`Starting`].
 pub(crate) fn from_a_command(pid: u32) -> bool {
-    let live = live(&mut SANDBOXES.lock().unwrap_or_else(PoisonError::into_inner));
-    if STARTING.load(std::sync::atomic::Ordering::SeqCst) > 0 {
+    let live = live(
+        &mut SANDBOXES.lock().unwrap_or_else(PoisonError::into_inner),
+        sandlock_core::Controller::process_groups,
+    );
+    // a sandbox whose groups cannot be read may hold anybody; see `live`
+    if STARTING.load(std::sync::atomic::Ordering::SeqCst) > 0 || live.unreadable {
         return true;
     }
     if pid == std::process::id() {
-        return !live.is_empty();
+        return !live.groups.is_empty();
     }
     let group = i32::try_from(pid)
         .ok()
@@ -1132,7 +1158,7 @@ pub(crate) fn from_a_command(pid: u32) -> bool {
         .and_then(|pid| rustix::process::getpgid(Some(pid)).ok());
 
     match group {
-        Some(group) => live.contains(&group.as_raw_nonzero().get()),
+        Some(group) => live.groups.contains(&group.as_raw_nonzero().get()),
         None => true,
     }
 }
@@ -1149,6 +1175,41 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use super::{DEVICES, Network, SYSTEM, Sandbox};
+
+    /// A sandbox with nothing left is let go of, one with something left is kept with its groups,
+    /// and one whose groups cannot be read is kept and said to be unreadable.
+    #[test]
+    fn a_sandbox_whose_groups_cannot_be_read_is_kept() {
+        let groups = |sandbox: &i32| match sandbox {
+            0 => Ok(Vec::new()),
+            -1 => Err(sandlock_core::SandlockError::Runtime(
+                sandlock_core::error::SandboxRuntimeError::Io(std::io::Error::from_raw_os_error(
+                    libc::EINVAL,
+                )),
+            )),
+            n => Ok(vec![*n]),
+        };
+
+        let mut sandboxes = vec![0, 7, 9];
+        assert_eq!(
+            super::live(&mut sandboxes, groups),
+            super::Live {
+                groups: vec![7, 9],
+                unreadable: false
+            }
+        );
+        assert_eq!(sandboxes, [7, 9]);
+
+        let mut sandboxes = vec![0, -1, 7];
+        assert_eq!(
+            super::live(&mut sandboxes, groups),
+            super::Live {
+                groups: vec![7],
+                unreadable: true
+            }
+        );
+        assert_eq!(sandboxes, [-1, 7]);
+    }
 
     /// A note names a `$TMPDIR` only where the command was given one.
     #[test]

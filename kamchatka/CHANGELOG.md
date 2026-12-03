@@ -57,6 +57,12 @@ minor bump may break you.
 
 ### fixed
 
+- **A served session refuses a unix-socket client while a sandbox's processes cannot be told
+  apart.** Below Linux 6.9, a process group whose first process had exited but still had processes
+  in it, which is a shell gone with `sleep 30 &` still running, could not be read, and its sandbox
+  was let go of as an empty one. While that job ran, a connection from it was served like one
+  from anybody else. Such a sandbox is now kept, and every connection to the socket is refused
+  until its groups can be read again, which they can once the job is gone.
 - **A job a confined command leaves running keeps its `$TMPDIR` until it is done.** The directory
   was removed when the call ended, so a job still writing there failed, and could leave the
   directory behind by writing into it while it was being removed. It is removed now when the
