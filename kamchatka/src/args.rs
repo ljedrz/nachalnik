@@ -214,7 +214,16 @@ pub struct Args {
     /// A variable the shell's commands are not handed, by name or by a prefix followed by `*`, as
     /// in `AWS_*`. The list replaces the usual one, this program's own keys, rather than adding to
     /// it. An address with a password in it is never handed over.
-    #[arg(long, value_name = "NAME", value_delimiter = ',', default_values = crate::endpoint::KEYS)]
+    //
+    // note: the default is not shown, as a list of names would show the advisor's key in a build
+    // with no advisor to read it; the sentence above says what it is
+    #[arg(
+        long,
+        value_name = "NAME",
+        value_delimiter = ',',
+        default_values = crate::endpoint::KEYS,
+        hide_default_value = true
+    )]
     pub shell_env_exclude: Vec<String>,
 
     /// Drop the whole of a tool's output once it has been shortened, rather than keeping it as an
