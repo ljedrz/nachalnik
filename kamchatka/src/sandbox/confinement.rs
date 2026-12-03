@@ -90,6 +90,29 @@ pub fn weaker_here() -> Option<String> {
     })
 }
 
+/// What is said at startup about the sandbox: that it would not start, where it did not on a kernel
+/// with Landlock, and otherwise what [`weaker_here`] says.
+///
+/// note: a sandbox that would not start leaves the shell unconfined, which matters more than any
+/// part a partial one leaves out, and was said only on the permissions tab, which a headless run
+/// never draws. A kernel with no Landlock is said by [`weaker_here`], in words about the kernel
+/// rather than the probe's.
+pub fn weaker_or_missing(confinement: Confinement, why: Option<&str>) -> Option<String> {
+    match confinement {
+        Confinement::Unavailable if abi() > 0 => Some(match why {
+            Some(why) => format!(
+                "the sandbox would not start here ({}), so shell commands run unconfined; only the \
+                 file tools are held to the working directory and the paths opened for them",
+                why.lines().next().unwrap_or(why)
+            ),
+            None => "the sandbox would not start here, so shell commands run unconfined; only the \
+                     file tools are held to the working directory and the paths opened for them"
+                .to_owned(),
+        }),
+        _ => weaker_here(),
+    }
+}
+
 /// Whether [`scope_signals`] was refused by a kernel that has the scope.
 static SCOPE_REFUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -907,6 +930,31 @@ mod weaker {
                 "{said}"
             );
         }
+    }
+
+    /// A sandbox that would not start on a kernel with Landlock is said at startup, with the first
+    /// line of why; one that started is said as `weaker_here` says it.
+    #[test]
+    fn a_sandbox_that_would_not_start_is_said_at_startup() {
+        assert_eq!(
+            weaker_or_missing(Confinement::Full, Some("ignored")),
+            weaker_here()
+        );
+        if abi() == 0 {
+            eprintln!("skipped: no Landlock here, which `weaker_here` says instead");
+            return;
+        }
+        let said = weaker_or_missing(Confinement::Unavailable, Some("seccomp refused\nat line 2"))
+            .expect("said");
+        assert!(
+            said.starts_with("the sandbox would not start here (seccomp refused), ")
+                && said.contains("shell commands run unconfined"),
+            "{said}"
+        );
+        assert!(
+            weaker_or_missing(Confinement::Unavailable, None)
+                .is_some_and(|said| said.contains("run unconfined"))
+        );
     }
 }
 
