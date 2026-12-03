@@ -53,7 +53,8 @@ What changes to this workspace must keep true about what is and isn't enforced.
   compositor, the container daemon and any mounted drive. `/run/systemd/resolve` holds only the
   resolver's configuration and its own sockets, and `/etc/resolv.conf` is a link into it on Ubuntu,
   Fedora and Debian. The temporary directory is handed to the command as `TMPDIR`, is writable even
-  where the working directory is read-only, and is removed when the command ends. Any directory in it
+  where the working directory is read-only, and is removed when the command ends, or once whatever
+  it left running has ended. Any directory in it
   the command shut is opened up first, one held directory at a time and never through a symlink.
   An older kernel's Landlock lacks some rights, and the sandbox goes without them: below Linux 5.19
   a command can't move or link a file into another directory at all, truncating a file by name isn't
@@ -76,34 +77,35 @@ What changes to this workspace must keep true about what is and isn't enforced.
   leaves a symlink at its name grants the next command nothing through it. On kernels older than
   5.6 `kamchatka`'s own open follows symlinks.
 - **Network access is asked about when a command tries to use it, not based on the command's name.**
-  This is the network gate. sandlock's supervisor holds every `connect`, `bind`, `sendto`, `sendmsg` and `sendmmsg` a
-  sandboxed command makes, with its destination, and `kamchatka` answers for an internet address
-  (TCP, UDP, and ICMP through ping sockets; DNS lookups included) from `net:reach`: `allow` lets it
-  through, `deny` refuses it with `EACCES`, and `ask` asks the person, once per command, while the
-  call waits. Decisions aren't made per destination. The supervisor makes an allowed connection
-  itself, from its own copy of the address, so the command can't change the address after the
-  answer. Raw sockets are refused, and so is every socket family but unix, inet, inet6 and netlink
-  (which sandlock answers itself, from this kernel only), with `EAFNOSUPPORT`; `AF_SMC`, `AF_RDS`,
-  `AF_VSOCK` and `AF_BLUETOOTH`, which reach beyond the machine, are among them. `io_uring` is
-  refused entirely, since it can open sockets without these calls. Where the sandbox holds, `Careful`
-  stops looking for program names in commands, and an allowed `exec:run` runs without asking until
-  the command tries to use the network. It doesn't cover a socket passed over a unix socket by a
-  process outside the sandbox (the unix socket rules below deal with that). A network attempt by a
-  process a command left running, after the call has finished and with nothing decided, is refused
-  without asking, since there's no command left to ask about. Under `--no-sandbox`, or where the
-  sandbox doesn't start, the question is based on the command's name, and the permissions tab says
-  so. `kamchatka` has no `unsafe` code; the system calls this takes are sandlock's.
+  This is the network gate. sandlock's supervisor holds every `connect`, `bind`, `sendto`, `sendmsg`
+  and `sendmmsg` a sandboxed command makes, with its destination, and `kamchatka` answers for an
+  internet address (TCP, UDP, and ICMP through ping sockets; DNS lookups included) from `net:reach`:
+  `allow` lets it through, `deny` refuses it with `EACCES`, and `ask` asks the person, once per
+  command, while the call waits. Decisions aren't made per destination. The supervisor makes an
+  allowed connection itself, from its own copy of the address, so the command can't change the
+  address after the answer. Raw sockets are refused, and so is every socket family but unix, inet,
+  inet6 and netlink (which sandlock answers itself, from this kernel only), with `EAFNOSUPPORT`;
+  `AF_SMC`, `AF_RDS`, `AF_VSOCK` and `AF_BLUETOOTH`, which reach beyond the machine, are among them.
+  `io_uring` is refused entirely, since it can open sockets without these calls. Where the sandbox
+  holds, `Careful` stops looking for program names in commands, and an allowed `exec:run` runs
+  without asking until the command tries to use the network. It doesn't cover a socket passed over a
+  unix socket by a process outside the sandbox (the unix socket rules below deal with that). A
+  network attempt by a process a command left running, after the call has finished and with nothing
+  decided, is refused without asking, since there's no command left to ask about. Under
+  `--no-sandbox`, or where the sandbox doesn't start, the question is based on the command's name,
+  and the permissions tab says so. `kamchatka` has no `unsafe` code; the system calls this takes are
+  sandlock's.
 - **Commands the model runs don't get this program's API keys.** Every variable `kamchatka` reads a
   key from (`endpoint::KEYS`) is removed from the `shell` tool's environment, sandboxed or not, and
   so is an address variable (`endpoint::ADDRESSES`) that carries a `user:password@`. The keys are
   the default of `shell-env-exclude`, which the person can replace: adding `GH_TOKEN` or `AWS_*`
   hides those too, and leaving a key out hands it to every command, which the permissions tab then
   says. A settings file found underfoot that leaves one out is asked about. An address with a
-  password is removed whatever the list says. The sandbox
-  restricts files and the network but not the environment a command starts with, so a key left
-  there could always be printed, and whatever a command prints goes into the context, the request
-  and the record. The keys are still in `kamchatka`'s own environment, and on Linux a
-  process can read another's through `/proc/PID/environ`. A sandboxed command can't read
+  password is removed whatever the list says. The sandbox restricts files and the network but not
+  the environment a command starts with, so a key left there could always be printed, and whatever
+  a command prints goes into the context, the request and the record. The keys are still in
+  `kamchatka`'s own environment, and on Linux a process can read another's through
+  `/proc/PID/environ`. A sandboxed command can't read
   `kamchatka`'s, or any other process's outside its sandbox: sandlock serves `/proc` to a command
   itself and refuses those, and Landlock refuses inspecting a process outside the sandbox anyway;
   with `--no-sandbox` it can, so removing the variables only keeps them out of the command's own

@@ -829,8 +829,9 @@ session bus, the compositor and the container daemon, and any USB drive under `/
 `/run/systemd/resolve` is on it because Ubuntu, Fedora and Debian make `/etc/resolv.conf` a link to
 systemd-resolved's stub in there, and without it a command can't look up host names. If your
 `/etc/resolv.conf` leads anywhere else the list doesn't cover, `kamchatka` says so at startup,
-naming the directory to add. On NixOS, everything on `PATH` is under `/run/current-system`. An empty `shell-read` is allowed,
-for a sandbox whose `sandbox-read` holds a toolchain of its own, and is warned about at startup.
+naming the directory to add. On NixOS, everything on `PATH` is under `/run/current-system`, which
+isn't on the list. An empty `shell-read` is allowed, for a sandbox whose `sandbox-read` holds a
+toolchain of its own, and is warned about at startup.
 
 ## 🧰 a toolchain lives in your home directory
 
@@ -892,8 +893,10 @@ aliases.
 
 **Permission errors say where they came from.** When the sandbox refuses a path, the tool result
 says it's outside what the session can reach, lists every place the session can reach (read-write
-or read-only), and says to work there or ask for the path to be allowed. A refusal that wasn't
-the sandbox's (`cat /etc/shadow`) gets no such note.
+or read-only), and says to work there or ask for the path to be allowed. A refusal of a path the
+sandbox lets a command read (`cat /etc/shadow`) gets no such note. The note is chosen from the
+command's error output, which can't tell a refusal from a line the command only printed, so an
+error message a command repeats about a path outside can get the note too.
 
 ## 🌐 the network, when a command tries
 
@@ -901,9 +904,10 @@ When the shell is sandboxed, network access is asked about when a command tries 
 based on the command's name. The sandbox holds every connection a command makes and every datagram
 it sends to an internet address until `kamchatka` answers: from `net:reach` if it says `allow` or
 `deny`, or by asking you if it says `ask`, once per command. Sockets of other families that reach
-beyond the machine (`AF_SMC`, `AF_RDS`, `AF_VSOCK` and the like) are refused outright. So with `--auto-allow exec:run`, `git status` runs without a question,
-while `python3 fetch.py` is asked about as soon as it does a DNS lookup, which couldn't be told
-apart from the command alone. The question at the screen and its keys are in
+beyond the machine (`AF_SMC`, `AF_RDS`, `AF_VSOCK` and the like) are refused outright. So with
+`--auto-allow exec:run`, `git status` runs without a question, while `python3 fetch.py` is asked
+about as soon as it does a DNS lookup, which couldn't be told apart from the command alone. The
+question at the screen and its keys are in
 [GUIDE.md](GUIDE.md#a-command-that-reaches-for-the-network).
 
 An unattended run has nobody to ask. Under `--on-ask allow` it answers at once, while the turn is
@@ -920,13 +924,14 @@ explains it.
 
 Where the shell isn't sandboxed (`--no-sandbox`, or a kernel the sandbox doesn't start on), the
 program judges commands by name again. A short list of programs that exist to use the network are
-asked about before they run, and nothing else about the network is refused. The list holds the usual network tools
-(`curl`, `wget`, `ssh`, `rsync`, `dig` and the like). It also holds the tools that download what
-they install or push (`git`, `cargo`, `npm`, `pip`, `go`, `docker`, `kubectl`, the system package
-managers and the cloud command lines). They are found behind `timeout`, `env`, `sh -c` and similar
-wrappers too. An interpreter is not on the list, so `python3 fetch.py` runs without a question and
-can reach the network. The permissions tab ends a sandboxed shell's line with `network gated`,
-and an unsandboxed one's is `shell: a command can do any of these` instead, so you can see which
-applies.
+asked about before they run, and nothing else about the network is refused. The list holds the
+usual network tools (`curl`, `wget`, `ssh`, `rsync`, `dig` and the like). It also holds the tools
+that download what they install or push (`git`, `cargo`, `npm`, `pip`, `go`, `docker`, `kubectl`,
+the system package managers and the cloud command lines). They are found behind `timeout`, `env`,
+`sh -c` and similar wrappers too. An interpreter is not on the list, so `python3 fetch.py` runs
+without a question and can reach the network. The permissions tab shows which applies: a sandboxed
+shell's **connections** part says you're asked the first time a command connects, the sandbox's
+heading says `unconfined` where it didn't start, and under `--no-sandbox` the line along the bottom
+says `shell: a command can do any of these`.
 
 [shot-web]: https://github.com/ljedrz/nachalnik/raw/HEAD/kamchatka/assets/web.jpg

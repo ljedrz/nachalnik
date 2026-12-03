@@ -240,9 +240,9 @@ there only while the session offers one of the two, and names only the ones it o
 heading says whether it holds the shell at all, because that's the one thing on this tab you can't
 negotiate with: a registered `shell` that isn't refused can read, write and use the network
 whatever the rows above say. It's `confined`, `partly confined` (on a kernel too old for all of it,
-with what is missing under the heading) or `unconfined` (the sandbox couldn't start, with why under
-the heading). Unconfined, commands reach everything, and only the file tools are held to what's
-listed.
+with what is missing under the heading), `unconfined` (the sandbox couldn't start, with why under
+the heading) or `no shell` (only the file tools are offered). Unconfined, commands reach
+everything, and only the file tools are held to what's listed.
 
 Its parts are grouped by what they are about, and each group answers on its own scale. **files**
 are `read-write` or `read-only`: the working directory, `sandbox-write` and `sandbox-read` (the
