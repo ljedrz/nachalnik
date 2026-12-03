@@ -222,7 +222,8 @@ about it. The **permissions** tab shows every answer in one place, where you can
 row is a capability or a path, the answer for it, and what that answer covers.
 
 The line at the top shows the policy in force and its answer for everything not listed. Under it
-are two lists, each with a heading: **the rules** and **the sandbox**.
+are two lists, each with a heading: **the rules** and, while the file tools or a shell are offered,
+**the sandbox**.
 
 A fresh session has no rows: everything starts at `ask`, and rows are decisions added as you answer.
 What is not listed is counted at the bottom, and <kbd>s</kbd> lists it among the rules as `ask`
@@ -265,7 +266,8 @@ above is where it changes. `/permissions` without a screen lists every part in f
 `--web` page lists them too.
 
 Where nothing is confined at all, under `--no-sandbox`, there is no sandbox list, and the line at
-the bottom says so instead: `shell: a command can do any of these`.
+the bottom says so instead: `shell: not confined, so a command reaches whatever you can`, or
+`file tools: not confined, so they reach whatever you can` where there is no shell.
 
 There are four kinds of rows, and the first two are the same thing at different levels of detail. A
 **domain** is what a tool acts on (`fs`, `exec`, `context`), and an answer for a domain covers
@@ -298,10 +300,10 @@ and the `--sandbox-write` paths read-only for `shell`. A refused `fs:read` does 
 reading, since a shell that can't read its working directory can do almost nothing; refuse
 `exec:run` to keep commands away from the files. A **path rule** is about the file a call is given,
 not about what the call does: with `fs:read` allowed, the default `.env*` rule still asks before
-`.env` is read. It applies to every tool given a path: `grep` and `glob` can't ask, so they skip files a rule doesn't allow and say how
-many, and a symlink to such a file is refused and named. A **server** rule is about which MCP server
-a tool came from rather than what it does, which is the one thing about an MCP tool you don't have
-to take the server's word for.
+`.env` is read. It applies to every tool given a path: `grep` and `glob` can't ask, so they skip
+files a rule doesn't allow and say how many, and a symlink to such a file is refused and named. A
+**server** rule is about which MCP server a tool came from rather than what it does, which is the
+one thing about an MCP tool you don't have to take the server's word for.
 
 Two rules decide a call. **Within a domain**, an answer for an operation counts over an answer for
 the whole domain: `--auto-allow context` allows everything in `context`; `--auto-allow

@@ -762,7 +762,8 @@ pub struct Attached {
     /// not broken by the rest; a projection from an older session reads as nothing waiting behind.
     #[serde(default)]
     pub queued_behind: Vec<String>,
-    /// What the shell tool's sandbox came to, or nothing where there is none.
+    /// What the shell tool's sandbox came to, or, with no shell, that the file tools are held to
+    /// nothing; nothing where there is no shell and the file tools are held.
     pub confinement: Option<String>,
     /// The sandbox, as the permissions tab lists it under the rules.
     ///

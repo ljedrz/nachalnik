@@ -47,8 +47,9 @@ $ ANTHROPIC_API_KEY=sk-ant-... kamchatka --api anthropic -m claude-haiku-4-5 "wh
 
 **A shell sandboxed by the kernel, not by a list of forbidden commands.** Each command runs in a
 [sandlock](https://github.com/multikernel/sandlock) sandbox, and Landlock confines what it can
-touch. It reads the working directory and the paths you open up, and writes only the ones you open
-up for writing, and only while you allow writing. It has a temporary directory of its own. Outside
+touch. It reads and writes the working directory and the paths you open up for writing, reads the
+paths you open up for reading, and writes none of them while you refuse writing. It has a temporary
+directory of its own. Outside
 those it reads the system directories on the `shell-read` list, which nothing runs without, opens a
 few devices such as `/dev/null`, and reaches nothing else on the filesystem. A seccomp filter
 catches a command when it reaches for an internet address, including a DNS lookup, and holds it

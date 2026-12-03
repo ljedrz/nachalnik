@@ -861,7 +861,7 @@ async fn the_permissions_tab_admits_what_a_shell_can_do() {
     ));
     let screen = harness.sized(120, 30);
     assert!(
-        screen.contains("shell: a command can do any of these"),
+        screen.contains("shell: not confined, so a command reaches whatever you can"),
         "{screen}"
     );
 
@@ -873,8 +873,8 @@ async fn the_permissions_tab_admits_what_a_shell_can_do() {
         "{screen}"
     );
     assert!(
-        !screen.contains("can do any of these"),
-        "a confined shell cannot: {screen}"
+        !screen.contains("not confined"),
+        "a confined shell is not: {screen}"
     );
     // and whether its network is asked about when it tries, which is the difference between a UDP
     // datagram going out and not, and nowhere else on the screen
@@ -3802,6 +3802,34 @@ async fn the_permissions_tab_lists_the_sandbox() {
     // and a session served on no port closes none to its commands, so there is no line for them
     let screen = harness.sized(140, 40);
     assert!(!screen.contains("closed ports"), "{screen}");
+}
+
+/// Under `--no-sandbox` there is no sandbox to list, and the line along the bottom says what is
+/// not confined: the file tools where there is no shell, and both where there is.
+#[tokio::test]
+async fn nothing_confined_says_which_tools_reach_everything() {
+    let mut harness = Harness::new([]);
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("fs", "read")
+            .with_capabilities([Capability::fs("read"), Capability::fs("write")]),
+    ));
+    harness.tab(Tab::Permissions);
+    let screen = harness.sized(160, 30);
+    assert!(
+        screen.contains("file tools: not confined, so they reach whatever you can"),
+        "{screen}"
+    );
+
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("shell", "ran").with_capabilities([Capability::exec("run")]),
+    ));
+    let screen = harness.sized(160, 30);
+    assert!(
+        screen.contains(
+            "shell: not confined, so a command reaches whatever you can, and so do the file tools"
+        ),
+        "{screen}"
+    );
 }
 
 /// The sandbox is listed only while the file tools or a shell are offered, and what the tab says

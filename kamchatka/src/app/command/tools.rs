@@ -143,8 +143,17 @@ impl App {
             plural(undecided, "subject"),
         ));
 
-        // the sandbox, every part listed in full, since a page has nothing to open
-        if let Some(view) = self.sandbox_view() {
+        // the sandbox, every part listed in full, since a page has nothing to open; and where
+        // there is none to list, the line the tab draws along its bottom instead, since a session
+        // under `--no-sandbox` read as one whose tools were held to something
+        let view = self.sandbox_view();
+        if view.is_none()
+            && let Some(line) = self.confinement()
+        {
+            body.push(String::new());
+            body.push(line);
+        }
+        if let Some(view) = view {
             body.push(String::new());
             body.push(format!("the sandbox: {} - {}", view.status.0, view.says));
             body.extend(view.note.map(|note| format!("  {note}")));

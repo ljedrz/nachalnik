@@ -37,9 +37,9 @@ You may want `kamchatka` if any of these apply:
 - you distrust generic community tools hosted by `npm`
 - you want fine-grained control over the agent's decisions
 - you want the shell sandboxed by the kernel, not by a list of forbidden commands: it writes only
-  where you let it, reads only the working directory, the paths you open up, the system
-  directories it needs to run, a temporary directory of its own and a few devices, and reaches
-  the internet only when you say so
+  the working directory, the paths you open up for writing and a temporary directory of its own,
+  reads those, the paths you open up for reading and the system directories it needs to run, opens
+  a few devices, and reaches the internet only when you say so
 - you want a minimal agent with a small OS footprint and transparent configuration
 - you want detailed, auditable, local transcripts of past conversations
 
