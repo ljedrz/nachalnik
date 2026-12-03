@@ -404,8 +404,8 @@ thinking of the turn in progress, the replies since your last message, which is 
 models' own chat templates keep: the model has its thinking through its own round of tool calls,
 and you stop paying for every earlier turn's. A model that wants the thinking of every earlier turn
 refuses that, and needs the plain flag. Eliding a turn doesn't take its thinking out of a request
-that would otherwise carry it, since such a model would refuse the request. `--api responses` and `--api anthropic` send back only the thinking
-those APIs sealed or signed, and aren't changed by it.
+that would otherwise carry it, since such a model would refuse the request. `--api responses` and
+`--api anthropic` send back only the thinking those APIs sealed or signed, and aren't changed by it.
 
 ## 📏 the number in the status line is an estimate, and says which kind
 
