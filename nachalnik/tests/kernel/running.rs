@@ -296,6 +296,55 @@ async fn a_call_whose_arguments_did_not_parse_is_answered_by_the_kernel() {
     assert!(!sent.contains("_unparsed"), "{sent}");
 }
 
+/// A model that sends the same unreadable call again, word for word, is told how many of its
+/// answers in a row did; a different text, or another tool, starts the count again.
+///
+/// note: the second call reuses the first one's identifier, as some providers number calls per
+/// answer, so the count cannot rest on telling turns apart by their calls' identifiers.
+#[tokio::test]
+async fn an_unreadable_call_sent_again_is_answered_as_a_repeat() {
+    let kernel = Kernel::new(Config::default());
+    let written = "{\"pattern\": \"f\\(x\"";
+    let unparsed = |id: &str, tool: &str, written: &str| {
+        ModelResponse::tool_calls(vec![nachalnik::ToolCall::unparsed(id, tool, written)])
+    };
+    kernel.set_provider(Arc::new(ScriptedProvider::new([
+        unparsed("c1", "echo", written),
+        unparsed("c1", "echo", written),
+        unparsed("c2", "echo", written),
+        unparsed("c3", "echo", "{\"pattern\": "),
+        unparsed("c4", "other", "{\"pattern\": "),
+        ModelResponse::text("ok"),
+    ])));
+    kernel.add_tool(Arc::new(EchoTool::new("echo", [])));
+    kernel.add_tool(Arc::new(EchoTool::new("other", [])));
+    kernel.push(ContextItem::user("look"));
+
+    assert!(matches!(
+        kernel.turn().await.unwrap(),
+        State::Finished { .. }
+    ));
+
+    let answers: Vec<_> = tool_results(&kernel)
+        .into_iter()
+        .map(|item| item.content.to_text().into_owned())
+        .collect();
+    assert_eq!(answers.len(), 5);
+    for fresh in [&answers[0], &answers[3], &answers[4]] {
+        assert!(!fresh.contains("word for word"), "{fresh}");
+    }
+    assert!(
+        answers[1].contains("Your previous answer sent these same arguments"),
+        "{}",
+        answers[1]
+    );
+    assert!(
+        answers[2].contains("Your last 2 answers each sent these same arguments"),
+        "{}",
+        answers[2]
+    );
+}
+
 /// A call the tool says is malformed is answered with what the tool said, before the policy is
 /// asked, and the tool is not run; a call it finds nothing wrong with is asked about as before.
 #[tokio::test]

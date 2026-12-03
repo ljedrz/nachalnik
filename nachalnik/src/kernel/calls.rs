@@ -96,7 +96,8 @@ impl Kernel {
                     self.tool_panicked(call);
                     None
                 });
-                let said = unparsed_answer(call, written, &error, advice);
+                let repeated = self.refused_in_a_row(call, written);
+                let said = unparsed_answer(call, written, &error, advice, repeated);
                 self.refuse(call, Some(&*tool), said, &mut turn);
                 continue;
             }
@@ -174,6 +175,29 @@ impl Kernel {
     }
 
     /// Answers a call that is not run with `said`, as an error joining the turn's checkpoint.
+    /// How many of the model's answers just before the one asking for `call` asked for the same
+    /// tool with the same unreadable arguments, `written`, counting back until one did not.
+    ///
+    /// note: read from the context rather than kept, so it holds across a resume and an undo. Every
+    /// item counts, whatever its state, since an excluded turn was still refused, and the person's
+    /// messages between answers do not break the run: a model that loops is still looping after a
+    /// `continue`.
+    fn refused_in_a_row(&self, call: &ToolCall, written: &str) -> usize {
+        let same = |earlier: &ToolCall| {
+            earlier.tool == call.tool && earlier.unparsed.as_deref() == Some(written)
+        };
+        let context = self.0.context.read();
+        context
+            .items()
+            .iter()
+            .rev()
+            .filter(|item| item.calls().next().is_some())
+            .skip_while(|item| !item.calls().any(|asked| asked.id == call.id))
+            .skip(1)
+            .take_while(|item| item.calls().any(same))
+            .count()
+    }
+
     fn refuse(&self, call: &ToolCall, tool: Option<&dyn Tool>, said: String, turn: &mut Batch) {
         self.record_tool_result(call, tool, ToolOutput::error(said), None, None, turn);
     }
@@ -563,15 +587,21 @@ const QUOTED: usize = 200;
 
 /// What a call whose arguments are not a JSON object is answered with: which call, that the
 /// arguments did not parse, what the parser said and where, the text around that, and whatever the
-/// tool adds; see [`Tool::unparsed`].
+/// tool adds; see [`Tool::unparsed`]. Where the model's last `repeated` answers asked for the same
+/// call word for word, it says so.
 ///
 /// note: the text around the fault, not the start, because faults past any cut are common and the
 /// start is the part that is fine.
+///
+/// note: the repeat is said rather than acted on. A model in a loop sends the same unreadable call
+/// until the turn's request ceiling ends it, each time told the same thing; being told it is the
+/// same call gives it a reason to write a different one. Ending the turn is the ceiling's job.
 fn unparsed_answer(
     call: &ToolCall,
     written: &str,
     error: &Misparsed,
     advice: Option<String>,
+    repeated: usize,
 ) -> String {
     let mut from = error.at.saturating_sub(QUOTED / 2);
     while !written.is_char_boundary(from) {
@@ -591,13 +621,23 @@ fn unparsed_answer(
     format!(
         "the arguments of this call to `{}` (`{}`) are not a JSON object, so it was not run and \
          nothing was asked about it: {}. What arrived there was `{quoted}`. Send the call again \
-         with its arguments as one JSON object.{}",
+         with its arguments as one JSON object.{}{}",
         call.tool,
         call.id,
         error.said,
         advice
             .map(|advice| format!(" {advice}"))
             .unwrap_or_default(),
+        match repeated {
+            0 => String::new(),
+            1 => " Your previous answer sent these same arguments, word for word, and was \
+                  refused the same way: write them differently."
+                .to_owned(),
+            n => format!(
+                " Your last {n} answers each sent these same arguments, word for word, and were \
+                 refused the same way: write them differently."
+            ),
+        },
     )
 }
 
