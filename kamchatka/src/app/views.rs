@@ -790,7 +790,8 @@ impl App {
     }
 
     /// The sandbox a command started now would run in, and what holds the file tools; `None`
-    /// where nothing holds the tools to anything.
+    /// where nothing holds the tools to anything, or where neither the file tools nor a shell is
+    /// offered.
     ///
     /// note: the parts the shell alone is held to are left out where the shell is not confined:
     /// listing the devices a command may use beside a shell that can use every one would be listing
@@ -806,9 +807,15 @@ impl App {
         use crate::sandbox::Network;
 
         let roots = self.roots.as_ref()?;
+        let shell = self.shell_is_live();
+        let files = self.fs_is_live();
+        // the sandbox holds these two and nothing else, so with neither offered it describes
+        // nothing that can happen; a tool turned on with `/tools` brings it back
+        if !shell && !files {
+            return None;
+        }
         let sandbox = roots.sandbox(&self.policy);
         let confined = self.confinement.is_confined();
-        let shell = self.shell_is_live();
         let shown = |paths: &[std::path::PathBuf]| -> Vec<String> {
             paths
                 .iter()
@@ -830,7 +837,10 @@ impl App {
             ),
             (true, crate::sandbox::Confinement::Full) => (
                 ("confined", Verdict::Allow),
-                "shell commands and the file tools can reach only what is listed below",
+                match files {
+                    true => "shell commands and the file tools can reach only what is listed below",
+                    false => "shell commands can reach only what is listed below",
+                },
                 None,
             ),
             (true, crate::sandbox::Confinement::Partial) => (
@@ -841,8 +851,16 @@ impl App {
             ),
             (true, _) => (
                 ("unconfined", Verdict::Deny),
-                "the sandbox failed to start, so shell commands can reach anything; only the file \
-                 tools are limited to what is listed below",
+                match files {
+                    true => {
+                        "the sandbox failed to start, so shell commands can reach anything; only \
+                         the file tools are limited to what is listed below"
+                    }
+                    false => {
+                        "the sandbox failed to start, so shell commands can reach anything, \
+                         whatever is listed below"
+                    }
+                },
                 self.unconfined_because.as_deref().map(super::one_line),
             ),
         };
@@ -873,6 +891,8 @@ impl App {
                         .stance(&Subject::Capability(Capability::fs("write"))),
                     shell,
                 ) {
+                    // with no file tools there is nobody to ask
+                    (Verdict::Ask, true) if !files => sandbox.workdir.display().to_string(),
                     (Verdict::Ask, true) => format!(
                         "{} · the shell writes freely; the file tools ask",
                         sandbox.workdir.display()
@@ -919,10 +939,16 @@ impl App {
                 PartKind::Files,
                 "shell-read",
                 Some(READS),
-                format!(
-                    "{} that shell commands can read, but the file tools cannot",
-                    paths(sandbox.shell_readable.len())
-                ),
+                match files {
+                    true => format!(
+                        "{} that shell commands can read, but the file tools cannot",
+                        paths(sandbox.shell_readable.len())
+                    ),
+                    false => format!(
+                        "{} that shell commands can read",
+                        paths(sandbox.shell_readable.len())
+                    ),
+                },
                 shown(&sandbox.shell_readable),
             ));
             parts.push(part(
@@ -1118,5 +1144,36 @@ impl App {
                 .tool_specs()
                 .iter()
                 .any(|spec| spec.capabilities.contains(&Capability::exec("run")))
+    }
+
+    /// What the permissions view says where nothing has been decided: that nothing is, and how
+    /// a rule is added, then [`App::guarded`] where it says anything.
+    pub fn nothing_decided(&self) -> String {
+        match self.guarded() {
+            Some(guarded) => format!("{} {guarded}", super::text::NOTHING_DECIDED),
+            None => super::text::NOTHING_DECIDED.to_owned(),
+        }
+    }
+
+    /// The sentences about paths that hold credentials and about the sandbox, for the tools this
+    /// session offers: nothing without the file tools, and the sandbox only beside a shell.
+    pub fn guarded(&self) -> Option<&'static str> {
+        super::text::guarded(self.fs_is_live(), self.shell_is_live())
+    }
+
+    /// Whether this program's file tool is offered and may do anything at all: the one the reach
+    /// below the rules holds besides the shell.
+    ///
+    /// note: by its id and its capabilities together, since an MCP server's tool is judged under
+    /// the server's name and is held to nothing here, whatever it is called.
+    pub fn fs_is_live(&self) -> bool {
+        let refused =
+            |capability| self.policy.stance(&Subject::Capability(capability)) == Verdict::Deny;
+        !(refused(Capability::fs("read")) && refused(Capability::fs("write")))
+            && self.kernel.tool_specs().iter().any(|spec| {
+                spec.id == "fs"
+                    && (spec.capabilities.contains(&Capability::fs("read"))
+                        || spec.capabilities.contains(&Capability::fs("write")))
+            })
     }
 }

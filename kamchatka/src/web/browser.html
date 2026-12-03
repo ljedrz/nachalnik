@@ -1802,9 +1802,9 @@ function draw() {
       panel,
       "nothing has been decided yet, so everything is asked about - an empty list does not " +
         "mean anything is allowed.\n\nAnswer a question `always` to add a rule here, where it " +
-        "can be changed later. A few paths that usually hold credentials are always asked about " +
-        "by the file tools, even once their capability is allowed. Those don't apply to shell " +
-        "commands, which the sandbox below limits instead.",
+        "can be changed later." +
+        // what applies to the tools the session offers, which only the session knows
+        (latest.guarded ? ` ${latest.guarded}` : ""),
     );
   }
   for (const rule of listed) {

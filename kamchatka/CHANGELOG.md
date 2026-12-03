@@ -64,6 +64,12 @@ minor bump may break you.
 
 ### fixed
 
+- **The permissions view lists the sandbox only while the file tools or a shell are offered**, and
+  names only the ones that are. A session offering neither listed the working directory as
+  read-write under "the file tools can reach only what is listed below", and the text above the
+  rules spoke of the file tools and of "the sandbox below" whether or not either was there. A
+  session with a shell and no file tools no longer mentions the file tools either. The web page
+  reads that text from the new `Attached::guarded`, and an older session sends none.
 - **A served session refuses a unix-socket client while a sandbox's processes cannot be told
   apart.** Below Linux 6.9, a process group whose first process had exited but still had processes
   in it, which is a shell gone with `sleep 30 &` still running, could not be read, and its sandbox

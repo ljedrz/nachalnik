@@ -1708,6 +1708,7 @@ fn project(app: &App) -> Attached {
         queued_behind: app.queued().skip(1).map(str::to_owned).collect(),
         confinement: app.confinement(),
         sandbox: app.sandbox_view().as_ref().map(Sandboxing::of),
+        guarded: app.guarded().map(str::to_owned),
     };
     attached.abridge();
 
