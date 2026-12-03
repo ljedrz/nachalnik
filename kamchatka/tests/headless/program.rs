@@ -728,6 +728,9 @@ async fn an_endpoint_with_no_model_named_takes_the_only_one_served_there() {
 /// where no probe runs.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_program_puts_its_shell_behind_the_gate_where_there_is_one() {
+    if !common::inet() {
+        return;
+    }
     let probed = kamchatka::sandbox::available();
     if probed.confinement != kamchatka::sandbox::Confinement::Full || !probed.gated {
         eprintln!("skipped: the network gate does not hold here");
@@ -2914,6 +2917,9 @@ async fn a_run_that_refuses_every_question_shuts_the_network_rather_than_asking(
 /// A headless run answering with `on_ask`, whose one call runs a command that opens a socket
 /// behind the gate; `None` where the gate does not hold here.
 async fn reaching_out(dir: &str, on_ask: Grant) -> Option<crate::Run> {
+    if !common::inet() {
+        return None;
+    }
     let probed = kamchatka::sandbox::available();
     if probed.confinement != kamchatka::sandbox::Confinement::Full || !probed.gated {
         eprintln!("skipped: the network gate does not hold here");
