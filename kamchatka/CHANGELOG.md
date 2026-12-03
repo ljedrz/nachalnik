@@ -48,6 +48,11 @@ minor bump may break you.
 
 ### fixed
 
+- **`ANTHROPIC_API_KEY` is read for Anthropic's own address in every dialect**, as
+  `OPENAI_API_KEY` is for OpenAI's. A session pointed at `https://api.anthropic.com/v1` without
+  `--api anthropic`, with only that key set, was refused at startup with "set KAMCHATKA_API_KEY".
+  The key is still sent nowhere else, and `--help` no longer says it is read only with
+  `--api anthropic`.
 - **<kbd>enter</kbd> on the `--web` page no longer sends while an input method is composing.**
   Picking a word in a Japanese, Chinese or Korean input method sent the half-typed line.
 - **`/web` on the `--web` page draws its QR code as a picture**, black on white with the quiet zone

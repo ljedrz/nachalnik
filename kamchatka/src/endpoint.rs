@@ -151,10 +151,11 @@ pub fn api_key() -> Result<String, BoxError> {
 /// the first turn. Anywhere else the endpoint is the one that knows, and its 401 says so.
 ///
 /// note: whose key it is decides where it may go. `KAMCHATKA_API_KEY` is the one somebody set for
-/// this program, so it goes wherever they pointed it; `OPENROUTER_API_KEY` and `OPENAI_API_KEY`
-/// are named for who issued them, and go there and nowhere else. Read as fallbacks for any
-/// address, a session pointed at `api.openai.com` with both exported sent OpenAI the OpenRouter
-/// key - and one at Google's, Anthropic's or a local server's sent either to whoever was there.
+/// this program, so it goes wherever they pointed it; `OPENROUTER_API_KEY`, `OPENAI_API_KEY` and
+/// `ANTHROPIC_API_KEY` are named for who issued them, and go there and nowhere else, in any
+/// dialect. Read as fallbacks for any address, a session pointed at `api.openai.com` with both
+/// exported sent OpenAI the OpenRouter key - and one at Google's, Anthropic's or a local server's
+/// sent either to whoever was there.
 fn key_for(url: &str) -> Result<String, BoxError> {
     keyed(url, |name| env::var(name).ok())
 }
@@ -171,6 +172,7 @@ fn keyed(url: &str, read: impl Fn(&str) -> Option<String>) -> Result<String, Box
     let named = match () {
         _ if is_openrouter(url) => Some("OPENROUTER_API_KEY"),
         _ if is_openai(url) => Some("OPENAI_API_KEY"),
+        _ if is_anthropic(url) => Some("ANTHROPIC_API_KEY"),
         _ => None,
     };
     let key = read("KAMCHATKA_API_KEY").or_else(|| named.and_then(read));
@@ -901,24 +903,16 @@ pub mod anthropic {
     /// every other dialect reads.
     ///
     /// note: read only for Anthropic's own address, because a key belongs to whoever issued it,
-    /// and one somebody exported for Anthropic has no business being sent to OpenRouter.
+    /// and one somebody exported for Anthropic has no business being sent to OpenRouter. Read
+    /// before `KAMCHATKA_API_KEY` in this dialect alone, as it always has been; [`key_for`] reads it
+    /// after, as it reads the other issuers' keys.
     fn key(url: &str) -> Result<String, BoxError> {
-        match is_anthropic(url) {
-            true => match env::var("ANTHROPIC_API_KEY")
-                .ok()
-                .filter(|key| !key.is_empty())
-            {
-                Some(key) => Ok(key),
-                None => key_for(url).map_err(|_| {
-                    format!(
-                        "set ANTHROPIC_API_KEY (or KAMCHATKA_API_KEY): {} refuses a request \
-                         without one",
-                        shown(url)
-                    )
-                    .into()
-                }),
-            },
-            false => key_for(url),
+        match env::var("ANTHROPIC_API_KEY")
+            .ok()
+            .filter(|key| is_anthropic(url) && !key.is_empty())
+        {
+            Some(key) => Ok(key),
+            None => key_for(url),
         }
     }
 
@@ -968,13 +962,18 @@ mod tests {
             "OPENAI_API_KEY" => Some("sk-openai".to_owned()),
             _ => None,
         };
+        let every = |name: &str| match name {
+            "ANTHROPIC_API_KEY" => Some("sk-ant".to_owned()),
+            name => every(name),
+        };
         for (url, sent) in [
             ("https://openrouter.ai/api/v1", Some("sk-or")),
             ("https://api.openai.com/v1", Some("sk-openai")),
+            // whatever the dialect: Anthropic's own address serves the OpenAI one too
+            ("https://api.anthropic.com/v1", Some("sk-ant")),
             // the ones that refuse a request without a key, refused at startup rather than sent
             // somebody else's
             ("https://generativelanguage.googleapis.com/v1beta", None),
-            ("https://api.anthropic.com/v1", None),
             // and the ones that take none, sent none
             ("http://localhost:11434/v1", Some("")),
             ("https://gateway.example.com/v1", Some("")),
@@ -1020,6 +1019,13 @@ mod tests {
             .to_string();
         assert!(
             said.starts_with("set OPENROUTER_API_KEY (or KAMCHATKA_API_KEY)"),
+            "{said}"
+        );
+        let said = keyed("https://api.anthropic.com/v1", none)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            said.starts_with("set ANTHROPIC_API_KEY (or KAMCHATKA_API_KEY)"),
             "{said}"
         );
         let said = keyed("https://generativelanguage.googleapis.com/v1beta", none)
