@@ -806,8 +806,6 @@ impl Tool for Shell {
             None => child.wait().await,
         };
         let reached = gatekeeper.and_then(Gatekeeper::over);
-        // what the command left running is kept until it is gone; see `Confined::keep`
-        child.keep();
         drop(scratch);
         let scratch = running.over();
         let status = status_line(interrupted, halted, waited);
@@ -835,10 +833,11 @@ impl Tool for Shell {
             Some(note) => format!("{note}\n"),
             None => String::new(),
         };
-        // after the note, which compares against the directory and needs it still there
-        if let Some(scratch) = scratch {
-            let _ =
-                tokio::task::spawn_blocking(move || crate::sandbox::remove_scratch(&scratch)).await;
+        // what the command left running is kept until it is gone, and the temporary directory
+        // with it; see `Confined::keep`. After the note, which compares against the directory and
+        // needs it still there
+        if let Some(scratch) = child.keep(scratch.map(Scratched)) {
+            let _ = tokio::task::spawn_blocking(move || drop(scratch)).await;
         }
         // note: what came of it, where the command reached for the network. Up here with the rest,
         // for the same reason, and said because the output alone cannot say it: a refused socket is
@@ -1157,17 +1156,45 @@ impl Confined {
     }
 
     /// Keeps the sandbox for as long as something the command started is running in it, so that
-    /// a job left in the background is still answered, and ends it after.
+    /// a job left in the background is still answered, and ends it after, removing `scratch` then.
+    /// Where nothing is left running, `scratch` is handed back for the caller to remove now.
     ///
     /// note: `join` waits for the shell and then for the session to have no process left, so the
     /// `shutdown` after it has nothing to kill. A failed `join` still shuts down, as a sandbox
     /// nothing is waiting on would otherwise be kept for good.
-    fn keep(self) {
-        let Self { mut sandbox, .. } = self;
+    ///
+    /// note: the temporary directory goes when the sandbox does, not when the call ends. A job left
+    /// in the background still writes to its `$TMPDIR`, and removed under it, the directory could
+    /// be refilled between the emptying and the removal and left behind, with the job's writes
+    /// failing meanwhile.
+    ///
+    /// note: handed back where nothing is left, so that a call whose command is over answers with
+    /// its directory gone, as it always did. Groups that cannot be read count as something left:
+    /// the directory then goes a moment later rather than from under a job.
+    #[must_use]
+    fn keep(self, scratch: Option<Scratched>) -> Option<Scratched> {
+        let Self {
+            sandbox,
+            controller,
+        } = self;
+        let (scratch, now) = match controller.process_groups() {
+            Ok(groups) if groups.is_empty() => (None, scratch),
+            _ => (scratch, None),
+        };
         tokio::spawn(async move {
+            // bound in this order so that a task dropped part-way, with the runtime, drops the
+            // sandbox - which kills what is in it - before the directory is removed
+            let scratch = scratch;
+            let mut sandbox = sandbox;
             let _ = sandbox.join().await;
             let _ = sandbox.shutdown().await;
+            drop(sandbox);
+            if let Some(scratch) = scratch {
+                let _ = tokio::task::spawn_blocking(move || drop(scratch)).await;
+            }
         });
+
+        now
     }
 }
 
@@ -1216,10 +1243,14 @@ impl Child {
         }
     }
 
-    /// Hands what the command left running to whoever keeps it.
-    fn keep(self) {
-        if let Self::Confined(confined) = self {
-            confined.keep();
+    /// Hands what the command left running to whoever keeps it, and its temporary directory to be
+    /// removed when nothing is left; see [`Confined::keep`], which hands it back where that is now.
+    #[must_use]
+    fn keep(self, scratch: Option<Scratched>) -> Option<Scratched> {
+        match self {
+            Self::Confined(confined) => confined.keep(scratch),
+            // a command with no sandbox is given no directory
+            Self::Plain(_) => scratch,
         }
     }
 }
@@ -1260,6 +1291,19 @@ impl Drop for Running {
         }
     }
 }
+/// A command's temporary directory, removed when this is dropped.
+///
+/// note: removed on a drop, as `Running` removes it, so that a keeping task dropped with the
+/// runtime still takes the directory with it. The removal blocks, so a caller that can drops this
+/// on a blocking thread.
+struct Scratched(PathBuf);
+
+impl Drop for Scratched {
+    fn drop(&mut self) {
+        let _ = crate::sandbox::remove_scratch(&self.0);
+    }
+}
+
 /// What reading a command's standard output and waiting for it came to.
 struct Watched {
     /// What it wrote, as far as `KEPT`.
