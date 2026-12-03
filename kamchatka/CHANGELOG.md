@@ -79,7 +79,7 @@ minor bump may break you.
 - **A job a confined command leaves running keeps its `$TMPDIR` until it is done.** The directory
   was removed when the call ended, so a job still writing there failed, and could leave the
   directory behind by writing into it while it was being removed. It is removed now when the
-  sandbox kept for the job ends.
+  sandbox kept for the job ends, and the `shell` tool's description and the permissions tab say so.
 - **With `--send-reasoning`, an elided turn no longer makes every later request fail.** The turn
   went back as its marker without its thinking, and an endpoint that needs the thinking of every
   earlier turn answered each request after it with a `400` until the turn was restored. A model
