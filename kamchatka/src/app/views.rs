@@ -965,7 +965,8 @@ impl App {
                 PartKind::Files,
                 "temporary files",
                 Some(WRITES),
-                "each command gets its own $TMPDIR, deleted when it finishes".to_owned(),
+                "each command gets its own $TMPDIR, deleted once it and what it left running finish"
+                    .to_owned(),
                 Vec::new(),
             ));
 

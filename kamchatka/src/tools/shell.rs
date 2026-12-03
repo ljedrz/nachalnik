@@ -557,7 +557,7 @@ impl Tool for Shell {
                         " It runs confined. {} Outside it, the command can read {}{}, and nothing \
                          else, so a permission error there is the confinement rather than the \
                          command.{network} `$TMPDIR` is a directory of the command's own that it \
-                         may write in, removed when it ends.",
+                         may write in, removed once it and what it left running have ended.",
                         match read_only {
                             true =>
                                 "The working directory is read-only in this session, so a \
