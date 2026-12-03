@@ -87,6 +87,23 @@ fn open_up(path: &std::path::Path) {
     }
 }
 
+/// Whether this machine lets anything run here open an internet socket; a test of the network gate
+/// says so and stops where it does not, as one that needs the confinement does.
+///
+/// note: the test's own socket, outside any sandbox of this program's. Under a confinement of its
+/// own - a sandboxed session running the suite - every socket is refused before the gate is
+/// reached, and the gate's tests failed on their first `bind` rather than saying why they could
+/// not run.
+pub fn inet() -> bool {
+    match std::net::UdpSocket::bind("127.0.0.1:0") {
+        Ok(_) => true,
+        Err(e) => {
+            eprintln!("skipped: an internet socket is refused here, outside any sandbox: {e}");
+            false
+        }
+    }
+}
+
 /// A scratch directory with one file in it, `inside.txt`, for a test that reads, writes or confines
 /// a workspace of its own.
 pub fn workdir(name: &str) -> PathBuf {

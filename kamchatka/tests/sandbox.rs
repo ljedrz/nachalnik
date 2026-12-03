@@ -324,6 +324,9 @@ fn enforced() -> bool {
 
 /// Whether the gate holds here as well; the tests about it say so and stop, as `enforced` does.
 fn gated() -> bool {
+    if !common::inet() {
+        return false;
+    }
     match available() {
         probed if probed.confinement == Confinement::Full && probed.gated => true,
         _ => {
@@ -636,7 +639,8 @@ fn a_command_cannot_read_the_environment_of_the_program_that_ran_it() {
 /// the socket asked it to let anybody in, and the same command unconfined is the proof.
 #[test]
 fn a_command_cannot_take_a_descriptor_from_a_process_outside_it() {
-    if !enforced() {
+    // the descriptor it is refused is a socket, which this machine has to let it make first
+    if !enforced() || !common::inet() {
         return;
     }
     use std::io::BufRead as _;
