@@ -60,7 +60,7 @@ Environment:
                            OpenRouter need one
   OPENROUTER_API_KEY       the key for OpenRouter, and only there
   OPENAI_API_KEY           the key for OpenAI's own API, and only there
-  ANTHROPIC_API_KEY        the key for Anthropic's own API, with --api anthropic, and only there
+  ANTHROPIC_API_KEY        the key for Anthropic's own API, and only there
   KAMCHATKA_BASE_URL       where the requests go, e.g. http://127.0.0.1:8080/v1 for a local
                            llama-server or http://127.0.0.1:11434/v1 for ollama. Required,
                            except with --api gemini or --api anthropic, which default to
