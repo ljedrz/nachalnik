@@ -48,6 +48,12 @@ minor bump may break you.
 
 ### fixed
 
+- **With `--send-reasoning`, an elided turn no longer makes every later request fail.** The turn
+  went back as its marker without its thinking, and an endpoint that needs the thinking of every
+  earlier turn answered each request after it with a `400` until the turn was restored. A model
+  eliding its own turns with the `context` tool, or the compactor eliding them, ended the session
+  that way. The thinking now goes back beside the marker, so eliding such a turn frees its words
+  alone.
 - **`ANTHROPIC_API_KEY` is read for Anthropic's own address in every dialect**, as
   `OPENAI_API_KEY` is for OpenAI's. A session pointed at `https://api.anthropic.com/v1` without
   `--api anthropic`, with only that key set, was refused at startup with "set KAMCHATKA_API_KEY".

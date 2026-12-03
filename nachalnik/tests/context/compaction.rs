@@ -415,13 +415,18 @@ async fn eliding_a_tool_result_keeps_the_call_that_asked_for_it() {
     );
 }
 
-/// An elided turn stops costing what it thought. Without that, eliding an assistant turn frees
-/// nothing - the marker replacing the words is a line, and the reasoning behind it can be
-/// thousands of tokens - so a compactor would watch the budget refuse to move and elide again,
-/// while `tokens_withheld` claimed those tokens were being kept from the model.
+/// An elided turn sent as blocks stops costing what it thought. Without that, eliding an
+/// assistant turn there frees nothing - the marker replacing the words is a line, and the reasoning
+/// behind it can be thousands of tokens - while `tokens_withheld` claimed those tokens were being
+/// kept from the model. Flattened, with reasoning sent back, the thinking stays and is still paid
+/// for, since an endpoint that wants it back refuses a request missing any earlier turn's.
 #[tokio::test]
 async fn eliding_a_turn_stops_it_costing_what_it_thought() {
     let kernel = kernel();
+    kernel.set_projector(Arc::new(nachalnik::LinearProjector {
+        send_blocks: true,
+        ..Default::default()
+    }));
     kernel.push(ContextItem::user("why?"));
     let turn = kernel.push(
         ContextItem::assistant("a short answer", Vec::new())
@@ -444,4 +449,9 @@ async fn eliding_a_turn_stops_it_costing_what_it_thought() {
     // and the two ledgers agree about it: what the item is holding is on the withheld side
     let withheld = kernel.with_context(|context| context.tokens_withheld());
     assert!(withheld >= before - after, "{withheld} withheld");
+
+    // flattened, the thinking is still sent, and still costs what it did
+    kernel.set_projector(Arc::new(nachalnik::LinearProjector::default()));
+    let flat = kernel.budget().context_tokens;
+    assert!(flat * 10 > before * 9, "{flat} where it cost {before}");
 }

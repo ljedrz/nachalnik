@@ -9,6 +9,12 @@ minor bump may break you.
 
 ### changed
 
+- **An elided assistant turn keeps its thinking when `LinearProjector::send_reasoning` is on and
+  `send_blocks` is off.** An endpoint that wants the thinking back wants it for every earlier turn,
+  and answers a request missing one with a `400` naming the turn, so the first elided turn used to
+  end the session. Eliding such a turn now frees its words alone. With `send_blocks` on, an elided
+  turn's thinking still goes with its words, since a signed thinking block would go out beside a
+  marker in place of the words it was signed over.
 - **The answer to a call whose arguments did not parse says when the model sent the same
   arguments before.** Where the model's last answers asked the same tool with the same text, word
   for word, the kernel's answer ends by saying how many of them did, and to write the arguments
