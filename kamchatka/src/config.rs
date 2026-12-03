@@ -64,8 +64,8 @@ pub struct Settings {
     /// Whether this program's own tools are offered with every argument at the top level of a
     /// call, as `--flat-tool-arguments` does, rather than inside one `call` object.
     pub flat_tool_arguments: Option<bool>,
-    /// Whether the model's turns go back with their thinking, as `--send-reasoning` does.
-    pub send_reasoning: Option<bool>,
+    /// Which of the model's turns go back with their thinking, as `--send-reasoning` says.
+    pub send_reasoning: Option<SendReasoning>,
     /// Which of this program's tools to offer, by id. Left out, all of them are offered.
     ///
     /// note: a key with no argument behind it, for the reason `border-color` is one: which tools a
@@ -157,6 +157,61 @@ pub enum Api {
     Anthropic,
     /// Google's own `generateContent`.
     Gemini,
+}
+
+/// Which of the model's turns go back with the thinking that produced them: `--send-reasoning`,
+/// `--send-reasoning turn`, and `true`, `false` or `"turn"` in a settings file.
+///
+/// note: one setting with three values rather than a second switch, because which turns is a
+/// question only once thinking is sent at all. `true` and `false` stay what a file says, so every
+/// file written before `turn` reads as it did.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SendReasoning {
+    /// None of them.
+    #[default]
+    Off,
+    /// Every turn.
+    All,
+    /// The turn in progress: the replies since the person's last message.
+    Turn,
+}
+
+impl SendReasoning {
+    /// Whether thinking goes back at all.
+    pub fn sends(self) -> bool {
+        self != Self::Off
+    }
+}
+
+impl Serialize for SendReasoning {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Off => serializer.serialize_bool(false),
+            Self::All => serializer.serialize_bool(true),
+            Self::Turn => serializer.serialize_str("turn"),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for SendReasoning {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Written {
+            Switch(bool),
+            Word(String),
+        }
+
+        match Written::deserialize(deserializer)? {
+            Written::Switch(false) => Ok(Self::Off),
+            Written::Switch(true) => Ok(Self::All),
+            Written::Word(word) if word == "turn" => Ok(Self::Turn),
+            Written::Word(word) => Err(serde::de::Error::custom(format!(
+                "`{word}` is not a value of send-reasoning: `true`, `false` or `\"turn\"`"
+            ))),
+        }
+    }
 }
 
 /// The colour a window's frame is drawn in when nothing says otherwise.

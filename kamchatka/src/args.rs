@@ -165,9 +165,21 @@ pub struct Args {
     /// Send each of the model's turns back with the thinking that produced it, as `reasoning`,
     /// with `--api chat-completions`. For a model that refuses every request after its first tool
     /// call otherwise. Off by default: most endpoints refuse a field they do not know, and the
-    /// thinking costs its tokens on every request.
-    #[arg(long)]
-    pub send_reasoning: bool,
+    /// thinking costs its tokens on every request. `--send-reasoning=turn` sends only the thinking
+    /// of the replies since your last message, for a model that needs it only within its own round
+    /// of tool calls.
+    #[arg(
+        long,
+        value_name = "turn",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "all",
+        default_value = "off",
+        hide_default_value = true,
+        hide_possible_values = true,
+        value_parser = reasoning
+    )]
+    pub send_reasoning: config::SendReasoning,
 
     /// Run with no confinement at all: the shell reaches whatever the user running this can, and
     /// `fs`, which is not a process, is not confined to the working directory.
@@ -765,6 +777,7 @@ impl Args {
             shell_readable: self.shell_read.clone(),
             devices: self.shell_devices.clone(),
             env_exclude: self.shell_env_exclude.clone(),
+            finished_reasoning: self.send_reasoning != config::SendReasoning::Turn,
             layout: match self.flat_tool_arguments {
                 true => crate::tools::Layout::Flat,
                 false => crate::tools::Layout::Wrapped,
@@ -960,14 +973,35 @@ impl Args {
     /// is up, and holds the first line until it has an answer; see
     /// [`App::look_up_the_model`](crate::app::App::look_up_the_model).
     pub async fn provider(&self) -> Result<Arc<dyn Dialect>> {
-        let provider = endpoint::unprobed(self.wire(), self.model.as_deref(), self.send_reasoning)
-            .map_err(|e| anyhow::anyhow!("{e}"))
-            .context("could not reach the model")?;
+        let provider = endpoint::unprobed(
+            self.wire(),
+            self.model.as_deref(),
+            self.send_reasoning.sends(),
+        )
+        .map_err(|e| anyhow::anyhow!("{e}"))
+        .context("could not reach the model")?;
         if let Some(seconds) = self.max_silence_seconds {
             provider.set_patience(std::time::Duration::from_secs(seconds));
         }
 
         Ok(provider)
+    }
+}
+
+/// Reads `--send-reasoning`'s value: `all` where it is given bare, `off` where it is not given, or
+/// `turn`.
+///
+/// note: `all` and `off` are the two the flag stands for rather than words to type, and are taken
+/// all the same, since refusing the words the help could have used would be a trap.
+fn reasoning(word: &str) -> std::result::Result<config::SendReasoning, String> {
+    match word {
+        "all" => Ok(config::SendReasoning::All),
+        "off" => Ok(config::SendReasoning::Off),
+        "turn" => Ok(config::SendReasoning::Turn),
+        _ => Err(format!(
+            "`{word}` is not a value of --send-reasoning: give it bare to send the thinking of \
+             every turn, or as --send-reasoning=turn for the turn in progress only"
+        )),
     }
 }
 

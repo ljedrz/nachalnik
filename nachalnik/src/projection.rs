@@ -209,6 +209,18 @@ pub struct LinearProjector {
     /// an elided turn's thinking is dropped: a signed thinking block would go out beside a marker
     /// that replaced the words it was signed over.
     pub send_reasoning: bool,
+    /// Whether, with [`Self::send_reasoning`] on, the turns before the person's last message are
+    /// sent back with their thinking too, rather than only the turn in progress.
+    ///
+    /// note: on by default. Off, the thinking of a finished turn is dropped and the replies since
+    /// the last [`ContextKind::UserMessage`] keep theirs, which is what the chat templates of many
+    /// reasoning models do: a model needs its thinking within its own round of tool calls, and
+    /// pays for every earlier turn's on every request otherwise. Leaving out a whole thinking
+    /// block alters nothing, so it is safe for signed thinking where rewriting is not.
+    ///
+    /// note: an endpoint that wants the thinking of every earlier turn refuses a request without
+    /// it, so this is for one that wants it only within a turn.
+    pub send_finished_reasoning: bool,
 }
 
 impl Default for LinearProjector {
@@ -217,6 +229,7 @@ impl Default for LinearProjector {
             label_references: true,
             repair_orphans: true,
             send_reasoning: true,
+            send_finished_reasoning: true,
             send_blocks: false,
             elision: "elided by nachalnik",
         }
@@ -246,22 +259,35 @@ impl Projector for LinearProjector {
         projection
     }
 
-    /// The type's path and the two switches a provider sets, as
+    /// The type's path and the switches that change what goes out, as
     /// `nachalnik::projection::LinearProjector (blocks, reasoning not sent back)`.
     ///
     /// note: the switches are included because the type alone cannot tell a change from no change:
     /// every shipped provider installs a `LinearProjector`, so a session once announced
     /// `LinearProjector → LinearProjector` while the wire shape of every assistant turn changed.
-    /// Nothing sets the other fields.
+    /// [`Self::send_finished_reasoning`] is named only where reasoning is sent at all, since
+    /// otherwise it changes nothing.
     fn name(&self) -> &'static str {
-        match (self.send_blocks, self.send_reasoning) {
-            (false, true) => concat!(module_path!(), "::LinearProjector"),
-            (true, true) => concat!(module_path!(), "::LinearProjector (blocks)"),
-            (false, false) => concat!(
+        match (
+            self.send_blocks,
+            self.send_reasoning,
+            self.send_finished_reasoning,
+        ) {
+            (false, true, true) => concat!(module_path!(), "::LinearProjector"),
+            (true, true, true) => concat!(module_path!(), "::LinearProjector (blocks)"),
+            (false, true, false) => concat!(
+                module_path!(),
+                "::LinearProjector (reasoning of the turn in progress only)"
+            ),
+            (true, true, false) => concat!(
+                module_path!(),
+                "::LinearProjector (blocks, reasoning of the turn in progress only)"
+            ),
+            (false, false, _) => concat!(
                 module_path!(),
                 "::LinearProjector (reasoning not sent back)"
             ),
-            (true, false) => concat!(
+            (true, false, _) => concat!(
                 module_path!(),
                 "::LinearProjector (blocks, reasoning not sent back)"
             ),
@@ -283,8 +309,14 @@ impl LinearProjector {
         projection: &mut Projection,
     ) -> Vec<(ContextId, Message)> {
         let mut built: Vec<(ContextId, Message)> = Vec::with_capacity(items.len());
+        // where the turn in progress begins: after the person's last message, among the ones the
+        // model is sent. See `send_finished_reasoning`
+        let current = items
+            .iter()
+            .rposition(|item| item.is_projected() && matches!(item.kind, ContextKind::UserMessage))
+            .unwrap_or(0);
 
-        for item in items {
+        for (at, item) in items.iter().enumerate() {
             if !item.is_projected() {
                 let reason = match &item.note {
                     Some(note) => format!("{}: {note}", item.state),
@@ -321,13 +353,12 @@ impl LinearProjector {
                     };
                     Message::new(Role::User, content)
                 }
-                ContextKind::AssistantMessage {
-                    tool_calls,
-                    reasoning,
-                } => match self.turn(item, tool_calls, reasoning, &said, answers, projection) {
-                    Some(message) => message,
-                    None => continue,
-                },
+                ContextKind::AssistantMessage { .. } => {
+                    match self.turn(item, &said, at < current, answers, projection) {
+                        Some(message) => message,
+                        None => continue,
+                    }
+                }
                 ContextKind::ToolResult { call, tool, .. } => {
                     if self.repair_orphans && !claim(calls, call) {
                         // note: two failures, two messages. A call this projection does not carry
@@ -368,16 +399,28 @@ impl LinearProjector {
     /// note: the turn is treated as one ordered sequence however it was recorded, so the repair,
     /// the elision, and the skip rule are each written once. Only the last step chooses which of
     /// the two shapes it goes out in.
+    ///
+    /// `finished` is whether the turn came before the person's last message.
     fn turn(
         &self,
         item: &ContextItem,
-        tool_calls: &[ToolCall],
-        reasoning: &Option<Content>,
         said: &Content,
+        finished: bool,
         answers: &mut HashMap<ToolCallId, usize>,
         projection: &mut Projection,
     ) -> Option<Message> {
+        let ContextKind::AssistantMessage {
+            tool_calls,
+            reasoning,
+        } = &item.kind
+        else {
+            return None;
+        };
         let elided = item.state.is_elided();
+        // whether this turn's thinking goes back at all
+        let thinks = self.send_reasoning
+            && !(elided && self.send_blocks)
+            && (self.send_finished_reasoning || !finished);
 
         // the turn as one ordered sequence, however it was recorded. For a conventional turn that
         // is the order every provider assumes (thinking, text, calls), so flattening it back
@@ -417,7 +460,7 @@ impl LinearProjector {
                 // `send_blocks` a signed thinking block would go out beside a marker that is not
                 // the words it was signed over. Elsewhere it stays while thinking is sent back at
                 // all; see `send_reasoning`
-                Block::Reasoning(_) if !self.send_reasoning || (elided && self.send_blocks) => {}
+                Block::Reasoning(_) if !thinks => {}
                 // an elided turn loses its text and keeps everything else: the calls still answer
                 // their results, so the turn keeps its shape
                 Block::Text(_) if elided => {

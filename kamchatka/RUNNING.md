@@ -399,8 +399,13 @@ default. Tools from an MCP server are offered as the server wrote them.
 back with the thinking that produced it, as `reasoning`, with `--api chat-completions`. Some models
 need it: without it they answer the first request and refuse every request after a tool call with a
 `400`. It's off by default because most endpoints refuse unknown fields, and the thinking costs
-tokens on every request. `--api responses` and `--api anthropic` send back only the thinking those
-APIs sealed or signed, and aren't changed by it.
+tokens on every request. `--send-reasoning=turn` (`"send-reasoning": "turn"`) sends back only the
+thinking of the turn in progress, the replies since your last message, which is what many reasoning
+models' own chat templates keep: the model has its thinking through its own round of tool calls,
+and you stop paying for every earlier turn's. A model that wants the thinking of every earlier turn
+refuses that, and needs the plain flag. An elided turn keeps its thinking under either, since it
+would be refused without it. `--api responses` and `--api anthropic` send back only the thinking
+those APIs sealed or signed, and aren't changed by it.
 
 ## 📏 the number in the status line is an estimate, and says which kind
 

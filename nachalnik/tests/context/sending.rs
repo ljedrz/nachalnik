@@ -163,6 +163,83 @@ fn the_budget_quotes_for_the_request_that_would_actually_be_sent() {
     assert!(kernel.budget().context_tokens > budget.context_tokens + 900);
 }
 
+/// With `send_finished_reasoning` off, only the turns after the person's last message go back with
+/// their thinking, a round of tool calls included; a turn before it goes without. A message the
+/// model is not sent does not start a turn.
+#[test]
+fn only_the_turn_in_progress_keeps_its_thinking_when_finished_turns_lose_theirs() {
+    let thought = |said: &str, calls: Vec<nachalnik::ToolCall>| {
+        ContextItem::assistant(said, calls)
+            .with_reasoning(Some(nachalnik::Content::text(format!("thinking {said}"))))
+    };
+    let mut excluded = ContextItem::user("never mind");
+    excluded.state = ContextState::Excluded;
+    let items: Vec<Arc<ContextItem>> = [
+        ContextItem::user("first"),
+        thought("a", vec![nachalnik::ToolCall::new("c1", "grep", json!({}))]),
+        ContextItem::tool_result("c1".into(), "grep", "x", false),
+        thought("b", Vec::new()),
+        ContextItem::user("second"),
+        thought("c", vec![nachalnik::ToolCall::new("c2", "grep", json!({}))]),
+        excluded,
+        ContextItem::tool_result("c2".into(), "grep", "y", false),
+        thought("d", Vec::new()),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, mut item)| {
+        item.id = nachalnik::ContextId(index as u64 + 1);
+        Arc::new(item)
+    })
+    .collect();
+    let thinking = |projector: nachalnik::LinearProjector| -> Vec<Option<String>> {
+        projector
+            .project(&items)
+            .messages
+            .iter()
+            .filter(|message| message.role.as_str() == "assistant")
+            .map(|message| {
+                message
+                    .reasoning
+                    .as_ref()
+                    .map(|it| it.to_text().into_owned())
+            })
+            .collect()
+    };
+
+    let turn = nachalnik::LinearProjector {
+        send_finished_reasoning: false,
+        ..Default::default()
+    };
+    assert_eq!(
+        thinking(turn),
+        [
+            None,
+            None,
+            Some("thinking c".into()),
+            Some("thinking d".into())
+        ]
+    );
+    assert!(
+        turn.name()
+            .ends_with("(reasoning of the turn in progress only)")
+    );
+
+    // and every turn keeps it by default, or none when none is sent
+    assert!(
+        thinking(nachalnik::LinearProjector::default())
+            .iter()
+            .all(Option::is_some)
+    );
+    let none = nachalnik::LinearProjector {
+        send_reasoning: false,
+        send_finished_reasoning: false,
+        ..Default::default()
+    };
+    assert!(thinking(none).iter().all(Option::is_none));
+    assert!(none.name().ends_with("(reasoning not sent back)"));
+}
+
 #[test]
 fn a_result_nothing_asks_for_keeps_the_place_it_had() {
     let items: Vec<Arc<ContextItem>> = [

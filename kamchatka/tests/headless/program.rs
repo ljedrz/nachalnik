@@ -3203,8 +3203,9 @@ fn the_sandbox_gap_is_said_unless_the_run_asked_for_no_sandbox() {
     assert!(!said.contains("this kernel has no Landlock"), "{said}");
 }
 
-/// `--send-reasoning` sends a turn back with the thinking that produced it, and a session not
-/// asked for it sends the turn without.
+/// `--send-reasoning` sends a turn back with the thinking that produced it, and so does
+/// `--send-reasoning=turn` within the turn in progress; a session not asked for it sends the turn
+/// without. The prompt after the bare flag is the prompt, not the flag's value.
 ///
 /// note: through the binary, because the flag's whole job is to reach the provider the program
 /// builds for itself out of the environment, and nothing in process builds that one.
@@ -3257,6 +3258,10 @@ async fn the_reasoning_flag_sends_a_turns_thinking_back_with_it() {
     let turn = sent(Some("--send-reasoning")).await;
     assert_eq!(turn["reasoning"], "look before answering", "{turn}");
     assert_eq!(turn["tool_calls"][0]["id"], "c1", "{turn}");
+
+    // the turn in progress keeps its thinking under `turn`, through its own round of tool calls
+    let turn = sent(Some("--send-reasoning=turn")).await;
+    assert_eq!(turn["reasoning"], "look before answering", "{turn}");
 
     let turn = sent(None).await;
     assert!(turn.get("reasoning").is_none(), "{turn}");
