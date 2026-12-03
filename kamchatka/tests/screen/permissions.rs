@@ -3561,6 +3561,53 @@ async fn an_action_under_several_rows_is_said_to_need_all_of_them_off_the_tab() 
     assert!(!screen.contains("`context`'s `undo` needs"), "{screen}");
 }
 
+/// The variables a command is not handed are the ones `shell-env-exclude` lists, and a list that
+/// leaves out one of this program's keys is said to hand it over.
+#[tokio::test]
+async fn the_permissions_tab_says_when_a_command_can_read_a_key() {
+    let mut harness = Harness::new([]);
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("shell", "ran").with_capabilities([Capability::exec("run")]),
+    ));
+    harness.app.confinement = Confinement::Full;
+    let variables = |harness: &Harness| {
+        harness
+            .app
+            .sandbox_view()
+            .expect("a sandbox")
+            .parts
+            .into_iter()
+            .find(|part| part.name == "variables")
+            .expect("a part for the variables")
+    };
+
+    harness.app.roots = Some(kamchatka::sandbox::Roots::new("/work".into()));
+    let usual = variables(&harness);
+    assert_eq!(usual.access.map(|(word, _)| word), Some("removed"));
+    assert!(!usual.says.contains("commands can read"), "{}", usual.says);
+
+    let mut roots = kamchatka::sandbox::Roots::new("/work".into());
+    roots.env_exclude = vec!["GH_TOKEN".into(), "KAMCHATKA_*".into()];
+    harness.app.roots = Some(roots);
+    let shortened = variables(&harness);
+    assert_eq!(
+        shortened.access.map(|(word, _)| word),
+        Some("keys readable")
+    );
+    assert!(
+        shortened
+            .says
+            .contains("commands can read OPENROUTER_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY"),
+        "{}",
+        shortened.says
+    );
+    assert!(
+        shortened.paths.contains(&"GH_TOKEN".to_owned()),
+        "{:?}",
+        shortened.paths
+    );
+}
+
 /// The permissions tab lists the sandbox under the rules, a part to a line, and opens a part to list
 /// its paths.
 ///
@@ -3581,6 +3628,7 @@ async fn the_permissions_tab_lists_the_sandbox() {
         readable: vec!["/opened/ro".into()],
         shell_readable: vec!["/usr".into()],
         devices: vec!["/dev/null".into()],
+        env_exclude: kamchatka::tools::env_exclude(),
     });
     harness.tab(Tab::Permissions);
 

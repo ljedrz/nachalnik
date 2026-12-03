@@ -9,6 +9,15 @@ minor bump may break you.
 
 ### added
 
+- **`--shell-env-exclude` and the settings file's `shell-env-exclude` choose the variables a
+  command is not handed**, by name or by a prefix followed by `*`, as in `AWS_*`. The list replaces
+  the usual one, this program's API keys, so `GH_TOKEN` or cloud credentials can be hidden from the
+  model too, and a key can be handed over by leaving it out. The permissions tab lists the rules
+  and says `keys readable`, naming them, when one of this program's keys is not on the list. A
+  settings file found underfoot is asked about only when its list leaves out one of those keys. A
+  base URL with a password in it is never handed over, and a rule that can match no variable, with
+  a `*` before its end or an `=`, is refused at startup. `Shell`, `Roots` and `Setup` have a new
+  `env_exclude` field, and `tools::env_exclude` is the usual list.
 - **The `--web` page attaches files from the device it runs on.** The **+** button left of
   the prompt picks files, and a file dropped on the prompt or pasted into the box is attached too.
   What is in the box is asked about them, as `/attach report.pdf what is wrong with this?` asks.

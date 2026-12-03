@@ -982,16 +982,44 @@ impl App {
             }
         }
         if shell {
+            // the keys this program reads that the list lets through, which a command can then
+            // print into the context
+            let handed: Vec<&str> = crate::endpoint::KEYS
+                .into_iter()
+                .filter(|key| !crate::tools::excludes(&roots.env_exclude, key))
+                .collect();
+            let says = match handed.as_slice() {
+                [] => "the ones listed, and base URLs that hold a password".to_owned(),
+                keys => format!(
+                    "the ones listed, and base URLs that hold a password; commands can read {}, \
+                     which shell-env-exclude leaves out",
+                    keys.join(", ")
+                ),
+            };
             parts.push(part(
                 PartKind::Environment,
                 "variables",
-                Some(("removed", Verdict::Deny)),
-                "API keys, and base URLs that hold a password".to_owned(),
-                // what a command started now loses, read as the shell reads it: the keys always, an
-                // address only while it holds a password
-                crate::tools::scrubbed(|name| std::env::var_os(name))
-                    .into_iter()
-                    .map(str::to_owned)
+                Some(match handed.is_empty() {
+                    true => ("removed", Verdict::Deny),
+                    false => ("keys readable", Verdict::Allow),
+                }),
+                says,
+                // the rules as given, and an address only while it holds a password, as the shell
+                // reads it
+                roots
+                    .env_exclude
+                    .iter()
+                    .cloned()
+                    .chain(
+                        crate::endpoint::ADDRESSES
+                            .into_iter()
+                            .filter(|address| {
+                                std::env::var_os(address).is_some_and(|url| {
+                                    crate::endpoint::has_credentials(&url.to_string_lossy())
+                                })
+                            })
+                            .map(str::to_owned),
+                    )
                     .collect(),
             ));
         }

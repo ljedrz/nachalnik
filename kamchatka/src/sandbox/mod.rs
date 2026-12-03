@@ -188,6 +188,7 @@ impl Sandbox {
             readable,
             shell_readable,
             devices,
+            env_exclude: _,
         } = roots.clone();
         let stance = policy.stance(&Subject::Capability(Capability::net("reach")));
         let workdir_writable = writes(policy);
@@ -660,6 +661,9 @@ pub struct Roots {
     pub shell_readable: Vec<PathBuf>,
     /// The devices a command may use; see [`DEVICES`].
     pub devices: Vec<PathBuf>,
+    /// The variables a command is not handed; see
+    /// [`Shell::env_exclude`](crate::tools::Shell::env_exclude).
+    pub env_exclude: Vec<String>,
 }
 
 impl Roots {
@@ -672,6 +676,7 @@ impl Roots {
             readable: Vec::new(),
             shell_readable: SYSTEM.iter().map(PathBuf::from).collect(),
             devices: DEVICES.iter().map(PathBuf::from).collect(),
+            env_exclude: crate::tools::env_exclude(),
         }
     }
 

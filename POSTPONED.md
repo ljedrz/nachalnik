@@ -29,13 +29,6 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   content. It waits on a reconcile of forks that rewrote reasoning, which needs this action in use
   first.
 
-- **The list of variables the shell removes can't be changed.** The `shell` tool removes
-  kamchatka's own API keys (`endpoint::KEYS`) and any base URL with a `user:password@` in it.
-  Nobody can add to that list, for example to hide `GH_TOKEN` or cloud credentials from the
-  model, or empty it to give a command the keys. A `shell-env-exclude` setting would allow both:
-  a list of variable names and patterns that starts as today's list. When it no longer includes
-  kamchatka's keys, the permissions tab should say so. It waits until somebody asks for it.
-
 - **A directory rule doesn't see the working directory's own path.** `Careful::judges` matches
   path rules against the `path` argument as written, so `.ssh/` matches `.ssh/config` but not
   `config` read from a session started inside `~/.ssh`, although the rule is meant to cover that

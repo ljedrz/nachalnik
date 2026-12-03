@@ -147,6 +147,7 @@ pub fn builtin_reaching(
             limits: Limits::default(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         },
         Reach {
             workdir: dir.to_path_buf(),

@@ -872,6 +872,14 @@ settings file's `shell-devices` replace this list rather than adding to it. A co
 pseudo-terminal (`script`, `expect`) needs `/dev/ptmx` and `/dev/pts`, which give access to all your
 other terminals too.
 
+**A command doesn't get this program's API keys.** `--shell-env-exclude` and the settings file's
+`shell-env-exclude` list the variables a command isn't handed, by name or by a prefix followed by
+`*`, and replace the usual list, the keys `kamchatka` reads, rather than adding to it. To hide your
+own credentials as well, list them beside the keys:
+`--shell-env-exclude KAMCHATKA_API_KEY,OPENROUTER_API_KEY,OPENAI_API_KEY,ANTHROPIC_API_KEY,KAMCHATKA_SYSTEM1_API_KEY,GH_TOKEN,AWS_*`.
+A base URL with a password in it is never handed to a command, whatever the list says. This holds
+with `--no-sandbox` too.
+
 **Git needs no flag.** A sandboxed command that can't read your git configuration gets
 `GIT_CONFIG_GLOBAL` pointing at nothing, since git would otherwise treat the refusal as a corrupt
 configuration and fail every command. `--sandbox-read ~/.gitconfig` gives it your identity and

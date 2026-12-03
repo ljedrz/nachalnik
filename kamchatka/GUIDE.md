@@ -250,8 +250,9 @@ devices under `/dev`) and the temporary directory each command gets - each list 
 settings file's key that sets it. **network** is `open`, `asks` or `blocked`: the connections a
 command may make, and the ports a served session closes. A network that `asks` asks when a command
 tries to use it, rather than judging the command by its name before it runs. **environment** is
-the variables a command isn't handed: this program's API keys, and its base URLs while they hold a
-password. It all describes the sandbox a command started now would get, so it follows the rules:
+the variables a command isn't handed: the ones `shell-env-exclude` lists, this program's API keys
+unless you changed it, and its base URLs while they hold a password. A list that leaves out one of
+the keys says `keys readable` and names them. It all describes the sandbox a command started now would get, so it follows the rules:
 deny `fs:write` and the working directory and the `--sandbox-write` paths become read-only.
 <kbd>enter</kbd> or <kbd>space</kbd> lists the paths in a part and closes the list again, and
 <kbd>right</kbd> and <kbd>left</kbd> open and close it.

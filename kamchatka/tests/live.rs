@@ -1132,6 +1132,7 @@ async fn agent(
             limits: limits.clone(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         },
         reach,
         limits.clone(),

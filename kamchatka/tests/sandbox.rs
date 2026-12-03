@@ -358,6 +358,7 @@ fn a_shell_that_may_not_write_says_so_before_it_is_asked_to() {
             limits: Limits::default(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         }
         .spec()
         .description
@@ -1546,6 +1547,7 @@ fn confined_agent(workdir: &Path, script: impl IntoIterator<Item = ModelResponse
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     }));
 
     kernel
@@ -1609,6 +1611,7 @@ async fn a_dropped_call_takes_its_temporary_directory_with_it() {
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
     let args = json!({ "cmd": "printf %s \"$TMPDIR\" > where.txt; sleep 20" });
 
@@ -1995,6 +1998,7 @@ async fn a_refusal_in_the_commands_own_temporary_directory_is_its_own() {
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let said = through(
@@ -2052,6 +2056,7 @@ async fn a_command_reading_its_input_reads_end_of_file() {
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let said = through(&open, "read line; echo read").await;
@@ -2086,6 +2091,7 @@ fn gated_shell(dir: &Path) -> (Shell, Arc<Careful>) {
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     (shell, policy)
@@ -2547,6 +2553,7 @@ async fn a_confined_command_that_stopped_itself_is_ended() {
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let said = through(&shell, "echo before; kill -STOP $$; echo after").await;
@@ -2580,6 +2587,7 @@ async fn a_confined_command_leads_a_group_and_has_no_terminal() {
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     // the fifth field of `stat`, after the name in parentheses
@@ -2942,6 +2950,7 @@ async fn what_a_command_leaves_running_is_remembered_and_stopped() {
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let cmd = "sleep 30 >/dev/null 2>&1 & echo $! > job.pid";
@@ -2994,6 +3003,7 @@ async fn a_job_is_given_a_grace_to_leave_and_no_more_than_it_needs() {
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
     let running = |pid: i32| std::path::Path::new(&format!("/proc/{pid}")).exists();
 
@@ -3063,6 +3073,7 @@ async fn a_job_that_left_its_group_is_stopped_too() {
         shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let away = "setsid sh -c 'echo $$ > away.pid; exec sleep 30' >/dev/null 2>&1 &";
@@ -3347,6 +3358,7 @@ async fn a_path_given_to_shell_read_is_read_by_a_command() {
         shell_readable: readable,
         devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
         confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let cmd = format!("cat {}", elsewhere.join("notes.txt").display());
