@@ -263,8 +263,10 @@ What changes to this workspace must keep true about what is and isn't enforced.
   answer. A socket file is reachable by any command that may write where it is, so a connection to a
   served unix socket is refused when the process at the other end is in one of this session's
   sandboxes, or is `kamchatka` itself while any command it sandboxed is still running, since that is
-  how a command's connection arrives below Linux 7.1 (see unix sockets above); the web page's
-  relay, which is `kamchatka` too, reaches the session without the socket. What gets through: the
+  how a command's connection arrives below Linux 7.1 (see unix sockets above). Every connection is
+  refused while a sandbox's process groups cannot be read, which below Linux 6.9 is the case while
+  a group whose first process has exited still has processes in it; the web page's relay, which is
+  `kamchatka` too, reaches the session without the socket. What gets through: the
   `gateway` example's page (a separate process, so it cannot close its port to the session's
   commands), and any *other* served session on the machine. A session only closes its own ports,
   and a TCP connection does not identify the process behind it, so one process's sandboxed command
