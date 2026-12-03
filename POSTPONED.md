@@ -437,6 +437,13 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   late system message into the first one, and either changes what a copy reads, so every digest
   moves. It waits on deciding whether such templates are worth supporting at that price.
 
+- **A NixOS machine may need more than `/run/current-system` on `shell-read`.** Everything on `PATH`
+  there is a link under `/run/current-system`, which is not on the default list, and the links lead
+  into `/nix/store`. Landlock judges a file by where its links lead, so a sandboxed command likely
+  needs `/nix/store` as well, and nothing at startup says so, as it does for a `/etc/resolv.conf`
+  outside the list. RUNNING.md says only that `/run/current-system` is not on the list. Unblocked by
+  a NixOS machine to see which paths a command needs, and then a check at startup that names them.
+
 - **A llama-server's limit may be more than one request can use.** `listed_limit` reads
   `meta.n_ctx` from `/v1/models`, the server's whole context. A server started with several slots
   and no shared cache (`-np 2 --no-kv-unified`) gives each request only its slot's share, which
