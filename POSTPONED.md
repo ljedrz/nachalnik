@@ -336,10 +336,8 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   runtime workers; while it is quiet, `stopped_itself` reads `/proc/<pid>/stat` with a blocking
   read every 120 ms; and standard error, up to `KEPT`, is copied whole on every call although the
   copy is used only when it is cut. `note_for_in` and the scratch's removal already go to
-  `spawn_blocking`; the preamble and the heartbeat's read could too. Separately, a command's
-  stragglers are kept running after the call, and the scratch is removed while they may still
-  write to it, which can leave the directory behind; removing it once the kept sandbox ends would
-  close that. It waits for the next change to how `shell` starts and ends a command.
+  `spawn_blocking`; the preamble and the heartbeat's read could too. It waits for the next change
+  to how `shell` starts and ends a command.
 
 - **`fs`'s files and search modules share their path-rule machinery across each other.** `search.rs`
   takes `files::allowed`, `files.rs` takes `search::{barred, led_past, climbing}`, and each resolves

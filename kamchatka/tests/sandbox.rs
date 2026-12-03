@@ -1977,6 +1977,65 @@ async fn the_shell_tool_accounts_for_a_refusal_it_caused() {
     );
 }
 
+/// A job a command left running keeps its temporary directory until it is done, and the directory
+/// is removed then.
+///
+/// note: it waits for the test to say the call is over, rather than for a length of time, so the
+/// write it makes then is one made after the call. Removed at the end of the call, the directory
+/// was gone under the job, and its write failed.
+#[tokio::test]
+async fn a_job_left_running_keeps_its_temporary_directory_until_it_is_done() {
+    if !enforced() {
+        return;
+    }
+    let dir = common::workdir("scratch-outlives-the-call");
+    let shell = Shell {
+        limits: Limits::default(),
+        stragglers: Default::default(),
+        layout: kamchatka::tools::Layout::Wrapped,
+        policy: Arc::new(Careful::new()),
+        workdir: dir.clone(),
+        writable: Vec::new(),
+        readable: Vec::new(),
+        shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
+        devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
+        confined: true,
+        env_exclude: kamchatka::tools::env_exclude(),
+    };
+
+    let said = through(
+        &shell,
+        "(for _ in $(seq 200); do [ -e over ] && break; sleep 0.05; done; \
+          echo late > \"$TMPDIR/late.txt\" && cp \"$TMPDIR/late.txt\" done.txt) \
+          >/dev/null 2>&1 & printf %s \"$TMPDIR\"",
+    )
+    .await;
+    let tmpdir = PathBuf::from(said.lines().last().expect("it said where"));
+    assert!(
+        tmpdir.starts_with(std::env::temp_dir()) && tmpdir.is_dir(),
+        "gone while the job runs: {said}"
+    );
+    std::fs::write(dir.join("over"), "").expect("the signal goes in");
+
+    let waited = std::time::Instant::now();
+    while !(dir.join("done.txt").exists() && !tmpdir.exists()) {
+        assert!(
+            waited.elapsed() < Duration::from_secs(20),
+            "the job wrote {:?}, and the directory is {}",
+            std::fs::read_to_string(dir.join("done.txt")).ok(),
+            match tmpdir.exists() {
+                true => "still there",
+                false => "gone",
+            }
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(
+        std::fs::read_to_string(dir.join("done.txt")).expect("it was written"),
+        "late\n"
+    );
+}
+
 /// ... and says nothing about one in the command's own temporary directory, which the ruleset
 /// grants what it grants the working directory.
 ///
