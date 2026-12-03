@@ -199,8 +199,12 @@ impl App {
     ///
     /// note: a switch like any other, so the first line waits for it as it waits for a named
     /// model's look; a message sent before the list was in would be refused for want of a model
-    /// the endpoint was about to give it. The kernel is told only where a model was taken, or
-    /// where the address moved, as `/endpoint` tells it.
+    /// the endpoint was about to give it. The kernel is handed the provider only where a model was
+    /// taken.
+    ///
+    /// note: a move that found no model is not in the record. The kernel records a move as a
+    /// change of model, and one that holds no provider has no model to have changed, so a session
+    /// resumed from that record cannot say where it was pointed until a model is named there.
     ///
     /// note: said rather than done quietly, because the model is what the session spends on, and
     /// one nobody named should not be one nobody was told about. Where no model was taken after a
@@ -216,13 +220,9 @@ impl App {
                     provider.set_endpoint(url, None).await;
                 }
                 let only = only_model(&*provider).await;
-                match &only {
-                    Some(model) => {
-                        provider.set_model(model.clone()).await;
-                        hand_over(&kernel, provider, true);
-                    }
-                    None if moved => hand_over(&kernel, provider, false),
-                    None => {}
+                if let Some(model) = &only {
+                    provider.set_model(model.clone()).await;
+                    hand_over(&kernel, provider, true);
                 }
                 only
             },
