@@ -160,7 +160,7 @@ pub enum Api {
 }
 
 /// Which of the model's turns go back with the thinking that produced them: `--send-reasoning`,
-/// `--send-reasoning turn`, and `true`, `false` or `"turn"` in a settings file.
+/// `--send-reasoning=turn`, and `true`, `false` or `"turn"` in a settings file.
 ///
 /// note: one setting with three values rather than a second switch, because which turns is a
 /// question only once thinking is sent at all. `true` and `false` stay what a file says, so every

@@ -807,7 +807,10 @@ impl Tool for Shell {
         };
         let reached = gatekeeper.and_then(Gatekeeper::over);
         drop(scratch);
-        let scratch = running.over();
+        // a guard at once, so that a call dropped from here on still removes the directory, and
+        // the command bound again after it, so that the sandbox goes first; see `Running`
+        let scratch = running.over().map(Scratched);
+        let child = child;
         let status = status_line(interrupted, halted, waited);
 
         // note: under the status line rather than beside the message it explains, for the same
@@ -819,7 +822,7 @@ impl Tool for Shell {
         // and the note judges up to `LOOKED` of them: seconds of a runtime worker, otherwise
         let note = match sandbox {
             Some(sandbox) => {
-                let (errors, scratch) = (errors.clone(), scratch.clone());
+                let (errors, scratch) = (errors.clone(), scratch.as_ref().map(|it| it.0.clone()));
                 tokio::task::spawn_blocking(move || {
                     sandbox.note_for_in(&errors, scratch.as_deref())
                 })
@@ -836,7 +839,7 @@ impl Tool for Shell {
         // what the command left running is kept until it is gone, and the temporary directory
         // with it; see `Confined::keep`. After the note, which compares against the directory and
         // needs it still there
-        if let Some(scratch) = child.keep(scratch.map(Scratched)) {
+        if let Some(scratch) = child.keep(scratch) {
             let _ = tokio::task::spawn_blocking(move || drop(scratch)).await;
         }
         // note: what came of it, where the command reached for the network. Up here with the rest,
@@ -1291,6 +1294,7 @@ impl Drop for Running {
         }
     }
 }
+
 /// A command's temporary directory, removed when this is dropped.
 ///
 /// note: removed on a drop, as `Running` removes it, so that a keeping task dropped with the
