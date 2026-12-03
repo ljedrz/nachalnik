@@ -114,6 +114,11 @@ impl Context {
 
     /// Returns the estimated number of tokens held by items the model is not being shown: the
     /// ones that are not projected, and the ones projected only as a marker.
+    ///
+    /// note: counted from the items' states alone, so an elided turn whose thinking the projector
+    /// still sends (see [`LinearProjector::send_reasoning`](crate::LinearProjector::send_reasoning))
+    /// is counted here whole. [`Budget::context_tokens`](crate::Budget::context_tokens) is what
+    /// the request costs.
     pub fn tokens_withheld(&self) -> usize {
         self.items
             .iter()

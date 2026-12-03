@@ -884,10 +884,10 @@ fn an_ordered_turn_keeps_a_result_next_to_the_call_it_answers() {
     }
 }
 
-/// Eliding a turn takes its thinking with its words - whatever `send_reasoning` says. Keeping it
-/// would leave a one-line marker still costing every token the model had thought, so eliding a
-/// turn would free nothing at all; and here it would be worse than that, since a signed thinking
-/// block would go out beside a marker that is not the words it was signed over.
+/// Eliding a turn sent as blocks takes its thinking with its words, since a signed thinking block
+/// would go out beside a marker that is not the words it was signed over. Flattened, the thinking
+/// stays while thinking is sent back at all: an endpoint that wants it back refuses a request
+/// missing any earlier turn's.
 #[tokio::test]
 async fn eliding_an_ordered_turn_takes_its_thinking_with_the_words() {
     let kernel = kernel_with(interleaved());
@@ -923,14 +923,45 @@ async fn eliding_an_ordered_turn_takes_its_thinking_with_the_words() {
         .unwrap();
     assert_eq!(assistant.calls().count(), 2);
 
-    // and the flattened shape drops it too, where it would otherwise land in `Message::reasoning`
+    // the flattened shape keeps it in `Message::reasoning`, beside the marker
     let flat = project(&kernel, LinearProjector::default());
+    let assistant = flat
+        .messages
+        .iter()
+        .find(|message| message.role == Role::Assistant)
+        .unwrap();
     assert!(
-        flat.messages
+        assistant
+            .reasoning
+            .as_ref()
+            .and_then(|said| said.as_text())
+            .is_some_and(|said| said.contains("the user wants both cities")),
+        "{assistant:?}"
+    );
+    assert!(
+        assistant
+            .content
+            .as_ref()
+            .and_then(|said| said.as_text())
+            .is_some_and(|said| said.contains("said too much")),
+        "{assistant:?}"
+    );
+
+    // and drops it where thinking is not sent back
+    let unsent = project(
+        &kernel,
+        LinearProjector {
+            send_reasoning: false,
+            ..Default::default()
+        },
+    );
+    assert!(
+        unsent
+            .messages
             .iter()
             .all(|message| message.reasoning.is_none()),
         "{:?}",
-        flat.messages
+        unsent.messages
     );
 }
 

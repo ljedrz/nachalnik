@@ -50,8 +50,8 @@ pub struct Going {
     ///
     /// note: read off the messages, for the reason [`Going::marker`] is. Whether reasoning goes
     /// back is the projector's decision, made from the provider's dialect and `--send-reasoning`,
-    /// and a turn that is elided loses its reasoning whatever was decided. Somebody rewriting a
-    /// turn's reasoning is told from here whether a later request will read what they wrote.
+    /// and it decides for an elided turn too. Somebody rewriting a turn's reasoning is told from
+    /// here whether a later request will read what they wrote.
     pub reasoning: Option<BTreeSet<ContextId>>,
 }
 
