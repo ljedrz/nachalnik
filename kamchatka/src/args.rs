@@ -199,6 +199,12 @@ pub struct Args {
     #[arg(long, value_name = "PATH", value_delimiter = ',', default_values = crate::sandbox::DEVICES)]
     pub shell_devices: Vec<std::path::PathBuf>,
 
+    /// A variable the shell's commands are not handed, by name or by a prefix followed by `*`, as
+    /// in `AWS_*`. The list replaces the usual one, this program's own keys, rather than adding to
+    /// it. An address with a password in it is never handed over.
+    #[arg(long, value_name = "NAME", value_delimiter = ',', default_values = crate::endpoint::KEYS)]
+    pub shell_env_exclude: Vec<String>,
+
     /// Drop the whole of a tool's output once it has been shortened, rather than keeping it as an
     /// excluded item that can still be read.
     #[arg(long)]
@@ -370,6 +376,7 @@ impl Args {
             sandbox_read,
             shell_read,
             shell_devices,
+            shell_env_exclude,
             auto_allow,
             auto_deny,
             auto_allow_servers,
@@ -653,6 +660,18 @@ impl Args {
                 self.compact_context_at.threshold
             );
         }
+        // note: a rule that can match no variable is refused rather than kept, since the person
+        // listed it to hide something and nothing would say it hid nothing
+        if let Some(why) = self
+            .shell_env_exclude
+            .iter()
+            .find_map(|rule| crate::tools::unexcluding(rule))
+        {
+            anyhow::bail!(
+                "{}`--shell-env-exclude`: {why}",
+                at("shell_env_exclude").unwrap_or_default()
+            );
+        }
         // note: refused for the reason `wiring::unreached` refuses a domain no tool declares. A
         // deny naming a server this run does not start matches nothing, so a misspelled
         // `--auto-deny-servers` read as given and left the server it meant to the question -
@@ -745,6 +764,7 @@ impl Args {
             readable: self.sandbox_read.clone(),
             shell_readable: self.shell_read.clone(),
             devices: self.shell_devices.clone(),
+            env_exclude: self.shell_env_exclude.clone(),
             layout: match self.flat_tool_arguments {
                 true => crate::tools::Layout::Flat,
                 false => crate::tools::Layout::Wrapped,

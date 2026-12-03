@@ -944,6 +944,7 @@ async fn every_tool_says_what_it_is_and_what_each_argument_is_for() {
             limits: Limits::default(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         },
         kamchatka::sandbox::Reach {
             workdir: std::path::PathBuf::from("/w"),

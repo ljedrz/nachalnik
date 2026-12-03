@@ -455,6 +455,7 @@ async fn the_shell_says_how_much_of_an_answer_it_will_hand_back() {
         limits: limits.clone(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
 
     let said = nachalnik::Tool::spec(&shell).description;

@@ -52,6 +52,7 @@ async fn a_line_that_never_ends_is_not_held_past_the_ceiling() {
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
     let args = json!({ "call": { "action": "run", "cmd": "head -c 2000000000 /dev/zero" } });
 
@@ -88,6 +89,7 @@ async fn output_that_is_not_text_is_held_to_the_ceiling_as_it_is_kept() {
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
     let bytes = format!("head -c {} /dev/zero | tr '\\0' '\\377'", KEPT - 1024);
 

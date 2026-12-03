@@ -104,6 +104,7 @@ print('answered' if got else 'hung up')
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
     let said = tokio::time::timeout(
         PATIENCE,
@@ -164,6 +165,7 @@ async fn a_client_in_this_process_is_let_in_while_a_command_runs() {
         limits: Limits::default(),
         stragglers: Default::default(),
         layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
     };
     // left running past its call, so its sandbox is alive while the client comes in
     let said = shell

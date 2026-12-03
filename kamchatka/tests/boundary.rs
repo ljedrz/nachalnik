@@ -610,6 +610,7 @@ async fn a_refusal_under_a_refused_write_says_read_only() {
             limits: Limits::default(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         },
         Reach {
             workdir: dir.clone(),
@@ -685,6 +686,7 @@ async fn a_system_file_is_refused_by_fs_as_one_shell_reads() {
                 limits: Limits::default(),
                 stragglers: Default::default(),
                 layout: kamchatka::tools::Layout::Wrapped,
+                env_exclude: kamchatka::tools::env_exclude(),
             },
             Reach {
                 workdir: dir.clone(),
@@ -820,6 +822,7 @@ fn a_leading_tilde_is_refused_in_words_rather_than_expanded() {
             limits: Limits::default(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         },
         reach,
         Limits::default(),

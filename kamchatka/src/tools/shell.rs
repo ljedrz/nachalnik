@@ -243,6 +243,13 @@ pub struct Shell {
     /// How the schema lays out the call's arguments, and so how a refusal tells a model to write
     /// them.
     pub layout: Layout,
+    /// The variables a command is not handed, by name or by a prefix followed by `*`; see
+    /// [`env_exclude`] for the ones it is not handed unless somebody says otherwise.
+    ///
+    /// note: an address with a password in it is not handed over whatever this says. It is a key
+    /// written into an address, and a list somebody shortened to hand a command the keys would not
+    /// have been written with it in mind.
+    pub env_exclude: Vec<String>,
 }
 
 /// What the commands of this session left running when their calls ended.
@@ -459,6 +466,7 @@ impl Shell {
             readable: self.readable.clone(),
             shell_readable: self.shell_readable.clone(),
             devices: self.devices.clone(),
+            env_exclude: self.env_exclude.clone(),
         }
     }
 }
@@ -665,7 +673,7 @@ impl Tool for Shell {
             _ => (None, None),
         };
         let started = match &sandbox {
-            Some(sandbox) => Confined::start(sandbox, cmd, &mark, gate).await,
+            Some(sandbox) => Confined::start(sandbox, cmd, &mark, gate, &self.env_exclude).await,
             // a group of its own, so that stopping the command can stop everything the command
             // started; see `stop`
             None => {
@@ -675,9 +683,9 @@ impl Tool for Shell {
                     .arg(cmd)
                     .current_dir(&self.workdir)
                     .process_group(0);
-                // the program's keys stay with the program; see `endpoint::KEYS` and
-                // `endpoint::ADDRESSES`
-                scrub(&mut command, |name| std::env::var_os(name));
+                // the program's keys stay with the program, and whatever else the person listed;
+                // see `Shell::env_exclude`
+                scrub(&mut command, &self.env_exclude, std::env::vars_os());
                 command.env(CALL_VAR, &mark);
                 // killed if this call is dropped before it is over; see `Running`
                 command.kill_on_drop(true);
@@ -1032,16 +1040,17 @@ struct Confined {
 
 impl Confined {
     /// Starts `cmd` in a sandbox built from `sandbox`, its network answered by `gate` where it is
-    /// not open.
+    /// not open, with none of the variables `excluded` names.
     async fn start(
         sandbox: &Sandbox,
         cmd: &str,
         mark: &str,
         gate: Option<sandlock_core::PolicyFn>,
+        excluded: &[String],
     ) -> std::io::Result<Started> {
         let scratch = crate::sandbox::make_scratch(&crate::sandbox::scratch_path());
         // note: removed here where nothing started, since nothing else knows of it then
-        match Self::spawn(sandbox, cmd, mark, gate, scratch.as_ref()).await {
+        match Self::spawn(sandbox, cmd, mark, gate, scratch.as_ref(), excluded).await {
             Ok(started) => Ok(Started { scratch, ..started }),
             Err(e) => {
                 if let Some(scratch) = scratch {
@@ -1060,14 +1069,15 @@ impl Confined {
         mark: &str,
         gate: Option<sandlock_core::PolicyFn>,
         scratch: Option<&crate::sandbox::Scratch>,
+        excluded: &[String],
     ) -> std::io::Result<Started> {
         // note: the whole environment, since sandlock is handed one rather than told what to take
-        // out. The program's keys stay with the program; see `endpoint::KEYS` and
-        // `endpoint::ADDRESSES`
-        let removed = scrubbed(|name| std::env::var_os(name));
+        // out. The program's keys stay with the program, and whatever else the person listed; see
+        // `Shell::env_exclude`
+        let removed = scrubbed(excluded, std::env::vars_os());
         let mut env: Vec<(String, String)> = crate::sandbox::environment()
             .filter(|(key, _)| {
-                !removed.contains(&key.as_str())
+                !removed.iter().any(|name| name == key.as_str())
                     && ![CALL_VAR, "TMPDIR", "GIT_CONFIG_GLOBAL"].contains(&key.as_str())
             })
             .collect();
@@ -1601,36 +1611,79 @@ fn read_into(read: &[u8], text: usize) -> usize {
     taken
 }
 
-/// Removes the program's keys from `command`'s environment, and an address with a password in it,
-/// as `value` reads each variable.
+/// Removes the excluded variables from `command`'s environment, and an address with a password in
+/// it; see [`scrubbed`].
 fn scrub(
     command: &mut tokio::process::Command,
-    value: impl Fn(&str) -> Option<std::ffi::OsString>,
+    excluded: &[String],
+    environment: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
 ) {
-    for removed in scrubbed(value) {
+    for removed in scrubbed(excluded, environment) {
         command.env_remove(removed);
     }
 }
 
-/// The variables a command is not handed: the program's keys, and an address with a password in
-/// it, as `value` reads each one.
+/// The variables of `environment` a command is not handed: the ones `excluded` names, and an
+/// address with a password in it.
 ///
 /// note: an address is read as `endpoint::address_in` reads it, with what is not text replaced,
 /// since non-text is still in the environment the command inherits. Read with `env::var`, which
 /// answers such a value as no value, so its password went along with it.
-pub(crate) fn scrubbed(value: impl Fn(&str) -> Option<std::ffi::OsString>) -> Vec<&'static str> {
+///
+/// note: an address with a password is removed whatever `excluded` says. It is a key written into
+/// an address, and a list somebody shortened to hand a command the keys would not have been
+/// written with it in mind.
+pub(crate) fn scrubbed(
+    excluded: &[String],
+    environment: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<std::ffi::OsString> {
+    environment
+        .into_iter()
+        .filter(|(name, value)| {
+            let name = name.to_string_lossy();
+            excludes(excluded, &name)
+                || (crate::endpoint::ADDRESSES.contains(&&*name)
+                    && crate::endpoint::has_credentials(&value.to_string_lossy()))
+        })
+        .map(|(name, _)| name)
+        .collect()
+}
+
+/// Whether `excluded` names `variable`: by its name, or by a prefix followed by `*`.
+///
+/// note: a prefix and no more, because what people want to hide comes in families named that way
+/// (`AWS_*`, `GITHUB_*`), and a fuller pattern language would be a second one to learn beside the
+/// path rules'.
+pub fn excludes(excluded: &[String], variable: &str) -> bool {
+    excluded.iter().any(|rule| match rule.strip_suffix('*') {
+        Some(prefix) => variable.starts_with(prefix),
+        None => variable == rule,
+    })
+}
+
+/// What is wrong with a rule of `shell-env-exclude`, if anything.
+///
+/// note: a `*` anywhere but at the end, or an `=`, is refused rather than read as a name, since
+/// no variable a shell can export has one, so such a rule could only ever match nothing.
+pub fn unexcluding(rule: &str) -> Option<String> {
+    let name = rule.strip_suffix('*').unwrap_or(rule);
+    match () {
+        _ if rule.is_empty() => Some("an empty name matches no variable".to_owned()),
+        _ if name.contains('*') => Some(format!(
+            "`{rule}` has a `*` before its end; a rule is a name, or a prefix followed by `*`"
+        )),
+        _ if name.contains('=') => {
+            Some(format!("`{rule}` has an `=`, which no variable's name has"))
+        }
+        _ => None,
+    }
+}
+
+/// The variables a command is not handed unless somebody says otherwise: this program's keys.
+pub fn env_exclude() -> Vec<String> {
     crate::endpoint::KEYS
         .iter()
-        .copied()
-        .chain(
-            crate::endpoint::ADDRESSES
-                .iter()
-                .copied()
-                .filter(|address| {
-                    value(address)
-                        .is_some_and(|url| crate::endpoint::has_credentials(&url.to_string_lossy()))
-                }),
-        )
+        .map(|key| key.to_string())
         .collect()
 }
 
@@ -1640,7 +1693,7 @@ mod tests {
     use crate::tools::Subject;
 
     /// An address with a password in it is taken out of a command's environment whether or not it
-    /// is text, and one without is left.
+    /// is text, and whatever the list says; one without is left.
     #[test]
     fn an_address_with_a_password_is_kept_from_a_command_whatever_its_bytes() {
         use std::os::unix::ffi::OsStringExt as _;
@@ -1648,24 +1701,56 @@ mod tests {
         let [base, advisor] = crate::endpoint::ADDRESSES;
         let mut not_text = b"http://user:password@example.com/v1/".to_vec();
         not_text.push(0xff);
-        let value = |variable: &str| match variable {
-            name if name == advisor => Some(std::ffi::OsString::from_vec(not_text.clone())),
-            name if name == base => Some("http://127.0.0.1:1/v1".into()),
-            _ => None,
+        let environment = || {
+            [
+                (
+                    advisor.into(),
+                    std::ffi::OsString::from_vec(not_text.clone()),
+                ),
+                (base.into(), "http://127.0.0.1:1/v1".into()),
+            ]
+            .into_iter()
+            .chain(crate::endpoint::KEYS.map(|key| (key.into(), "sk-a-key".into())))
         };
-        let mut command = tokio::process::Command::new("true");
-        scrub(&mut command, value);
+        let removed = |excluded: &[String]| -> Vec<String> {
+            let mut command = tokio::process::Command::new("true");
+            scrub(&mut command, excluded, environment());
+            command
+                .as_std()
+                .get_envs()
+                .filter(|(_, value)| value.is_none())
+                .map(|(name, _)| name.to_string_lossy().into_owned())
+                .collect()
+        };
 
-        let removed: Vec<_> = command
-            .as_std()
-            .get_envs()
-            .filter(|(_, value)| value.is_none())
-            .map(|(name, _)| name.to_string_lossy().into_owned())
-            .collect();
-        assert!(removed.iter().any(|name| name == advisor), "{removed:?}");
-        assert!(!removed.iter().any(|name| name == base), "{removed:?}");
+        let usual = removed(&env_exclude());
+        assert!(usual.iter().any(|name| name == advisor), "{usual:?}");
+        assert!(!usual.iter().any(|name| name == base), "{usual:?}");
         for key in crate::endpoint::KEYS {
-            assert!(removed.iter().any(|name| name == key), "{key}: {removed:?}");
+            assert!(usual.iter().any(|name| name == key), "{key}: {usual:?}");
+        }
+
+        // an empty list hands a command the keys, and still not the password
+        assert_eq!(removed(&[]), [advisor]);
+    }
+
+    /// A rule is a name or a prefix followed by `*`, and matches nothing else.
+    #[test]
+    fn a_rule_is_a_name_or_a_prefix() {
+        let excluded = ["GH_TOKEN".to_owned(), "AWS_*".to_owned()];
+        for hidden in ["GH_TOKEN", "AWS_SECRET_ACCESS_KEY", "AWS_"] {
+            assert!(excludes(&excluded, hidden), "{hidden}");
+        }
+        for kept in ["GH_TOKEN_2", "XGH_TOKEN", "AWS", "PATH"] {
+            assert!(!excludes(&excluded, kept), "{kept}");
+        }
+        assert!(excludes(&["*".to_owned()], "PATH"));
+
+        for refused in ["", "A*B", "**", "A=B"] {
+            assert!(unexcluding(refused).is_some(), "{refused:?}");
+        }
+        for taken in ["GH_TOKEN", "AWS_*", "*"] {
+            assert_eq!(unexcluding(taken), None, "{taken}");
         }
     }
 
@@ -1834,6 +1919,7 @@ mod tests {
             limits: Limits::default(),
             stragglers: Default::default(),
             layout: Layout::Wrapped,
+            env_exclude: crate::tools::env_exclude(),
         }
     }
 
@@ -2204,6 +2290,7 @@ mod tests {
                 limits: Limits::default(),
                 stragglers: Default::default(),
                 layout: Layout::Wrapped,
+                env_exclude: crate::tools::env_exclude(),
             }
             .spec()
             .description

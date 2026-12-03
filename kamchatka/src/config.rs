@@ -92,6 +92,8 @@ pub struct Settings {
     pub shell_read: Option<Vec<PathBuf>>,
     /// The devices under `/dev` the shell may read and write, replacing the usual list.
     pub shell_devices: Option<Vec<PathBuf>>,
+    /// The variables the shell's commands are not handed, replacing the usual list.
+    pub shell_env_exclude: Option<Vec<String>>,
     /// Capabilities and path rules allowed without asking.
     pub auto_allow: Option<Vec<String>>,
     /// The same, refused without asking.
@@ -413,7 +415,7 @@ pub fn underfoot(path: &Path) -> bool {
 ///
 /// note: the list SECURITY.md gives for a file found underfoot. `auto-deny` and `auto-deny-servers`
 /// are not on it, because a file that only refuses can only take something away.
-pub const GRANTING: [&str; 9] = [
+pub const GRANTING: [&str; 10] = [
     "mcp",
     "no-sandbox",
     "auto-allow",
@@ -423,6 +425,7 @@ pub const GRANTING: [&str; 9] = [
     "sandbox-read",
     "shell-read",
     "shell-devices",
+    "shell-env-exclude",
 ];
 
 /// The keys among [`GRANTING`] that these settings give a value this program would not have chosen
@@ -442,6 +445,14 @@ pub fn granting(settings: &Settings) -> Vec<&'static str> {
     GRANTING
         .into_iter()
         .filter(|key| !these[key].is_null() && these[key] != shipped[key])
+        // a list that hides more than the usual one takes away; only one that hands a command
+        // one of this program's keys grants anything
+        .filter(|key| match (*key, &settings.shell_env_exclude) {
+            ("shell-env-exclude", Some(excluded)) => crate::endpoint::KEYS
+                .iter()
+                .any(|name| !crate::tools::excludes(excluded, name)),
+            _ => true,
+        })
         .collect()
 }
 
@@ -625,6 +636,17 @@ mod tests {
                 "on-ask"
             ]
         );
+
+        // a list that hides more grants nothing; one that hands a command a key does
+        let hides: Settings = serde_json::from_str(
+            r#"{ "shell-env-exclude": ["GH_TOKEN", "KAMCHATKA_*", "OPENROUTER_API_KEY",
+                 "OPENAI_API_KEY", "ANTHROPIC_API_KEY"] }"#,
+        )
+        .expect("a settings file");
+        assert_eq!(granting(&hides), Vec::<&str>::new());
+        let hands: Settings = serde_json::from_str(r#"{ "shell-env-exclude": ["GH_TOKEN"] }"#)
+            .expect("a settings file");
+        assert_eq!(granting(&hands), ["shell-env-exclude"]);
 
         // every name on the list is a key a file can have: one renamed without it would be a key
         // that grants and is never asked about

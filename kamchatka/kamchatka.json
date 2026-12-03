@@ -18,6 +18,7 @@
   "sandbox-read": [],
   "shell-read": ["/usr", "/etc", "/bin", "/sbin", "/lib", "/lib64", "/opt", "/proc", "/sys", "/run/systemd/resolve"],
   "shell-devices": ["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom"],
+  "shell-env-exclude": ["KAMCHATKA_API_KEY", "OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "KAMCHATKA_SYSTEM1_API_KEY"],
   "auto-allow": [],
   "auto-deny": [],
   "auto-allow-servers": [],

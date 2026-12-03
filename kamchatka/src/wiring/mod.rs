@@ -142,6 +142,9 @@ pub struct Setup {
     /// The devices under `/dev` a confined command may read and write, and no others;
     /// [`sandbox::DEVICES`] unless somebody says otherwise.
     pub devices: Vec<std::path::PathBuf>,
+    /// The variables a command is not handed, by name or by a prefix followed by `*`;
+    /// [`tools::env_exclude`] unless somebody says otherwise.
+    pub env_exclude: Vec<String>,
     /// How this program's own tools lay out their arguments for the model; `--flat-tool-arguments`
     /// is [`tools::Layout::Flat`].
     ///
@@ -200,6 +203,7 @@ impl Default for Setup {
                 .iter()
                 .map(std::path::PathBuf::from)
                 .collect(),
+            env_exclude: tools::env_exclude(),
             layout: tools::Layout::Wrapped,
             allow: Vec::new(),
             deny: Vec::new(),
@@ -299,6 +303,7 @@ fn built() -> Vec<Arc<dyn nachalnik::Tool>> {
             limits: Limits::default(),
             stragglers: tools::Stragglers::default(),
             layout: tools::Layout::default(),
+            env_exclude: tools::env_exclude(),
         },
         crate::sandbox::Reach {
             workdir: std::path::PathBuf::new(),
@@ -881,6 +886,7 @@ impl Setup {
                     readable: reach.readable.clone(),
                     shell_readable: reach.shell_readable.clone(),
                     devices: self.devices.clone(),
+                    env_exclude: self.env_exclude.clone(),
                 });
             }
             for tool in tools::builtin(
@@ -899,6 +905,7 @@ impl Setup {
                     limits: limits.clone(),
                     stragglers: stragglers.clone(),
                     layout: self.layout,
+                    env_exclude: self.env_exclude,
                 },
                 reach,
                 limits.clone(),

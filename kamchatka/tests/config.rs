@@ -1560,6 +1560,23 @@ fn the_api_is_one_setting_and_names_what_it_takes() {
     );
 }
 
+/// A `shell-env-exclude` rule that can match no variable is refused at startup, naming it, from
+/// the command line and from a file.
+#[test]
+fn a_variable_rule_that_matches_nothing_is_refused() {
+    let (ok, said) = run(&["--shell-env-exclude", "GH_TOKEN,AWS*KEY"], "");
+    assert!(!ok, "{said}");
+    assert!(
+        said.contains("`AWS*KEY` has a `*` before its end"),
+        "{said}"
+    );
+
+    let path = settings("env-exclude", r#"{ "shell-env-exclude": ["A=B"] }"#);
+    let (ok, said) = run(&["--config-file", &path], "");
+    assert!(!ok, "{said}");
+    assert!(said.contains("`A=B` has an `=`"), "{said}");
+}
+
 /// A session with no `KAMCHATKA_BASE_URL` is refused at startup, naming the variable, rather than
 /// sent to a service nobody chose; `--api responses` reads the same variable, and so is refused
 /// the same way. `--api gemini` and `--api anthropic` are not refused for it, since their dialect

@@ -38,14 +38,13 @@ mod shell;
 #[cfg(feature = "shell-advisor")]
 pub use crate::tools::advice::{Advised, Rated, Rating};
 pub(crate) use crate::tools::search::barred;
-pub(crate) use crate::tools::shell::scrubbed;
 pub use crate::tools::{
     files::COUNTED,
     ops::Layout,
     policy::{Careful, Subject, Together, objection_to, path_matches, reaches_the_network},
     reaching::{Reached, Reaching},
     shedder::Shedder,
-    shell::{CALL_VAR, Exit, Shell, Stragglers, joints},
+    shell::{CALL_VAR, Exit, Shell, Stragglers, env_exclude, excludes, joints, unexcluding},
 };
 
 /// The domains this program's own tools act in, beside the three the runtime names.

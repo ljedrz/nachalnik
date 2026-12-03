@@ -95,7 +95,11 @@ What changes to this workspace must keep true about what is and isn't enforced.
   so. `kamchatka` has no `unsafe` code; the system calls this takes are sandlock's.
 - **Commands the model runs don't get this program's API keys.** Every variable `kamchatka` reads a
   key from (`endpoint::KEYS`) is removed from the `shell` tool's environment, sandboxed or not, and
-  so is an address variable (`endpoint::ADDRESSES`) that carries a `user:password@`. The sandbox
+  so is an address variable (`endpoint::ADDRESSES`) that carries a `user:password@`. The keys are
+  the default of `shell-env-exclude`, which the person can replace: adding `GH_TOKEN` or `AWS_*`
+  hides those too, and leaving a key out hands it to every command, which the permissions tab then
+  says. A settings file found underfoot that leaves one out is asked about. An address with a
+  password is removed whatever the list says. The sandbox
   restricts files and the network but not the environment a command starts with, so a key left
   there could always be printed, and whatever a command prints goes into the context, the request
   and the record. The keys are still in `kamchatka`'s own environment, and on Linux a

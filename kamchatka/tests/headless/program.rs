@@ -1078,7 +1078,8 @@ async fn ctrl_c_stops_a_command_that_is_running_and_keeps_what_arrived() {
 }
 
 /// A command the model runs is not handed the keys the program reads, confined or not - and is
-/// handed the rest of the environment as before.
+/// handed the rest of the environment as before. `--shell-env-exclude` replaces that list: what it
+/// names is not handed over, what it leaves out is, and an address with a password in it never is.
 ///
 /// note: what it saw is written to a file rather than read off the prose, because a headless run
 /// reports a tool result by its size and the record names results rather than copying them.
@@ -1087,9 +1088,24 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
     let cmd = "echo \"${KAMCHATKA_API_KEY:-none} ${OPENROUTER_API_KEY:-none} \
                ${OPENAI_API_KEY:-none} ${ANTHROPIC_API_KEY:-none} \
                ${KAMCHATKA_SYSTEM1_API_KEY:-none} ${KAMCHATKA_BASE_URL:-none} \
-               ${HOME:+home}\" > seen.txt";
-    for confined in [true, false] {
-        let dir = common::scratch(&format!("keys-{confined}"));
+               ${HOME:+home} ${GH_TOKEN:-none} ${AWS_SECRET_ACCESS_KEY:-none}\" > seen.txt";
+    for (confined, excluded, expected) in [
+        (true, None, "none none none none none none home gh aws"),
+        (false, None, "none none none none none none home gh aws"),
+        (
+            true,
+            Some("GH_TOKEN,AWS_*,OPENAI_API_KEY"),
+            "sk-the-session-key sk-the-router-key none sk-ant-a-key sk-the-system1-key none \
+             home none none",
+        ),
+        (
+            false,
+            Some("GH_TOKEN,AWS_*,OPENAI_API_KEY"),
+            "sk-the-session-key sk-the-router-key none sk-ant-a-key sk-the-system1-key none \
+             home none none",
+        ),
+    ] {
+        let dir = common::scratch(&format!("keys-{confined}-{}", excluded.is_some()));
         let base = common::endpoint(vec![
             format!(
                 "data: {}",
@@ -1116,6 +1132,9 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
         if !confined {
             command.arg("--no-sandbox");
         }
+        if let Some(excluded) = excluded {
+            command.args(["--shell-env-exclude", excluded]);
+        }
         let ran = command
             .arg("go")
             .current_dir(&dir)
@@ -1129,6 +1148,8 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
             .env("OPENAI_API_KEY", "sk-another-key")
             .env("ANTHROPIC_API_KEY", "sk-ant-a-key")
             .env("KAMCHATKA_SYSTEM1_API_KEY", "sk-the-system1-key")
+            .env("GH_TOKEN", "gh")
+            .env("AWS_SECRET_ACCESS_KEY", "aws")
             .stdin(std::process::Stdio::null())
             .output()
             .expect("the binary under test is built");
@@ -1146,8 +1167,8 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
         });
         assert_eq!(
             seen.trim(),
-            "none none none none none none home",
-            "confined: {confined}"
+            expected,
+            "confined: {confined}, excluded: {excluded:?}"
         );
     }
 }
@@ -2931,6 +2952,7 @@ async fn reaching_out(dir: &str, on_ask: Grant) -> Option<crate::Run> {
                 limits: kamchatka::tools::Limits::default(),
                 stragglers: Default::default(),
                 layout: kamchatka::tools::Layout::Wrapped,
+                env_exclude: kamchatka::tools::env_exclude(),
             }));
         }),
     )

@@ -1737,6 +1737,7 @@ async fn the_output_limit_can_be_raised_without_restarting() {
             limits: limits.clone(),
             stragglers: Default::default(),
             layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
         },
         kamchatka::sandbox::Reach {
             workdir: std::path::PathBuf::from("/w"),
