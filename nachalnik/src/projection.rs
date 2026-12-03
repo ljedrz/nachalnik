@@ -203,7 +203,7 @@ pub struct LinearProjector {
     /// reasoning in the record without resending it on every request.
     ///
     /// note: an elided turn keeps its thinking when this is on and [`Self::send_blocks`] is off. An
-    /// endpoint that wants the thinking back wants it for every earlier turn, and refuses a
+    /// endpoint that wants the thinking back can want it for every earlier turn, and refuse a
     /// request missing it with a `400` naming the turn, so dropping it with the words would end the
     /// session at the first elided turn. Eliding then frees the words alone. With `send_blocks` on,
     /// an elided turn's thinking is dropped: a signed thinking block would go out beside a marker
