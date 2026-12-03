@@ -688,10 +688,12 @@ async fn session(given: Given) -> Result<Option<headless::Stop>> {
         }));
     }
 
-    // what this kernel leaves out of the sandbox, once on standard error and into each session,
-    // since a screen hides the first. Asked whatever tools are offered at first, because a shell
-    // can be toggled on later and it is the same sandbox
-    let weaker = (!args.no_sandbox).then(sandbox::weaker_here).flatten();
+    // what this kernel leaves out of the sandbox, or that it would not start at all, once on
+    // standard error and into each session, since a screen hides the first. Asked whatever tools
+    // are offered at first, because a shell can be toggled on later and it is the same sandbox
+    let weaker = (!args.no_sandbox)
+        .then(|| sandbox::weaker_or_missing(app.confinement, app.unconfined_because.as_deref()))
+        .flatten();
     if let Some(weaker) = &weaker {
         let _ = writeln!(std::io::stderr(), "· {weaker}");
     }

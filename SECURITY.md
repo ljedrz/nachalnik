@@ -175,14 +175,17 @@ What changes to this workspace must keep true about what is and isn't enforced.
   (`Probed::why`), since a kernel without Landlock and a kernel that refused this sandbox are
   different problems. What the kernel is too old to confine that matters most - abstract sockets
   and signals below Linux 6.12 - is said at startup and at the top of each session
-  (`sandbox::weaker_here`), since the tab's "partly confined" doesn't say which. Never let it fail
-  silently.
+  (`sandbox::weaker_here`), since the tab's "partly confined" doesn't say which. A sandbox that
+  would not start at all on a kernel with Landlock is said there too (`sandbox::weaker_or_missing`),
+  since a headless run never draws the tab. Never let it fail silently.
 - **Tell the model when the sandbox refused something.** Landlock refuses an `open` with `EACCES`,
   the same error as for a file owned by someone else, so a sandboxed command gets a permission error
   that looks ordinary, and a model that can't tell the difference wastes its turns trying `sudo`. A
   tool description isn't enough: say it where the failure happens, name the path, and say nothing
   when the refusal wasn't the sandbox's. Where the error names no path, there is nothing to judge,
-  so the note says only that the sandbox may be the cause. See `Sandbox::note_for`.
+  so the note says only that the sandbox may be the cause. See `Sandbox::note_for`. The note is
+  read off the command's error output, so a line a command only prints about a path outside gets
+  it too; POSTPONED.md has what would close that.
 - **And name everything the session *can* reach.** A refusal that names the working directory as
   the whole of what's allowed becomes false as soon as someone passes `--sandbox-write` or
   `--sandbox-read`. Under-reporting is worse than over-reporting here: a model takes a refusal as
