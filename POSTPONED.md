@@ -212,8 +212,8 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   and its 70% and 90% colours in GUIDE.md, RUNNING.md and README.md, and which rule wins in
   GUIDE.md and RUNNING.md's headless table; a change to any of them has to find every copy. Saying
   each once - the screen's behaviour in GUIDE.md, the mechanics in RUNNING.md - and linking from
-  the rest would make one place to change. RUNNING.md's last three sections (what a command can
-  read, a toolchain in the home directory, the network when a command tries) are the sandbox
+  the rest would make one place to change. RUNNING.md's last three sections (what the tools can
+  reach, a toolchain in the home directory, the network when a command tries) are the sandbox
   from end to end and could be a page of their own that GUIDE.md and README.md link to; the
   advisor's section, behind a feature that is off by default, could join it or stand alone. It
   waits for the next change to any of these passages.

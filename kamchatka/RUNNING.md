@@ -813,12 +813,14 @@ sandbox, sessions driven by lines and over a socket, and MCP servers. `cargo tes
 --no-default-features --features mcp` runs only those. `--test live` needs a key, and checks that a
 real API accepts what is sent and that a real model can act on what the tools return.
 
-## 📂 what a command can read
+## 📂 what the tools can reach
 
-`sandbox-read` and `sandbox-write` are what both tools reach. On top of those, a sandboxed command
-reads the `shell-read` paths, which `fs` doesn't: by default `/usr`, `/etc`, `/bin`, `/sbin`,
-`/lib`, `/lib64`, `/opt`, `/proc`, `/sys` and `/run/systemd/resolve`, the directories a command
-needs to run at all. A path on the list that isn't there grants nothing.
+Both `fs` and a sandboxed command reach the working directory, read-write unless `fs:write` is
+refused, the `sandbox-write` paths read-write, and the `sandbox-read` paths read-only.
+`--no-sandbox` lifts these limits from both, and they reach whatever you can. On top of those, a
+sandboxed command reads the `shell-read` paths, which `fs` doesn't: by default `/usr`, `/etc`,
+`/bin`, `/sbin`, `/lib`, `/lib64`, `/opt`, `/proc`, `/sys` and `/run/systemd/resolve`, the
+directories a command needs to run at all. A path on the list that isn't there grants nothing.
 `--shell-read` and the settings file's `shell-read` replace the list rather than adding to it, and
 the shipped `kamchatka.json` spells it out. The list is for the shell only because of `/proc`: `fs`
 runs inside `kamchatka`, so for `fs` `/proc/self` would be `kamchatka`, with your API keys in its
@@ -932,6 +934,6 @@ the system package managers and the cloud command lines). They are found behind 
 without a question and can reach the network. The permissions tab shows which applies: a sandboxed
 shell's **connections** part says you're asked the first time a command connects, the sandbox's
 heading says `unconfined` where it didn't start, and under `--no-sandbox` the line along the bottom
-says `shell: a command can do any of these`.
+says `shell: not confined`.
 
 [shot-web]: https://github.com/ljedrz/nachalnik/raw/HEAD/kamchatka/assets/web.jpg

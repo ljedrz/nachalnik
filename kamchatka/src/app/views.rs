@@ -1082,10 +1082,16 @@ impl App {
         listed
     }
 
-    /// What the shell can reach, in one line, or `None` if nothing here runs commands.
+    /// What the shell can reach, in one line, or what the file tools can where there is no shell
+    /// and nothing holds them; `None` otherwise.
+    ///
+    /// note: the file tools' line is the one `--no-sandbox` leaves them with no other word for.
+    /// There is no sandbox to list then, and a tab with only the rules on it read as a session
+    /// whose file tools were held to the working directory while they reached everything.
     pub fn confinement(&self) -> Option<String> {
         if !self.shell_is_live() {
-            return None;
+            return (self.fs_is_live() && self.confinement == Confinement::Off)
+                .then(|| "file tools: not confined, so they reach whatever you can".to_owned());
         }
 
         // note: the gate is shown beside the confinement because it decides when a command is
@@ -1110,7 +1116,13 @@ impl App {
                 ),
                 None => "shell: could not be confined, so a command can do any of these".to_owned(),
             },
-            Confinement::Off => "shell: a command can do any of these".to_owned(),
+            // note: whole without the rows above it, which a page and a fresh tab do not have
+            Confinement::Off => match self.fs_is_live() {
+                true => "shell: not confined, so a command reaches whatever you can, and so do \
+                         the file tools"
+                    .to_owned(),
+                false => "shell: not confined, so a command reaches whatever you can".to_owned(),
+            },
         })
     }
 

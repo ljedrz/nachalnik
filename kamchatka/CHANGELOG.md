@@ -64,6 +64,15 @@ minor bump may break you.
 
 ### fixed
 
+- **A sandbox that would not start is said at startup**, with the reason, on a kernel that has
+  Landlock. The shell then ran unconfined with only the permissions tab saying so, which a headless
+  run never draws. `sandbox::weaker_or_missing` is what is said.
+- **Under `--no-sandbox` the permissions view says which tools reach everything.** With only the
+  file tools offered it said nothing, as if they were still held to the working directory; it now
+  says `file tools: not confined, so they reach whatever you can`. The shell's line, which said
+  `shell: a command can do any of these`, says `shell: not confined, so a command reaches whatever
+  you can`, and that the file tools do too where they are offered. `/permissions` prints the line,
+  which it left out.
 - **The permissions view lists the sandbox only while the file tools or a shell are offered**, and
   names only the ones that are. A session offering neither listed the working directory as
   read-write under "the file tools can reach only what is listed below", and the text above the
