@@ -78,6 +78,38 @@ fn wired(script: Vec<ModelResponse>) -> Wired {
     capped(script, None)
 }
 
+/// `finished_reasoning` off sends only the turn in progress back with its thinking, where the
+/// dialect sends thinking as a field of its own, and changes nothing where it sends blocks.
+#[test]
+fn a_session_can_send_only_the_turn_in_progress_back_with_its_thinking() {
+    let projector = |finished_reasoning: bool, responses: bool| {
+        Setup {
+            tools: Some(Vec::new()),
+            compact: None,
+            finished_reasoning,
+            ..Default::default()
+        }
+        .wire(Arc::new(
+            OpenAiCompatible::new("scripted", "http://127.0.0.1:1", "")
+                .send_reasoning(true)
+                .responses(responses),
+        ))
+        .expect("the wiring failed")
+        .app
+        .kernel
+        .projector()
+        .name()
+    };
+
+    assert!(
+        projector(false, false).ends_with("(reasoning of the turn in progress only)"),
+        "{}",
+        projector(false, false)
+    );
+    assert!(projector(true, false).ends_with("::LinearProjector"));
+    assert_eq!(projector(false, true), projector(true, true));
+}
+
 /// The same, with a ceiling on what the provider may charge before the session stops.
 fn capped(script: Vec<ModelResponse>, spend: Option<u64>) -> Wired {
     let wired = Setup {

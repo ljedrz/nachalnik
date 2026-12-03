@@ -145,6 +145,15 @@ pub struct Setup {
     /// The variables a command is not handed, by name or by a prefix followed by `*`;
     /// [`tools::env_exclude`] unless somebody says otherwise.
     pub env_exclude: Vec<String>,
+    /// Whether the model's finished turns go back with their thinking as well as the turn in
+    /// progress, where the dialect sends thinking back as a field of its own;
+    /// `--send-reasoning=turn` is this, off. See
+    /// [`LinearProjector::send_finished_reasoning`](nachalnik::LinearProjector::send_finished_reasoning).
+    ///
+    /// note: not where thinking goes back as blocks, as Anthropic's, Google's and the Responses
+    /// API take it: what they make of a turn whose earlier thinking is gone is not something this
+    /// program has seen, and `--send-reasoning` is chat completions' alone.
+    pub finished_reasoning: bool,
     /// How this program's own tools lay out their arguments for the model; `--flat-tool-arguments`
     /// is [`tools::Layout::Flat`].
     ///
@@ -204,6 +213,7 @@ impl Default for Setup {
                 .map(std::path::PathBuf::from)
                 .collect(),
             env_exclude: tools::env_exclude(),
+            finished_reasoning: true,
             layout: tools::Layout::Wrapped,
             allow: Vec::new(),
             deny: Vec::new(),
@@ -803,7 +813,14 @@ impl Setup {
         // the projector decides the shape of a turn on the wire, so ask the provider that owns that
         // wire what it can carry. A caller deciding a second time from the same flag is how the two
         // come apart
-        kernel.set_projector(Arc::new(provider.projection()));
+        //
+        // note: which turns' thinking goes back is the person's to choose rather than the wire's,
+        // so it is set here, on the shape the provider asked for
+        let mut projector = provider.projection();
+        if !projector.send_blocks {
+            projector.send_finished_reasoning = self.finished_reasoning;
+        }
+        kernel.set_projector(Arc::new(projector));
         let shed = self.compact.filter(|it| *it < 1.0).map(|threshold| {
             let derived = tools::Shedder::under(threshold);
             tools::Shedder {

@@ -7,6 +7,15 @@ minor bump may break you.
 
 ## [unreleased]
 
+### added
+
+- **`LinearProjector::send_finished_reasoning`**, on by default. Off, with `send_reasoning` on,
+  only the turns after the person's last message go back with their thinking, and finished turns
+  go without it. That is what many reasoning models' chat templates do, and it stops a session
+  paying for every earlier turn's thinking on every request. The projector's `name()` says
+  `(reasoning of the turn in progress only)` when it is off. A `LinearProjector` built without
+  `..Default::default()` needs the new field.
+
 ### changed
 
 - **An elided assistant turn keeps its thinking when `LinearProjector::send_reasoning` is on and

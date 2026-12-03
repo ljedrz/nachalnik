@@ -9,6 +9,13 @@ minor bump may break you.
 
 ### added
 
+- **`--send-reasoning=turn` sends back only the thinking of the turn in progress**, the replies
+  since your last message, with `--api chat-completions`. It is `"send-reasoning": "turn"` in a
+  settings file, beside `true` and `false`. A model that needs its thinking only within its own
+  round of tool calls keeps it there, and earlier turns stop costing their thinking on every
+  request. The bare flag sends every turn's, as before; the value takes an `=`, so a prompt after
+  the bare flag is still the prompt. `Args::send_reasoning` and `Settings::send_reasoning` are now
+  the new `config::SendReasoning`, and `Setup` has a new `finished_reasoning` field.
 - **`--shell-env-exclude` and the settings file's `shell-env-exclude` choose the variables a
   command is not handed**, by name or by a prefix followed by `*`, as in `AWS_*`. The list replaces
   the usual one, this program's API keys, so `GH_TOKEN` or cloud credentials can be hidden from the

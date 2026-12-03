@@ -1560,6 +1560,39 @@ fn the_api_is_one_setting_and_names_what_it_takes() {
     );
 }
 
+/// `send-reasoning` is `true`, `false` or `"turn"` in a file and `--send-reasoning=turn` on the
+/// command line, and anything else is refused naming what it takes.
+#[test]
+fn send_reasoning_takes_turn_and_nothing_else_but_a_switch() {
+    use kamchatka::config::{SendReasoning, Settings};
+
+    for (written, read) in [
+        ("true", SendReasoning::All),
+        ("false", SendReasoning::Off),
+        ("\"turn\"", SendReasoning::Turn),
+    ] {
+        let settings: Settings =
+            serde_json::from_str(&format!(r#"{{ "send-reasoning": {written} }}"#))
+                .expect("a settings file");
+        assert_eq!(settings.send_reasoning, Some(read), "{written}");
+        // and it writes back as it was written, which is what the shipped file is measured by
+        let back = serde_json::to_value(&settings).expect("it writes");
+        assert_eq!(back["send-reasoning"].to_string(), written);
+    }
+
+    let path = settings("reasoning-unknown", r#"{ "send-reasoning": "sometimes" }"#);
+    let (ok, said) = run(&["--config-file", &path], "");
+    assert!(!ok, "{said}");
+    assert!(
+        said.contains("`sometimes` is not a value of send-reasoning"),
+        "{said}"
+    );
+
+    let (ok, said) = run(&["--send-reasoning=sometimes"], "");
+    assert!(!ok, "{said}");
+    assert!(said.contains("--send-reasoning=turn"), "{said}");
+}
+
 /// A `shell-env-exclude` rule that can match no variable is refused at startup, naming it, from
 /// the command line and from a file.
 #[test]
