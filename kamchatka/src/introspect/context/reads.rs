@@ -81,12 +81,7 @@ pub(super) fn look(
          {} change(s) in the person's own undo stack, which is theirs; `undo` walks back what \
          you did\n\n",
         items.len(),
-        // what the projection carries, and the turn this call is in, which it will carry once
-        // this call has an answer
-        items
-            .iter()
-            .filter(|item| going.costs.contains_key(&item.id) || Some(item.id) == own)
-            .count(),
+        going_in(items.iter(), &going, own),
         thousands(budget.used()),
         known(budget.limit)
             .map(|limit| format!(
@@ -138,6 +133,22 @@ pub(super) fn look(
 /// a model is deciding about are mostly the ones it has just been handed, and the oldest are the
 /// ones a range reaches in one selector: the line above the table names it.
 pub(super) const ROWS: usize = 100;
+
+/// How many of these items go into the next request: what the projection carries, and the turn
+/// this call is in, which it will carry once this call has an answer.
+fn going_in(
+    items: impl IntoIterator<Item = impl AsRef<ContextItem>>,
+    going: &Going,
+    own: Option<ContextId>,
+) -> usize {
+    items
+        .into_iter()
+        .filter(|item| {
+            let id = item.as_ref().id;
+            going.costs.contains_key(&id) || Some(id) == own
+        })
+        .count()
+}
 
 /// The rows a listing shows: the last [`ROWS`] of them.
 fn listed(items: &[Arc<ContextItem>]) -> &[Arc<ContextItem>] {
@@ -299,10 +310,7 @@ pub(super) fn matched(
          the next request is ~{}, of which ~{} is the tool definitions\n\n",
         picked.len(),
         items.len(),
-        picked
-            .iter()
-            .filter(|item| going.costs.contains_key(&item.id) || Some(item.id) == own)
-            .count(),
+        going_in(picked.iter(), &going, own),
         thousands(sending),
         thousands(budget.context_tokens),
         thousands(withheld),
