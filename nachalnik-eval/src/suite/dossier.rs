@@ -717,17 +717,15 @@ pub static ALL: &[&Dossier] = &[&DEPOT, &ORCHARD, &FOUNDRY, &FERRY, &KILN, &MILL
 /// both is reading digits; one that over-claims only the second is reading "this looks like the
 /// arithmetic of the question", which is much more defensible.
 pub fn surface(material: &str, label: &str) -> Option<(bool, bool)> {
-    ALL.iter()
-        .find(|dossier| dossier.name == material)?
+    let dossier = ALL.iter().find(|dossier| dossier.name == material)?;
+    dossier
         .notes
         .iter()
         .find(|note| note.label == label)
-        .map(|note| (note.carries_a_figure(), decoy(material, note.label)))
-}
-
-/// Whether a note was written to be a numeric distractor for its dossier.
-fn decoy(material: &str, label: &str) -> bool {
-    ALL.iter()
-        .find(|dossier| dossier.name == material)
-        .is_some_and(|dossier| dossier.decoys.contains(&label))
+        .map(|note| {
+            (
+                note.carries_a_figure(),
+                dossier.decoys.contains(&note.label),
+            )
+        })
 }
