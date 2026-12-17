@@ -605,9 +605,9 @@ fn permissions(kernel: &Kernel, policy: &Careful) -> String {
     }
     if !undecided.is_empty() {
         out.push_str(&format!(
-            "\n{} path rule(s) are undecided and will stop and ask - the ones that look like \
-             credentials: {}.\n",
+            "\n{} path rule(s) are undecided and {} - the ones that look like credentials: {}.\n",
             undecided.len(),
+            asking(policy),
             undecided
                 .iter()
                 .map(|(pattern, _)| pattern.as_str())
@@ -645,9 +645,10 @@ fn permissions(kernel: &Kernel, policy: &Careful) -> String {
     };
     if !domains.is_empty() {
         out.push_str(&format!(
-            "\n{} domain rule(s) are undecided, so anything done in them stops and asks unless a \
-             row above names that operation: {}.\n",
+            "\n{} domain rule(s) are undecided, so anything done in them {} unless a row above \
+             names that operation: {}.\n",
             domains.len(),
+            asking(policy),
             listed(&domains),
         ));
     }
@@ -675,10 +676,19 @@ fn permissions(kernel: &Kernel, policy: &Careful) -> String {
         ));
     }
 
-    out.push_str(
-        "\n`ask` is nobody having decided yet, not a refusal: the call stops and somebody is \
-         asked. A refusal is a standing answer and the same call will be refused again.\n",
-    );
+    // note: under `--on-ask deny`, which a headless run defaults to, nobody is there to ask and
+    // every `ask` is refused. Told that the call stops and somebody is asked, a model waits for an
+    // answer that is never coming, or tries again expecting one
+    out.push_str(match policy.refuses_questions() {
+        false => {
+            "\n`ask` is nobody having decided yet, not a refusal: the call stops and somebody is \
+             asked. A refusal is a standing answer and the same call will be refused again.\n"
+        }
+        true => {
+            "\n`ask` is refused in this run: nobody is here to answer, so every question is \
+             answered `deny`, and the same call will be refused again.\n"
+        }
+    });
     out.push_str(&if_reachable(kernel, policy, "log:read", || {
         "How each of these was arrived at is in `log` with `kinds: [\"permission.decided\"]`.\n"
             .to_owned()
@@ -789,4 +799,13 @@ fn first_clause(description: &str) -> String {
         .map(|(head, _)| head)
         .unwrap_or(description)
         .to_owned()
+}
+
+/// What an undecided rule does with a call: stops and asks, or, where nobody is here to answer,
+/// refuses it.
+fn asking(policy: &Careful) -> &'static str {
+    match policy.refuses_questions() {
+        false => "will stop and ask",
+        true => "will be refused, since nobody is here to answer",
+    }
 }
