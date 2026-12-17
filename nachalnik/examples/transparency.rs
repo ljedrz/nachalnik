@@ -25,7 +25,7 @@ use tokio::sync::broadcast::Receiver;
 #[path = "common/mod.rs"]
 mod common;
 
-use common::{WIDTH, note, stage, textwrap, thousands};
+use common::{WIDTH, clip, note, stage, textwrap, thousands};
 
 /// A provider that answers from a prepared script; a real one would speak HTTP instead.
 struct Script(Mutex<VecDeque<ModelResponse>>);
@@ -185,18 +185,6 @@ fn render_context(kernel: &Kernel) {
     match budget.limit {
         Some(limit) => println!("   {:<47}{:>8}", "the model's limit", thousands(limit)),
         None => println!("   {:<47}{:>8}", "the model's limit", "unknown"),
-    }
-}
-
-/// Clips a string so that nothing wraps in an eighty-column terminal.
-fn clip(text: &str, room: usize) -> String {
-    match text.chars().count() > room {
-        true => text
-            .chars()
-            .take(room.saturating_sub(1))
-            .chain(['…'])
-            .collect(),
-        false => text.to_owned(),
     }
 }
 

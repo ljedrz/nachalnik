@@ -27,7 +27,10 @@ use std::sync::Arc;
 use nachalnik::{Blob, BytesPerToken, Config, Content, ContextItem, Kernel, TokenCounter};
 use serde_json::json;
 
-const WIDTH: usize = 78;
+#[path = "common/mod.rs"]
+mod common;
+
+use common::WIDTH;
 
 /// Prices pictures from their dimensions and counts text like the default counter.
 ///

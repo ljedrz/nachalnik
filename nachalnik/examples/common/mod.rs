@@ -167,3 +167,15 @@ where
         .map(|it| it.unwrap_or_else(|| Err("the task did not finish".to_owned())))
         .collect()
 }
+
+/// Clips a string so that nothing wraps in an eighty-column terminal.
+pub fn clip(text: &str, room: usize) -> String {
+    match text.chars().count() > room {
+        true => text
+            .chars()
+            .take(room.saturating_sub(1))
+            .chain(['…'])
+            .collect(),
+        false => text.to_owned(),
+    }
+}

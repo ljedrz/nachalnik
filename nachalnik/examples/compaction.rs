@@ -23,7 +23,7 @@ use tokio::sync::broadcast::Receiver;
 #[path = "common/mod.rs"]
 mod common;
 
-use common::{WIDTH, note, stage, textwrap, thousands};
+use common::{WIDTH, clip, note, stage, textwrap, thousands};
 
 /// A provider that answers from a script; a real one would speak HTTP.
 struct Script(Mutex<VecDeque<ModelResponse>>);
@@ -191,11 +191,7 @@ fn render_context(kernel: &Kernel, caption: &str) {
 
 /// Prints one event as a name and a detail, clipped so that nothing wraps.
 fn line(name: &str, detail: &str) {
-    let room = WIDTH - 26;
-    let detail: String = match detail.chars().count() > room {
-        true => detail.chars().take(room - 1).chain(['…']).collect(),
-        false => detail.to_owned(),
-    };
+    let detail = clip(detail, WIDTH - 26);
 
     println!("   \x1b[2m· {name:<20}{detail}\x1b[0m");
 }
