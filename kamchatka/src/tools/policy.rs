@@ -931,6 +931,12 @@ impl Careful {
         }
     }
 
+    /// Whether every question is answered `deny` because nobody is here to answer it, as under
+    /// `--on-ask deny`, which a headless run defaults to.
+    pub(crate) fn refuses_questions(&self) -> bool {
+        self.unasked(Verdict::Ask)
+    }
+
     /// Whether `verdict` is a question nobody is here to answer, in a run whose `--on-ask` answers
     /// every one `deny`, and so a refusal; see [`PermissionPolicy::evaluate`].
     fn unasked(&self, verdict: Verdict) -> bool {

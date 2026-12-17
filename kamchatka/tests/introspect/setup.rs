@@ -382,6 +382,41 @@ async fn setup_model_names_the_turns_another_model_wrote() {
     );
 }
 
+/// Where nobody is here to answer, the report says an undecided call is refused rather than asked.
+///
+/// note: a headless run answers every question `deny` by default. The report told the model that
+/// `ask` was not a refusal and that somebody would be asked, so a model waited on an answer that
+/// was never coming.
+#[tokio::test]
+async fn a_run_nobody_answers_says_ask_is_refused() {
+    let kernel = Kernel::new(Config::default());
+    let provider = Arc::new(ScriptedProvider::new(one_turn(vec![call(
+        "c1",
+        "setup",
+        json!({ "action": "permissions" }),
+    )])));
+    kernel.set_provider(provider);
+    let policy = Arc::new(Careful::new());
+    policy.set(&Subject::parse("setup"), Verdict::Allow);
+    policy.set(&Subject::parse("fs"), Verdict::Ask);
+    policy.unanswered(Some(Verdict::Deny));
+    kernel.set_policy(policy.clone());
+    let _anchor = introspect::install(
+        &kernel,
+        policy.clone(),
+        Limits::default(),
+        Default::default(),
+    );
+
+    kernel.push(ContextItem::user("what may you do?"));
+    kernel.turn().await.expect("the turn failed");
+
+    let said = answered(&kernel);
+    assert!(said.contains("`ask` is refused in this run"), "{said}");
+    assert!(!said.contains("somebody is asked"), "{said}");
+    assert!(!said.contains("stop and ask"), "{said}");
+}
+
 /// An undecided domain is not the last word, and an undecided server is; the report says which.
 ///
 /// note: one sentence used to cover both - "will stop and ask, whatever the rows above say" -

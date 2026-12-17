@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`setup permissions` says an undecided call is refused where nobody is here to answer.** Under
+  `--on-ask deny`, which a headless run defaults to, it still told the model that `ask` is not a
+  refusal and that somebody would be asked.
 - **The `log` tool says when a replaced text is cut short on its line, however little was cut.**
   It compared the text with the whole line, prefix included, so a text a few dozen bytes longer than
   what the line showed, or a short one with more lines under it, went without the note.
