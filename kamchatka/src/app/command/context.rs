@@ -627,12 +627,9 @@ impl App {
                  request it answered, plus what the context has done since. This is the figure \
                  in the corner",
                 thousands(anchored),
-                thousands(
-                    budget
-                        .reported
-                        .and_then(|usage| usage.input_tokens)
-                        .unwrap_or_default() as usize
-                ),
+                // the anchor's own, which an answer that reports no usage leaves in place, rather
+                // than the last answer's, which that answer empties
+                thousands(self.anchor.as_ref().map_or(0, |anchor| anchor.reported)),
             )),
             None => lines.push(
                 "nothing to anchor on yet: no response has reported what a request cost, so \

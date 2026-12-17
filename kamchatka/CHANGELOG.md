@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`/budget` names the provider's figure its anchored line is built on.** After an answer that
+  reported no usage it said "the provider's own 0" beside a figure built on thousands, reading the
+  last answer's usage rather than the anchor's.
 - **`/continue` or `ctrl+r` while a turn is running says one is running.** It was ignored without
   a word, where `/step`, `/note` and `/attach` say why they wait.
 - **`/step MESSAGE` waits while a turn has calls decided and not yet run.** It checked only
