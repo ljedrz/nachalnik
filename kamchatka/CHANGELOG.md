@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A `--connect` client that waits for turns takes `v` as an answer, as it takes `y`, `n` and `a`.**
+  It held `v` as an ordinary line, so the question went to the default answer and `v` was then
+  sent to the model as a message.
 - **A `--connect` line piped in as the session finishes reads the ending rather than reconnecting
   for a minute.** The write met the finished session's closed socket and was taken for a dropped
   connection, as resumes and answers no longer were.

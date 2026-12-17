@@ -1143,7 +1143,8 @@ impl<'a> Client<'a> {
         line: &str,
     ) -> Result<(), String> {
         let asked = !self.asking.is_empty() || !self.reaching.is_empty();
-        if !self.held.is_empty() || (self.paced && asked && !matches!(line, "y" | "n" | "a")) {
+        if !self.held.is_empty() || (self.paced && asked && !matches!(line, "y" | "n" | "a" | "v"))
+        {
             self.held.push_back(line.to_owned());
             return self.answer_for_nobody(write).await;
         }
