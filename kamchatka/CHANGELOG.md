@@ -7,6 +7,14 @@ minor bump may break you.
 
 ## [unreleased]
 
+### breaking
+
+- **`Args::send_reasoning` and `Settings::send_reasoning` are a `config::SendReasoning`** rather
+  than a `bool`, for `--send-reasoning=turn`; see **added**.
+- **`wiring::Setup` has new `finished_reasoning` and `env_exclude` fields, and `Shell` and
+  `sandbox::Roots` a new `env_exclude`**, for `--send-reasoning=turn` and `--shell-env-exclude`. A
+  struct built without `..Default::default()` needs them.
+
 ### added
 
 - **`--send-reasoning=turn` sends back only the thinking of the turn in progress**, the replies
@@ -14,8 +22,7 @@ minor bump may break you.
   settings file, beside `true` and `false`. A model that needs its thinking only within its own
   round of tool calls keeps it there, and earlier turns stop costing their thinking on every
   request. The bare flag sends every turn's, as before; the value takes an `=`, so a prompt after
-  the bare flag is still the prompt. `Args::send_reasoning` and `Settings::send_reasoning` are now
-  the new `config::SendReasoning`, and `Setup` has a new `finished_reasoning` field.
+  the bare flag is still the prompt.
 - **`--shell-env-exclude` and the settings file's `shell-env-exclude` choose the variables a
   command is not handed**, by name or by a prefix followed by `*`, as in `AWS_*`. The list replaces
   the usual one, this program's API keys, so `GH_TOKEN` or cloud credentials can be hidden from the
@@ -23,8 +30,7 @@ minor bump may break you.
   and says `keys readable`, naming them, when one of this program's keys is not on the list. A
   settings file found underfoot is asked about only when its list leaves out one of those keys. A
   base URL with a password in it is never handed over, and a rule that can match no variable, with
-  a `*` before its end or an `=`, is refused at startup. `Shell`, `Roots` and `Setup` have a new
-  `env_exclude` field, and `tools::env_exclude` is the usual list.
+  a `*` before its end or an `=`, is refused at startup. `tools::env_exclude` is the usual list.
 - **The `--web` page attaches files from the device it runs on.** The **+** button left of
   the prompt picks files, and a file dropped on the prompt or pasted into the box is attached too.
   What is in the box is asked about them, as `/attach report.pdf what is wrong with this?` asks.
