@@ -1,38 +1,23 @@
 //! `/download`: a file on the session's machine, sent to the client that asked for it, the other
 //! way from an upload.
 
-use std::{path::PathBuf, sync::Arc};
+use std::sync::Arc;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use kamchatka::remote::protocol::{Command, Message};
 use nachalnik::{ModelResponse, test::call};
 use serde_json::json;
 
-use crate::{Peer, Slow, quit, served};
+use crate::{Peer, Slow, common, quit, said, served};
 
 /// Bytes that are not text, so nothing on the way can treat them as text.
 const BYTES: &[u8] = &[0x89, b'P', b'N', b'G', 0x00, 0xff, 0xfe, b'\n', 0x80];
-
-/// A scratch directory of this test's own, emptied first.
-fn scratch(name: &str) -> PathBuf {
-    let dir =
-        std::env::temp_dir().join(format!("kamchatka-download-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a scratch directory");
-
-    dir
-}
-
-/// Whether a message is a line the session said with these words in it.
-fn said(message: &Message, words: &str) -> bool {
-    matches!(message, Message::Said { text, .. } if text.contains(words))
-}
 
 /// A client's `/download` sends the file to that client, ahead of the answer to the line, under
 /// the last part of its path, and the session says it did.
 #[tokio::test]
 async fn a_clients_download_is_sent_back_to_the_client() {
-    let dir = scratch("sent");
+    let dir = common::scratch("download-sent");
     let path = dir.join("made by the model.bin");
     std::fs::write(&path, BYTES).expect("the file");
 
@@ -77,7 +62,7 @@ async fn a_clients_download_is_sent_back_to_the_client() {
 /// A path that is not there, or is not a file, is refused with the reason, and nothing is sent.
 #[tokio::test]
 async fn a_download_that_cannot_be_read_sends_nothing() {
-    let dir = scratch("refused");
+    let dir = common::scratch("download-refused");
     let session = served(vec![], |_| {}).await;
     let (mut peer, _) = Peer::attached(&session.at).await;
 
@@ -112,7 +97,7 @@ async fn a_download_that_cannot_be_read_sends_nothing() {
 /// since the reply that would have carried the file has already gone.
 #[tokio::test]
 async fn a_clients_download_held_for_later_is_not_sent() {
-    let dir = scratch("held");
+    let dir = common::scratch("download-held");
     let path = dir.join("report.pdf");
     std::fs::write(&path, BYTES).expect("the file");
 

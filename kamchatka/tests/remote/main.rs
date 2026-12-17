@@ -389,6 +389,11 @@ fn attaching(since: Option<u64>, session: Option<&str>) -> Command {
     }
 }
 
+/// Whether a message is a line the session said with these words in it.
+fn said(message: &Message, words: &str) -> bool {
+    matches!(message, Message::Said { text, .. } if text.contains(words))
+}
+
 /// Every record among some messages, in order.
 fn records(heard: &[Message]) -> Vec<String> {
     heard

@@ -18,7 +18,7 @@ use nachalnik::{ModelResponse, test::call};
 use nachalnik_providers::OpenAiCompatible;
 use serde_json::json;
 
-use crate::{Peer, Slow, attaching, common, quit, records, served, streamed};
+use crate::{Peer, Slow, attaching, common, quit, records, said, served, streamed};
 
 /// A turn carries on while nobody is attached, and the records are all there afterwards.
 ///
@@ -388,9 +388,4 @@ async fn a_clients_copy_held_for_later_is_still_not_copied() {
     let (app, outcome) = session.ended().await;
     outcome.expect("the session failed");
     assert!(app.clipboard.is_none());
-}
-
-/// Whether a message is a line the session said with these words in it.
-fn said(message: &Message, words: &str) -> bool {
-    matches!(message, Message::Said { text, .. } if text.contains(words))
 }
