@@ -163,6 +163,33 @@ fn undo_depth_is_configurable() {
     assert!(!kernel.undo().unwrap());
 }
 
+/// The undo history keeps the last `context_undo_depth` operations and lets older ones go, and
+/// undoing all of them and redoing all of them comes back to where it started.
+#[test]
+fn undo_keeps_as_many_operations_as_its_depth() {
+    let kernel = Kernel::new(Config {
+        context_undo_depth: 2,
+        ..Default::default()
+    });
+    for said in ["one", "two", "three", "four"] {
+        kernel.push(ContextItem::user(said));
+    }
+
+    assert_eq!(kernel.with_context(|c| c.undo_len()), 2);
+    assert!(kernel.undo().unwrap());
+    assert!(kernel.undo().unwrap());
+    assert!(
+        !kernel.undo().unwrap(),
+        "only the last two operations are kept"
+    );
+    assert_eq!(kernel.items().len(), 2);
+
+    assert!(kernel.redo().unwrap());
+    assert!(kernel.redo().unwrap());
+    assert!(!kernel.redo().unwrap());
+    assert_eq!(kernel.items().len(), 4);
+}
+
 #[test]
 fn an_operation_that_does_nothing_does_not_spend_an_undo() {
     let kernel = kernel();
