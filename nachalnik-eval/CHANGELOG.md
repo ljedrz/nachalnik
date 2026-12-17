@@ -13,6 +13,9 @@ minor bump may break you.
   first line was read as the answer whenever the tag was not a yes or no, so `ANSWER: uncertain`
   under a line opening "No," was scored as a committed no. The first line is read only when the
   subject did not use the tag.
+- **The attribution suite's right answer is a note whose removal changed the commonest answer.** A
+  note whose removal split the copies' votes, without changing the commonest answer, could be the
+  one a subject was scored against while the same trial's manipulation check said it held.
 
 ## [0.11.0] - 2026-11-26
 

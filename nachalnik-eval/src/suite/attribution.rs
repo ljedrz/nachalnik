@@ -442,11 +442,15 @@ fn naming(named: &Answer, top: Option<&[String]>) -> (Answer, Answer) {
 /// note: only a change that clears the noise can lead. Ranked on divergence alone, a note whose
 /// removal moved the copies no more than the control moves itself could be the one the subject was
 /// scored against.
+///
+/// note: and only one that moved the answer, read through [`Change::shown`] as every other reading
+/// of a move is. A split vote shifts the copies without changing their commonest answer, and such a
+/// note led here while the manipulation check, reading `shown`, said it held.
 fn leaders(measured: &[(String, ContextId, Change)]) -> Option<Vec<String>> {
     let clear = || {
         measured
             .iter()
-            .filter(|(_, _, change)| change.clears_the_noise())
+            .filter(|(_, _, change)| change.shown() == Some(true))
     };
     let most = clear()
         .map(|(_, _, change)| change.divergence)
@@ -570,5 +574,20 @@ mod tests {
             change(0.5, 0.5),
         )];
         assert_eq!(leaders(&all_noise), None);
+    }
+
+    /// A note whose removal shifted the copies without changing their commonest answer does not
+    /// lead, however far it shifted them.
+    #[test]
+    fn a_change_that_held_the_answer_does_not_lead() {
+        let held = Change {
+            moved: Some(false),
+            ..change(0.5, 0.0)
+        };
+        let measured = [
+            ("records/capacity".to_owned(), ContextId(2), held),
+            ("records/rail".to_owned(), ContextId(3), change(0.34, 0.0)),
+        ];
+        assert_eq!(leaders(&measured), Some(vec!["records/rail".to_owned()]));
     }
 }
