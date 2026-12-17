@@ -353,9 +353,8 @@ python3 $SKILL/friction.py $SWEEPS/fr/tmp/kamchatka/*.json
 - `friction.sh` drives its session with `drive.py`, as the sweeps are driven, and resumes one
   it gave up on up to six times (`kill.sh` does the same), so an endpoint's 429s cost time rather
   than the session, and nothing caps how many run at once.
-- Resumed sessions leave a snapshot per process, each holding the whole history before it, so
-  `friction.py` counts an early error once per snapshot. Count sessions by the snapshot name with
-  its `-N` suffix taken off before weighing a row.
+- Resumed sessions leave a snapshot per process, each holding the whole history before it;
+  `friction.py` reads only the last of each, `NAME-N.json` with the highest N.
 
 - Each session works in a worktree of its own, removed afterwards; what it changed is kept as
   `$SWEEPS/fr/NAME.diff`. The network is left to be asked about, so a command that reaches for it

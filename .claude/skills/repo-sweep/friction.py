@@ -68,9 +68,23 @@ def calls_of(path):
     return out
 
 
+def latest(paths):
+    """One snapshot per session: the last of a resumed one's, `NAME-N.json` with the highest N.
+
+    note: each process of a resumed session writes a snapshot holding the whole history before it,
+    so counted together an early error counted once per resume."""
+    last = {}
+    for path in paths:
+        m = re.match(r"(.*?)(?:-(\d+))?\.json$", path)
+        stem, n = (m.group(1), int(m.group(2) or 1)) if m else (path, 1)
+        if stem not in last or n > last[stem][0]:
+            last[stem] = (n, path)
+    return sorted(path for _, path in last.values())
+
+
 def main(argv):
     dump = "--json" in argv
-    paths = [a for a in argv if a != "--json"]
+    paths = latest([a for a in argv if a != "--json"])
     ops = collections.Counter()
     failed_ops = collections.Counter()
     buckets = collections.defaultdict(list)

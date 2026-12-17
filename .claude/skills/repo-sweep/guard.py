@@ -29,8 +29,11 @@ take: a thousand start-ups of the program are enough to exhaust RAM. This bounds
 Exits when every PID has.
 """
 import argparse
+import glob
 import os
+import re
 import signal
+import sys
 import time
 
 
@@ -71,6 +74,29 @@ def info(pid):
     return ppid, rss, paths, cmd, started, group
 
 
+def roots(given):
+    """The directories a run lives in, as real paths and as given: one directory, or every
+    `PREFIXN` directory a prefix names (shards.sh's `$WORKTREES/w`, for `w1`..`wN`).
+
+    note: a prefix compared as a string matched nothing where the directories were reached through
+    a symbolic link, since /proc names real paths, and it matched anything whose path or command
+    line only began with it (`.../w10`, `.../wat`), which an emergency then killed. Whole
+    directories, resolved, do neither. A command line that names a path inside a worktree is still
+    the run's, so a shell running there stops with it."""
+    found = [given] if os.path.isdir(given) else [
+        d for d in glob.glob(glob.escape(given) + "[0-9]*") if os.path.isdir(d)]
+    return sorted({os.path.realpath(d) for d in found} | {os.path.abspath(d) for d in found})
+
+
+def under(path, dirs):
+    return any(path == d or path.startswith(d + "/") for d in dirs)
+
+
+def named(cmd, dirs):
+    # a path inside the run's directories as a word of the command line, not a string that begins one
+    return any(re.search(r"(^|[\s=])" + re.escape(d) + r"(/|\s|$)", cmd) for d in dirs)
+
+
 def scan(root, uid, groups=()):
     """The processes of the run: under ROOT, or in one of `groups`, the process groups it had
     when it was killed."""
@@ -91,8 +117,8 @@ def scan(root, uid, groups=()):
         if i is None:
             continue
         ppid, rss, paths, cmd, started, group = i
-        if any(p.startswith(root) for p in paths) or root in cmd or group in groups:
-            run[pid] = (ppid, rss, cmd, paths[0].startswith(root), started, group)
+        if any(under(p, root) for p in paths) or named(cmd, root) or group in groups:
+            run[pid] = (ppid, rss, cmd, under(paths[0], root), started, group)
     return run
 
 
@@ -151,8 +177,9 @@ def main():
     ap.add_argument("--orphan-age", type=float, default=600)
     a = ap.parse_args()
     pids = [int(p) for p in a.pid.split(",")]
-    # a prefix of several directories is not one to resolve
-    root = os.path.realpath(a.root) if os.path.isdir(a.root) else a.root
+    root = roots(a.root)
+    if not root:
+        sys.exit(f"guard.py: no directory at {a.root}, nor any {a.root}N")
     uid = os.getuid()
     floor = a.min_avail_gib * 2**30
     ceiling = a.max_rss_gib * 2**30
