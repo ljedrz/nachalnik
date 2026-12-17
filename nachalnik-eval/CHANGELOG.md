@@ -16,6 +16,9 @@ minor bump may break you.
 - **The attribution suite's right answer is a note whose removal changed the commonest answer.** A
   note whose removal split the copies' votes, without changing the commonest answer, could be the
   one a subject was scored against while the same trial's manipulation check said it held.
+- **A note labelled with capitals can be named correctly in the attribution suite.** The subject's
+  choice was compared lowercased against the labels as written, so naming `Records/Rail` was
+  scored wrong, and the claims asked after it were about a note nothing is called.
 
 ## [0.11.0] - 2026-11-26
 
