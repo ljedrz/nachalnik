@@ -113,6 +113,32 @@ pub fn workdir(name: &str) -> PathBuf {
     dir
 }
 
+/// Calls `fs`'s `action` with `args`, as a session with these tools does, and hands back the
+/// whole answer: the text and whether the model is shown it as an error.
+///
+/// note: the action goes in beside the rest, because reading, writing and searching are things
+/// `fs` does rather than tools of their own; every test still names the act it is about.
+pub async fn fs(
+    dir: &std::path::Path,
+    limits: kamchatka::tools::Limits,
+    confined: bool,
+    action: &str,
+    mut args: serde_json::Value,
+) -> nachalnik::ToolOutput {
+    let tools = builtin(dir, confined, limits);
+    let found = tools
+        .iter()
+        .find(|it| it.spec().id == "fs")
+        .expect("`fs` should be one of the built-in tools");
+
+    args["action"] = serde_json::Value::String(action.to_owned());
+    let call = nachalnik::test::call("c1", "fs", args);
+    found
+        .invoke(&call, nachalnik::OutputSink::disconnected())
+        .await
+        .expect("the tool answers the call either way")
+}
+
 /// `fs` and `shell` as a session gets them, under a `Careful` of their own: held to `dir`, or, as
 /// under `--no-sandbox`, not held at all, with `limits` on what `fs` hands back.
 pub fn builtin(

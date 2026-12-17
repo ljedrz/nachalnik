@@ -15,7 +15,7 @@ use std::path::Path;
 
 use common::scratch;
 use kamchatka::tools::Limits;
-use nachalnik::{OutputSink, ToolCall, test::call};
+use nachalnik::{OutputSink, test::call};
 use serde_json::{Value, json};
 
 /// Calls `fs` the way a session does, and hands back what the model would read.
@@ -34,33 +34,11 @@ async fn ask_unconfined(dir: &Path, action: &str, args: Value) -> String {
 }
 
 async fn answered(dir: &Path, limits: Limits, confined: bool, action: &str, args: Value) -> String {
-    outcome(dir, limits, confined, action, args)
+    common::fs(dir, limits, confined, action, args)
         .await
         .content
         .to_text()
         .into_owned()
-}
-
-/// [`answered`], whole: the text and whether the model is shown it as an error.
-async fn outcome(
-    dir: &Path,
-    limits: Limits,
-    confined: bool,
-    action: &str,
-    mut args: Value,
-) -> nachalnik::ToolOutput {
-    let tools = common::builtin(dir, confined, limits);
-    let found = tools
-        .iter()
-        .find(|it| it.spec().id == "fs")
-        .expect("`fs` should be one of the built-in tools");
-
-    args["action"] = Value::String(action.to_owned());
-    let call: ToolCall = call("c1", "fs", args);
-    found
-        .invoke(&call, OutputSink::disconnected())
-        .await
-        .expect("the tool answers the call either way")
 }
 
 /// What a file holds now.
@@ -409,7 +387,7 @@ async fn an_empty_file_read_whole_is_empty_rather_than_refused() {
     let dir = scratch("files-empty");
     std::fs::write(dir.join("empty.txt"), "").expect("a file");
 
-    let read = outcome(
+    let read = common::fs(
         &dir,
         Limits::default(),
         true,

@@ -33,21 +33,9 @@ async fn ask_unconfined(dir: &Path, action: &str, args: Value) -> String {
     answered(dir, false, action, args).await
 }
 
-async fn answered(dir: &Path, confined: bool, action: &str, mut args: Value) -> String {
-    let tools = common::builtin(dir, confined, Limits::default());
-    let found = tools
-        .iter()
-        .find(|it| it.spec().id == "fs")
-        .expect("`fs` should be one of the built-in tools");
-
-    // note: the action goes in beside the rest, because searching is one of the things `fs` does
-    // rather than a tool of its own. Every test below still names the act it is about
-    args["action"] = Value::String(action.to_owned());
-    let call: ToolCall = call("c1", "fs", args);
-    found
-        .invoke(&call, OutputSink::disconnected())
+async fn answered(dir: &Path, confined: bool, action: &str, args: Value) -> String {
+    common::fs(dir, Limits::default(), confined, action, args)
         .await
-        .expect("the tool answers the call either way")
         .content
         .to_text()
         .into_owned()
