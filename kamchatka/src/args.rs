@@ -1313,8 +1313,7 @@ pub enum Command {
 /// watched; a program is not, and an unwatched run must not do anything that has not been allowed.
 /// Pass `--auto-allow exec` to allow them.
 ///
-/// note: every public enum in this workspace carries `#[non_exhaustive]`. It was missing here, and
-/// `Leave` found that out.
+/// note: every public enum in this workspace carries `#[non_exhaustive]`.
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 #[non_exhaustive]
 pub enum OnAsk {

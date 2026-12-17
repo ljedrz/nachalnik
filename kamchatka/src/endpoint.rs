@@ -80,12 +80,11 @@ pub fn configured_limit() -> Option<usize> {
 
 /// The context limit somebody set by hand, or what is wrong with what they set.
 ///
-/// note: refused rather than dropped, and at startup. A value that does not parse used to read as
-/// no limit at all, so a mistyped figure, or one written where a shell variable's name was wanted,
-/// left a session measuring against whatever the endpoint advertises, with nothing on the screen
-/// saying the setting was not in force. A `0` was worse: it is a limit, and a request is refused
-/// against it on the first turn, with the budget reading
-/// `the limit: 0, which the next request would fill 0.0% of`.
+/// note: refused rather than dropped, and at startup. A value that does not parse, read as no
+/// limit at all, would leave a session with a mistyped figure, or one written where a shell
+/// variable's name was wanted, measuring against whatever the endpoint advertises, with nothing on
+/// the screen saying the setting was not in force. A `0` is a limit, and a request would be refused
+/// against it on the first turn.
 ///
 /// note: the sentence names the variable and shows what it held, because the environment is the one
 /// place a figure can be wrong with no file to open and nothing on the screen to point at. `0` is
