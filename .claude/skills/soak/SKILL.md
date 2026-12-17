@@ -64,7 +64,7 @@ LIMIT=80000 ./segment.sh e feeds/e-stale.txt d            # from a snapshot behi
 
 What each is for:
 
-- **a** runs eight friction tasks with operator lines between them - `/save` a checkpoint, `/pin`,
+- **a** runs friction tasks with operator lines between them - `/save` a checkpoint, `/pin`,
   `/compact`, `/undo`, `/redo`, `/budget` - and leaves normally.
 - **b** is cut by SIGTERM, which is a leaving: the turn is stopped and waited for, and the snapshot
   is current.

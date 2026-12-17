@@ -56,6 +56,16 @@ def read_log(path, report, name):
     return records
 
 
+def expand(written):
+    """The identifiers a written `ContextIds` holds: each entry is one, or the first and last of a
+    run, as `[2, 5]` for 2 to 5."""
+    for entry in written:
+        if isinstance(entry, list):
+            yield from range(entry[0], entry[1] + 1)
+        else:
+            yield entry
+
+
 def digest(content):
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -203,7 +213,7 @@ def segment(name, records, snapshot, previous, tail, lineage, report):
                 removed_by_undo.discard(cid)
                 replaced.add(cid)
         elif kind == "model.requested":
-            for cid in event["items"]:
+            for cid in expand(event["items"]):
                 held = lineage.items.get(cid, "absent")
                 if held is not None and held not in SHOWN:  # None: an undo left it unknown
                     report.violation(name, f"record {seq} sends item {cid}, which is {held}")

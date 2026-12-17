@@ -12,13 +12,17 @@ SOAK=${SOAK:?set SOAK}
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 BIN=${CARGO_TARGET_DIR:-$REPO/target}/release/kamchatka
 DEADLINE=${DEADLINE:-3600}
-name=$1 feed=$(realpath "$2") from=${3:--} signal=${4:-} after=${5:-0}
+name=$1 feed=$(realpath "$2") from=${3:--} signal=${4:-} after=${5:-}
+# a signal with no count would go before the session had done anything
+[ -n "$signal" ] && [ -z "$after" ] && { echo "SIGNAL needs N, the tool calls to wait for" >&2; exit 2; }
 out=$SOAK/segments/$name
 
 resume=()
 if [ "$from" != - ]; then
     # a segment that left no stem would resume from `.json`, which is no snapshot at all
-    [ -s "$SOAK/segments/$from.stem" ] || { echo "no segment $from to resume from" >&2; exit 2; }
+    # a segment that left no record writes an empty line as its stem
+    [ -n "$(cat "$SOAK/segments/$from.stem" 2>/dev/null)" ] \
+        || { echo "no segment $from to resume from" >&2; exit 2; }
     resume=(-r "$(cat "$SOAK/segments/$from.stem").json")
 fi
 
