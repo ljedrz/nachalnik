@@ -946,6 +946,7 @@ pub mod anthropic {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
 
     /// A key named for who issued it goes to them and nowhere else; the one set for this program
     /// goes wherever it was pointed.
@@ -1032,7 +1033,6 @@ mod tests {
             .to_string();
         assert!(said.starts_with("set KAMCHATKA_API_KEY:"), "{said}");
     }
-    use super::*;
 
     /// A key is asked for only where the service is known to refuse every request without one.
     ///
