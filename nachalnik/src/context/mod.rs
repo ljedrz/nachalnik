@@ -31,7 +31,7 @@ pub use item::{ContextId, ContextIds, ContextItem, ContextKind, ContextState};
 pub struct Context {
     items: Vec<Arc<ContextItem>>,
     undo: VecDeque<Vec<Arc<ContextItem>>>,
-    redo: Vec<Vec<Arc<ContextItem>>>,
+    redo: VecDeque<Vec<Arc<ContextItem>>>,
     undo_depth: usize,
     next_id: u64,
     /// How many checkpoints have been taken, so that a run of them can be named and folded.
@@ -50,7 +50,7 @@ impl Context {
         Self {
             items: Vec::new(),
             undo: VecDeque::new(),
-            redo: Vec::new(),
+            redo: VecDeque::new(),
             undo_depth,
             next_id: 1,
             taken: 0,
@@ -309,10 +309,7 @@ impl Context {
         match self.undo.pop_back() {
             Some(items) => {
                 let undone = std::mem::replace(&mut self.items, items);
-                self.redo.push(undone);
-                if self.redo.len() > self.undo_depth {
-                    self.redo.remove(0);
-                }
+                kept(&mut self.redo, undone, self.undo_depth);
                 true
             }
             None => false,
@@ -325,15 +322,10 @@ impl Context {
     /// in order. Doing anything new makes the redone future unreachable, so [`Context::checkpoint`]
     /// discards it.
     pub(crate) fn redo(&mut self) -> bool {
-        match self.redo.pop() {
+        match self.redo.pop_back() {
             Some(items) => {
                 let current = std::mem::replace(&mut self.items, items);
-                if self.undo_depth != 0 {
-                    if self.undo.len() == self.undo_depth {
-                        self.undo.pop_front();
-                    }
-                    self.undo.push_back(current);
-                }
+                kept(&mut self.undo, current, self.undo_depth);
                 true
             }
             None => false,
@@ -351,14 +343,19 @@ impl Context {
         self.redo.clear();
         self.taken += 1;
 
-        if self.undo_depth == 0 {
-            return;
-        }
-        if self.undo.len() == self.undo_depth {
-            self.undo.pop_front();
-        }
-        self.undo.push_back(self.items.clone());
+        kept(&mut self.undo, self.items.clone(), self.undo_depth);
     }
+}
+
+/// Puts `items` on the end of an undo or redo history, letting the oldest go past `depth`.
+fn kept(history: &mut VecDeque<Vec<Arc<ContextItem>>>, items: Vec<Arc<ContextItem>>, depth: usize) {
+    if depth == 0 {
+        return;
+    }
+    while history.len() >= depth {
+        history.pop_front();
+    }
+    history.push_back(items);
 }
 
 impl Context {
