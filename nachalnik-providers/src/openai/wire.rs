@@ -1050,6 +1050,18 @@ mod tests {
         (*crate::called("c1", "t", written).args).clone()
     }
 
+    /// The one call of a whole answer whose call carries these arguments.
+    fn whole_call(arguments: Value) -> nachalnik::ToolCall {
+        whole(
+            json!({ "choices": [{ "message": { "tool_calls": [{
+                "id": "c1", "function": { "name": "fs", "arguments": arguments }
+            }] }, "finish_reason": "tool_calls" }] }),
+            false,
+        )
+        .tool_calls
+        .remove(0)
+    }
+
     /// No arguments written is a call with no arguments. An object sent as one is taken as it is.
     /// Text that is not a JSON object is kept as unparsed, with no arguments.
     ///
@@ -1058,27 +1070,20 @@ mod tests {
     /// where the dialect says a string became `{}`, a call run with nothing to say why.
     #[test]
     fn arguments_are_what_was_written() {
-        let call = |arguments: Value| {
-            whole(
-                json!({ "choices": [{ "message": { "tool_calls": [{
-                    "id": "c1", "function": { "name": "ls", "arguments": arguments }
-                }] }, "finish_reason": "tool_calls" }] }),
-                false,
-            )
-            .tool_calls
-            .remove(0)
-        };
-        assert_eq!(*call(json!("")).args, json!({}));
-        assert_eq!(*call(json!({ "path": "." })).args, json!({ "path": "." }));
+        assert_eq!(*whole_call(json!("")).args, json!({}));
         assert_eq!(
-            *call(json!("{\"path\": \".\"}")).args,
+            *whole_call(json!({ "path": "." })).args,
             json!({ "path": "." })
         );
-        let broken = call(json!("{oops"));
+        assert_eq!(
+            *whole_call(json!("{\"path\": \".\"}")).args,
+            json!({ "path": "." })
+        );
+        let broken = whole_call(json!("{oops"));
         assert_eq!(*broken.args, json!({}));
         assert_eq!(broken.unparsed.as_deref(), Some("{oops"));
         // and text that parses to something other than an object is not arguments either
-        assert_eq!(call(json!("[1]")).unparsed.as_deref(), Some("[1]"));
+        assert_eq!(whole_call(json!("[1]")).unparsed.as_deref(), Some("[1]"));
         assert_eq!(arguments_of("  "), json!({}));
     }
 
@@ -1095,29 +1100,19 @@ mod tests {
     #[test]
     fn arguments_that_are_neither_a_string_nor_an_object_are_what_the_model_wrote() {
         // the whole-answer path
-        let call = |arguments: Value| {
-            whole(
-                json!({ "choices": [{ "message": { "tool_calls": [{
-                    "id": "c1", "function": { "name": "fs", "arguments": arguments }
-                }] }, "finish_reason": "tool_calls" }] }),
-                false,
-            )
-            .tool_calls
-            .remove(0)
-        };
         for (sent, kept) in [
             (json!(42), "42"),
             (json!([1, 2]), "[1,2]"),
             (json!(true), "true"),
         ] {
             assert_eq!(
-                call(sent.clone()).unparsed.as_deref(),
+                whole_call(sent.clone()).unparsed.as_deref(),
                 Some(kept),
                 "{sent} has to be visible to the model"
             );
         }
         assert_eq!(
-            *call(json!(null)).args,
+            *whole_call(json!(null)).args,
             json!({}),
             "null is nothing written"
         );
