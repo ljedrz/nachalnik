@@ -38,8 +38,11 @@ ONLY = re.compile(r"no changelog|\b(tests?|docs?|documentation|comments?|tooling
                   r"examples?)( and [a-z ]+)?[ -]only\b", re.IGNORECASE)
 
 
-def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True).stdout
+def git(*args, check=False):
+    done = subprocess.run(["git", *args], capture_output=True, text=True)
+    if check and done.returncode != 0:
+        sys.exit(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout
 
 
 def redact(text):
@@ -102,11 +105,9 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "-h" in sys.argv or "--help" in sys.argv:
         sys.exit(__doc__)
-    os.chdir(git("rev-parse", "--show-toplevel").strip())
+    os.chdir(git("rev-parse", "--show-toplevel", check=True).strip())
     base = args[0] if args else "master"
-    fork = git("merge-base", base, "HEAD").strip()
-    if not fork:
-        sys.exit(f"no common ancestor with {base}")
+    fork = git("merge-base", base, "HEAD", check=True).strip()
     blocking, look, review = [], [], []
 
     # the branch's diff, committed and not, against where it left BASE
@@ -133,7 +134,7 @@ def main():
             name = next((m.group(1) for line in source[number:number + 4]
                          if (m := re.search(r"fn (\w+)", line))), "?")
             review.append(f"{path}:{number}: `{name}`")
-    removed_tests = sum(1 for path, text in removed_lines(git("diff", "-U0", fork, "--"))
+    removed_tests = sum(1 for path, text in removed_lines(diff)
                         if path.endswith(".rs") and TEST_ATTR.search(text))
     if removed_tests:
         look.append(f"{removed_tests} test attribute(s) removed - a test deleted or merged; say "
@@ -201,9 +202,15 @@ def main():
                 f"{where}")
 
     commits = git("log", "--oneline", f"{fork}..HEAD").splitlines()
-    dirty = git("status", "--short").strip()
+    status = git("status", "--short").splitlines()
+    dirty = [line for line in status if not line.startswith("??")]
+    untracked = [line[3:] for line in status if line.startswith("??")]
     print(f"{len(commits)} commits since {base} ({fork[:8]})"
           + ("; uncommitted changes included" if dirty else ""))
+    if untracked:
+        # note: `git diff` does not see a file nobody has added, so none of the above read it
+        look.append(f"not checked, being untracked: {', '.join(untracked)} - `git add` them, or "
+                    "say why they are not part of the branch")
     for title, items in (("BLOCKING", blocking), ("LOOK AT", look),
                          ("FOR THE REVIEW: tests added", review)):
         print(f"\n{title}" + ("" if items else ": nothing"))

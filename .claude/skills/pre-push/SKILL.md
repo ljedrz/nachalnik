@@ -42,7 +42,8 @@ python3 <repo>/.claude/skills/release/ci.py test     # the builds, the feature s
 ```
 
 These are `ci.yml`'s own steps, read from it (see the `release` skill). For a branch that changes
-dependencies or the MSRV, run `ci.py` whole. A failure that also fails on BASE is not the branch's:
+dependencies or the MSRV, run `ci.py` whole; for one that touches a `cfg` or anything
+platform-specific in a library, `scripts/windows.sh` as well, which CI runs on Windows itself. A failure that also fails on BASE is not the branch's:
 check with a worktree at BASE before reporting it.
 
 ## 3. what only reading finds
@@ -62,6 +63,7 @@ with what would settle it, and does not count towards the verdict.
   behaviour and is small enough for it (`--list` first: each mutant is a few minutes of the
   workspace's suite):
   ```sh
+  REPO=$(git rev-parse --show-toplevel); mkdir -p $REPO/target/agents
   git diff BASE HEAD -- '*.rs' > $REPO/target/agents/branch.diff
   cargo mutants --list --in-diff $REPO/target/agents/branch.diff --workspace --all-features | wc -l
   ```
