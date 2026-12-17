@@ -357,7 +357,7 @@ pub(crate) async fn sent(
                 match read(&mut response, asking, events).await {
                     Ok(Read::Refused { code, said }) => Busy::Refused {
                         code,
-                        transient: passing(code) && !out_of_quota(&said),
+                        transient: transient(code, &said),
                         said,
                         asked: None,
                     },
@@ -403,7 +403,7 @@ pub(crate) async fn sent(
                         Busy::Refused {
                             code,
                             said: failure(error),
-                            transient: passing(code) && !out_of_quota(&body),
+                            transient: transient(code, &body),
                             asked,
                         }
                     }
@@ -418,7 +418,7 @@ pub(crate) async fn sent(
                             true => format!("{} - asked at {url}", complaint(status, &body)),
                             false => complaint(status, &body),
                         },
-                        transient: passing(status.as_u16().into()) && !out_of_quota(&body),
+                        transient: transient(status.as_u16().into(), &body),
                         asked,
                     },
                 }
@@ -537,6 +537,12 @@ fn retry_after(value: &str, now: std::time::SystemTime) -> Option<Duration> {
     let now = i64::try_from(now).ok()?;
 
     Some(Duration::from_secs(u64::try_from(at - now).unwrap_or(0)))
+}
+
+/// Whether a refusal is worth waiting out: its code goes away by itself, and what it said is not
+/// a spent quota, which is still spent in a minute.
+fn transient(code: u64, said: &str) -> bool {
+    passing(code) && !out_of_quota(said)
 }
 
 /// Returns whether a status code, or the code in an error object, goes away by itself.
