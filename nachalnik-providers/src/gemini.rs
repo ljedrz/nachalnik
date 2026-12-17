@@ -841,15 +841,9 @@ impl Endpoint for Gemini {
     /// it means the next request gets a 404.
     async fn set_endpoint(&self, url: String, model: Option<String>) {
         *self.base_url.lock() = crate::address(url);
-        *self.context_limit.lock() = self.configured;
-        *self.listed.lock() = Listed::default();
-        match model {
-            Some(model) => self.set_model(model).await,
-            None => {
-                self.probe().await;
-                self.say_if_the_model_is_not_there().await;
-            }
-        }
+        // what a new address forgets is what a new model does; with none named, the same one
+        let model = model.unwrap_or_else(|| self.model.lock().clone());
+        self.set_model(model).await;
     }
 
     fn take_notice(&self) -> Option<String> {
