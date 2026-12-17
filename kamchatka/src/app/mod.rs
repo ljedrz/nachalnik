@@ -474,11 +474,8 @@ pub struct App {
     pub loose: Vec<Entry>,
     /// How many times [`App::clear_notices`] has emptied the program's own lines.
     ///
-    /// note: a generation rather than a flag, because what reads it is a watermark rather than a
-    /// screen. [`App::notes`] is safe to count against only while the filtered sequence is
-    /// append-only, and a clear empties that sequence. A loop holding `said` against a sequence
-    /// that went back to nothing silently swallows the next `said` lines for the rest of the
-    /// session. Compare it, and start again from nothing when it moves.
+    /// note: a generation rather than a flag, because what reads it is a watermark; see
+    /// [`App::cleared`].
     cleared: u64,
     /// Whether the chat opens with the greeting; see [`App::greet`].
     pub(crate) greeting: bool,
@@ -1680,10 +1677,8 @@ impl App {
     /// answer is ever open, and it is a turn rather than a notice. The guard is here rather than
     /// left to the speaker, because a line must never vanish mid-sentence.
     ///
-    /// note: it counts, and [`App::cleared`] is the count. A loop with no screen reads its lines
-    /// through [`App::notes`], a watermark over the filtered sequence that is safe only while that
-    /// sequence grows. This is the one thing that empties it, so a caller that did not notice would
-    /// skip the next `said` lines for good.
+    /// note: it counts, and [`App::cleared`] is the count, which a watermark into [`App::notes`]
+    /// must watch.
     pub fn clear_notices(&mut self) {
         self.greeting = false;
         self.aside.clear();
