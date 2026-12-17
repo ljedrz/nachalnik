@@ -254,6 +254,8 @@ impl Context {
                 next = next.saturating_add(1);
             }
         }
+        // again, because a repaired item now holds a number past every other, and `index_of` is a
+        // binary search that needs them in order
         items.sort_by_key(|item| item.id);
 
         let items: Vec<_> = items

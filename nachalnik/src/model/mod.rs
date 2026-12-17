@@ -813,6 +813,7 @@ pub trait Provider: Send + Sync {
 
 #[cfg(test)]
 mod tests {
+    use super::{content::sized, *};
 
     /// A call recorded before `ToolCall::unparsed` existed, with what did not parse kept under
     /// `_unparsed`, reads back as one with it. A wrapper round text that does parse, which only a
@@ -839,7 +840,6 @@ mod tests {
         let again: ToolCall = serde_json::from_str(&serde_json::to_string(&now).unwrap()).unwrap();
         assert_eq!(again, now);
     }
-    use super::{content::sized, *};
 
     /// A record written before `endpoint` existed still reads, and one with no address says
     /// nothing about one.
