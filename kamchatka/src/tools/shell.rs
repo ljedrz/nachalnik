@@ -1089,14 +1089,17 @@ impl Confined {
             env.push(("TMPDIR".to_owned(), scratch.path().display().to_string()));
         }
         // note: unconfined, git can read its own configuration, and pointing it elsewhere would
-        // take a person's identity and aliases away for nothing
-        match sandbox.git_config_global() {
+        // take a person's identity and aliases away for nothing. The person's own value goes over
+        // only where the exclusions let it, as every other variable does
+        let handed = !removed.iter().any(|name| name == "GIT_CONFIG_GLOBAL");
+        match sandbox.git_config_global(handed) {
             Some(global) => {
                 env.push(("GIT_CONFIG_GLOBAL".to_owned(), global.display().to_string()))
             }
             None => env.extend(
                 std::env::var("GIT_CONFIG_GLOBAL")
                     .ok()
+                    .filter(|_| handed)
                     .map(|global| ("GIT_CONFIG_GLOBAL".to_owned(), global)),
             ),
         }
