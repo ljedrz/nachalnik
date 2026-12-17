@@ -800,7 +800,7 @@ pub fn run_if_asked() -> Option<i32> {
     // note: a sandbox is in force for the command, and that is the only case this is for.
     // Unconfined, git can read its own configuration, and pointing it elsewhere would take a
     // person's identity and aliases away for nothing
-    if let Some(global) = sandbox.git_config_global() {
+    if let Some(global) = sandbox.git_config_global(true) {
         env.retain(|(key, _)| key != "GIT_CONFIG_GLOBAL");
         env.push(("GIT_CONFIG_GLOBAL".to_owned(), global.display().to_string()));
     }

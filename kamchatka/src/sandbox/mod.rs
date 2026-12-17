@@ -623,8 +623,13 @@ impl Sandbox {
     /// `GIT_CONFIG_GLOBAL` is a choice somebody made, and is left alone where it is readable; left
     /// alone out of reach, it would kill git like any other configuration, and the *no
     /// configuration* case is the one git handles.
-    pub(crate) fn git_config_global(&self) -> Option<PathBuf> {
+    ///
+    /// note: `handed` says whether the person's own `GIT_CONFIG_GLOBAL` goes to the command at all.
+    /// One that `--shell-env-exclude` names is not theirs to hand over, so git is left the default
+    /// locations, as it would be with the variable unset.
+    pub(crate) fn git_config_global(&self, handed: bool) -> Option<PathBuf> {
         let (mine, missed): (Vec<PathBuf>, Vec<PathBuf>) = std::env::var_os("GIT_CONFIG_GLOBAL")
+            .filter(|_| handed)
             .map(PathBuf::from)
             .into_iter()
             .chain(global_git_config())

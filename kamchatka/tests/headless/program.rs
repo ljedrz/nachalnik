@@ -1054,19 +1054,20 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
     let cmd = "echo \"${KAMCHATKA_API_KEY:-none} ${OPENROUTER_API_KEY:-none} \
                ${OPENAI_API_KEY:-none} ${ANTHROPIC_API_KEY:-none} \
                ${KAMCHATKA_SYSTEM1_API_KEY:-none} ${KAMCHATKA_BASE_URL:-none} \
-               ${HOME:+home} ${GH_TOKEN:-none} ${AWS_SECRET_ACCESS_KEY:-none}\" > seen.txt";
+               ${HOME:+home} ${GH_TOKEN:-none} ${AWS_SECRET_ACCESS_KEY:-none}\" > seen.txt; \
+               echo \"${GIT_CONFIG_GLOBAL:-none}\" > git.txt";
     for (confined, excluded, expected) in [
         (true, None, "none none none none none none home gh aws"),
         (false, None, "none none none none none none home gh aws"),
         (
             true,
-            Some("GH_TOKEN,AWS_*,OPENAI_API_KEY"),
+            Some("GH_TOKEN,AWS_*,OPENAI_API_KEY,GIT_CONFIG_GLOBAL"),
             "sk-the-session-key sk-the-router-key none sk-ant-a-key sk-the-system1-key none \
              home none none",
         ),
         (
             false,
-            Some("GH_TOKEN,AWS_*,OPENAI_API_KEY"),
+            Some("GH_TOKEN,AWS_*,OPENAI_API_KEY,GIT_CONFIG_GLOBAL"),
             "sk-the-session-key sk-the-router-key none sk-ant-a-key sk-the-system1-key none \
              home none none",
         ),
@@ -1083,6 +1084,11 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
             common::answer("done"),
         ])
         .await;
+
+        // a configuration of the person's own, which the sandbox reaches, so that it would be
+        // handed over as it is if nothing excluded it
+        let gitconfig = dir.join("person.gitconfig");
+        std::fs::write(&gitconfig, "").expect("written");
 
         let mut command = common::command();
         // `fs:write` too, because a confined shell is read-only where writing is refused - and
@@ -1116,6 +1122,7 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
             .env("KAMCHATKA_SYSTEM1_API_KEY", "sk-the-system1-key")
             .env("GH_TOKEN", "gh")
             .env("AWS_SECRET_ACCESS_KEY", "aws")
+            .env("GIT_CONFIG_GLOBAL", &gitconfig)
             .stdin(std::process::Stdio::null())
             .output()
             .expect("the binary under test is built");
@@ -1135,6 +1142,14 @@ async fn a_command_the_model_runs_is_not_handed_the_program_s_keys() {
             seen.trim(),
             expected,
             "confined: {confined}, excluded: {excluded:?}"
+        );
+        // git's configuration is one more variable to the list, confined or not; what a sandbox
+        // hands over in its place is its own
+        let git = std::fs::read_to_string(dir.join("git.txt")).expect("written");
+        assert_eq!(
+            git.trim() == gitconfig.display().to_string(),
+            excluded.is_none(),
+            "confined: {confined}, excluded: {excluded:?}: {git}"
         );
     }
 }

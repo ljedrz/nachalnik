@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`--shell-env-exclude GIT_CONFIG_GLOBAL` keeps the variable from a confined command.** The
+  exclusions took it out and the sandbox's git handling put the person's value back, so it reached
+  every command whatever the list said. An excluded one now leaves git its default locations.
 - **An MCP server refused at startup for a clashing tool name says the name is another tool's**,
   as the same clash found at `/restart` already did. It said "another server's tools" when the
   tool it clashed with may not have come from a server.
