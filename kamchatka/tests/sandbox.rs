@@ -305,12 +305,6 @@ fn a_root_swapped_for_a_link_grants_the_next_command_nothing() {
     );
 }
 
-/// Whether a confined command is refused a unix socket it could not write to, which sandlock's
-/// supervisor does on any kernel; kept so that the tests read as they did where it depended on one.
-fn sockets() -> bool {
-    true
-}
-
 /// Whether this machine can enforce any of it; the tests say so and stop rather than failing.
 fn enforced() -> bool {
     match available().confinement {
@@ -1201,7 +1195,7 @@ fn connect_to(socket: &Path) -> String {
 /// 7.1), so there the ruleset is not consulted about any of them. sandlock's supervisor is.
 #[test]
 fn a_command_cannot_connect_to_a_unix_socket_it_could_not_write_to() {
-    if !enforced() || !sockets() {
+    if !enforced() {
         return;
     }
     let outside = common::scratch("connect-outside").join("s.sock");
@@ -1225,7 +1219,7 @@ fn a_command_cannot_connect_to_a_unix_socket_it_could_not_write_to() {
 /// refused that would take the session with it.
 #[test]
 fn a_command_can_connect_to_one_it_could_have_written() {
-    if !enforced() || !sockets() {
+    if !enforced() {
         return;
     }
     let dir = common::workdir("connect-inside");
@@ -1243,7 +1237,7 @@ fn a_command_can_connect_to_one_it_could_have_written() {
 /// resolves the path from the command's own directory rather than this process's.
 #[test]
 fn a_socket_named_by_a_relative_path_is_reached() {
-    if !enforced() || !sockets() {
+    if !enforced() {
         return;
     }
     let dir = common::workdir("connect-relative");
@@ -1267,7 +1261,7 @@ fn a_socket_named_by_a_relative_path_is_reached() {
 /// rule.
 #[test]
 fn a_datagram_to_a_socket_named_by_a_relative_path_is_delivered() {
-    if !enforced() || !sockets() {
+    if !enforced() {
         return;
     }
     let root = common::scratch("send-relative");
@@ -1319,7 +1313,7 @@ fn a_datagram_to_a_socket_named_by_a_relative_path_is_delivered() {
 /// daemon.
 #[test]
 fn a_command_cannot_connect_to_a_socket_it_may_only_read() {
-    if !enforced() || !sockets() {
+    if !enforced() {
         return;
     }
     let readable = common::scratch("connect-readable");
@@ -1410,7 +1404,7 @@ socket.socket(socket.AF_UNIX).connect(b'\\0kamchatka-own'); print('reached' * 2)
 /// it says.
 #[test]
 fn reading_a_path_is_not_connecting_to_a_socket_in_it() {
-    if !enforced() || !sockets() {
+    if !enforced() {
         return;
     }
     let opened = common::scratch("connect-read-opened");
@@ -2072,9 +2066,6 @@ async fn a_refusal_in_the_commands_own_temporary_directory_is_its_own() {
     assert!(said.contains("Permission denied"), "{said}");
     assert!(!said.contains("outside what this session"), "{said}");
 
-    if !sockets() {
-        return;
-    }
     let said = through(
         &shell,
         "python3 -c \"

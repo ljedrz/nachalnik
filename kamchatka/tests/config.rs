@@ -9,33 +9,12 @@
 //! `shell`'s description, and `/spend` says the ceiling. Three settings of three different shapes,
 //! each visible without a request being made.
 
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-    sync::OnceLock,
-};
+use std::{io::Write, path::Path};
 
 use kamchatka::config::Settings;
 use serde_json::json;
 
 mod common;
-
-/// A directory with no settings file in it, which is where every run below is started from.
-///
-/// note: this suite's own working directory is the crate root, and the crate root is where the
-/// shipped `kamchatka.json` lives - so once the program learned to read `./kamchatka.json`
-/// without being told, every test in here was quietly running under it. What is under test is
-/// which file wins, and a test standing somewhere with a file underfoot has a second answer
-/// nobody wrote.
-///
-/// note: made once rather than per call, because `common::scratch` empties what it hands back and
-/// these tests run in parallel: a shared directory wiped on the way into each of them is a race
-/// between one test's file and another's.
-fn elsewhere() -> &'static Path {
-    static DIR: OnceLock<PathBuf> = OnceLock::new();
-
-    DIR.get_or_init(|| common::scratch("cwd")).as_path()
-}
 
 /// Runs it with these arguments and these lines typed at it, and hands back what a person read.
 fn run(args: &[&str], lines: &str) -> (bool, String) {
@@ -54,12 +33,12 @@ fn run_from(dir: &Path, args: &[&str], lines: &str) -> (bool, String) {
 /// reads one, and goes without only where there is none, which is the case this is about. The
 /// address is still this machine's, which checks no key, so the run starts.
 fn run_keyless(args: &[&str], lines: &str) -> (bool, String) {
-    spawn(elsewhere(), args, lines, &[], false, true)
+    spawn(common::nowhere(), args, lines, &[], false, true)
 }
 
 /// The same, with these environment variables set over the top.
 fn run_with(args: &[&str], lines: &str, env: &[(&str, &str)]) -> (bool, String) {
-    spawn(elsewhere(), args, lines, env, true, true)
+    spawn(common::nowhere(), args, lines, env, true, true)
 }
 
 /// The same, with no `KAMCHATKA_BASE_URL` at all, so that the address is whichever one the
@@ -70,7 +49,7 @@ fn run_with(args: &[&str], lines: &str, env: &[(&str, &str)]) -> (bool, String) 
 /// `--api anthropic` point at their own services.
 #[cfg(feature = "shell-advisor")]
 fn run_where_defaulted(args: &[&str], lines: &str, env: &[(&str, &str)]) -> (bool, String) {
-    spawn(elsewhere(), args, lines, env, true, false)
+    spawn(common::nowhere(), args, lines, env, true, false)
 }
 
 /// One run of the program: where it stands, what it was given, and what a person read.
@@ -988,7 +967,7 @@ fn shell_read_says_what_it_leaves_out() {
 /// flag nobody passed, since the usual list was beneath the writable root.
 #[test]
 fn a_shell_read_path_inside_a_writable_one_is_taken() {
-    let inside = elsewhere().join("toolchain");
+    let inside = common::nowhere().join("toolchain");
     let (ok, said) = run(&["--shell-read", &inside.display().to_string()], "");
     assert!(ok, "{said}");
 }
@@ -1534,7 +1513,7 @@ fn the_api_is_one_setting_and_names_what_it_takes() {
     // Anthropic's
     let path = settings("api-overruled", r#"{ "api": "gemini" }"#);
     let (ok, said) = spawn(
-        elsewhere(),
+        common::nowhere(),
         &["--config-file", &path, "--api", "anthropic"],
         "",
         &[],
@@ -1617,14 +1596,14 @@ fn a_variable_rule_that_matches_nothing_is_refused() {
 #[test]
 fn a_session_with_no_address_is_refused_unless_its_dialect_names_one() {
     for api in ["chat-completions", "responses"] {
-        let (ok, said) = spawn(elsewhere(), &["--api", api], "", &[], true, false);
+        let (ok, said) = spawn(common::nowhere(), &["--api", api], "", &[], true, false);
         assert!(!ok, "`--api {api}` with no address started: {said}");
         assert!(said.contains("KAMCHATKA_BASE_URL"), "{said}");
         assert!(!said.contains("openrouter.ai"), "{said}");
     }
 
     for api in ["gemini", "anthropic"] {
-        let (_, said) = spawn(elsewhere(), &["--api", api], "", &[], true, false);
+        let (_, said) = spawn(common::nowhere(), &["--api", api], "", &[], true, false);
         assert!(
             !said.contains("set KAMCHATKA_BASE_URL"),
             "`--api {api}` was refused for an address it does not need: {said}"
@@ -1636,7 +1615,14 @@ fn a_session_with_no_address_is_refused_unless_its_dialect_names_one() {
 /// names the variable Anthropic's key is read from.
 #[test]
 fn an_anthropic_session_with_no_key_is_told_which_one_to_set() {
-    let (ok, said) = spawn(elsewhere(), &["--api", "anthropic"], "", &[], false, false);
+    let (ok, said) = spawn(
+        common::nowhere(),
+        &["--api", "anthropic"],
+        "",
+        &[],
+        false,
+        false,
+    );
     assert!(!ok, "{said}");
     assert!(said.contains("ANTHROPIC_API_KEY"), "{said}");
     assert!(said.contains("api.anthropic.com"), "{said}");
@@ -1650,7 +1636,7 @@ fn an_anthropic_session_with_no_key_is_told_which_one_to_set() {
 #[test]
 fn an_anthropic_key_is_read_only_when_it_is_something() {
     let (ok, said) = spawn(
-        elsewhere(),
+        common::nowhere(),
         &["--api", "anthropic"],
         "",
         &[("ANTHROPIC_API_KEY", "sk-ant-a-key")],
@@ -1660,7 +1646,7 @@ fn an_anthropic_key_is_read_only_when_it_is_something() {
     assert!(ok, "a set ANTHROPIC_API_KEY was not taken: {said}");
 
     let (ok, said) = spawn(
-        elsewhere(),
+        common::nowhere(),
         &["--api", "anthropic"],
         "",
         &[("ANTHROPIC_API_KEY", "")],
@@ -2493,7 +2479,7 @@ fn a_context_limit_that_is_not_a_number_of_tokens_is_refused() {
     // `spawn` is reached directly because `run_keyless` is the one helper with no environment
     // over the top of it, and this is the one case that needs both
     let (ok, said) = spawn(
-        elsewhere(),
+        common::nowhere(),
         &[],
         "",
         &[("KAMCHATKA_CONTEXT_LIMIT", "abc")],
@@ -3121,7 +3107,7 @@ fn a_key_is_asked_for_only_where_the_address_checks_one() {
     assert!(!said.contains("KAMCHATKA_API_KEY"), "{said}");
 
     let openrouter = [("KAMCHATKA_BASE_URL", "https://openrouter.ai/api/v1")];
-    let (ok, said) = spawn(elsewhere(), &[], "", &openrouter, false, true);
+    let (ok, said) = spawn(common::nowhere(), &[], "", &openrouter, false, true);
     assert!(!ok, "OpenRouter takes no request without a key: {said}");
     assert!(said.contains("KAMCHATKA_API_KEY"), "{said}");
     assert!(said.contains("openrouter.ai"), "and it says where: {said}");
