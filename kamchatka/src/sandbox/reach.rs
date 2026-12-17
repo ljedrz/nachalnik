@@ -837,7 +837,7 @@ fn held_root(
 
 /// `path` with each `..` taking off the name before it, as though every directory it names were
 /// there; for saying where a path that cannot be resolved would land, never for opening it.
-fn lexical(path: &Path) -> PathBuf {
+pub(super) fn lexical(path: &Path) -> PathBuf {
     let mut landed = PathBuf::new();
     for part in path.components() {
         match part {

@@ -70,6 +70,10 @@ minor bump may break you.
 
 ### fixed
 
+- **A `--shell-read` path named inside a session's root through a link that leads out of it is not
+  given a rule of its own.** The rule follows links, and a command that may write the root could
+  point the link anywhere before the next command's rule followed it. Name such a path where it
+  really is.
 - **A file allowed on its own with `--sandbox-write` can be written before it exists.** `fs write`
   to it failed with "No such file or directory": a file not made yet was taken for a directory to
   make a new file in, and then opened as one.
