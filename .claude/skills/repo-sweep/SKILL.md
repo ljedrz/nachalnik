@@ -433,7 +433,20 @@ disk; keep it there rather than on `/tmp`, which is a tmpfs.
    `--retry-unsettled` to give the ones an earlier sweep could not settle another session.
    `$SWEEPS/mt.json` is the session settings: every tool but `fs`, `shell` and `context` off, and a
    `sandbox-read` naming this session's `$CARGO_HOME`, `~/.rustup` and the repository's `.git`.
-   Run `cargo fetch` first when `$CARGO_HOME` is new, because the sessions are offline.
+   Run `cargo fetch` first when `$CARGO_HOME` is new, because the sessions are offline:
+   ```sh
+   python3 - <<'EOF'        # from the repository's root
+   import json, os
+   cargo = os.environ.get("CARGO_HOME") or os.path.expanduser("~/.cargo")
+   json.dump({"model": "<model>", "max-requests-per-turn": 0,
+     "tools": ["fs", "shell", "context"], "auto-allow": ["fs", "exec", "context"], "on-ask": "deny",
+     "sandbox-read": [cargo, "~/.rustup", os.path.join(os.getcwd(), ".git")],
+     "system-prompt": "You are a software engineer writing tests in the Rust workspace in the "
+       "current directory, for a person who is not watching and cannot answer questions. Do what "
+       "each message asks with the tools you have, and say plainly when something cannot be done. "
+       "The network is off: cargo runs offline."}, open(os.environ["SWEEPS"] + "/mt.json", "w"))
+   EOF
+   ```
 3. **Verify** with one agent per group of about three sessions, at most four at a time, from
    `mutants_prompt.md`. Each keeps its verdicts in a file as it goes. A test is kept only when
    `scripts/mutate.sh` says nothing else caught it.

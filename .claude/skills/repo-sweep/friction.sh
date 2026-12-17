@@ -35,5 +35,8 @@ TMPDIR=$out/tmp DRIVE_OUT=$out DRIVE_RESUMES=6 \
     --headless --config-file "$SWEEPS/fr.json" --max-run-seconds "$DEADLINE" --sandbox-read "$REPO/.git"
 echo "exit $?" >> "$out/$name.err"
 git -C "$wt" diff > "$out/$name.diff" 2> /dev/null
+# as in kill.sh: a command the session ran can leave a directory it took its own permissions off,
+# and `worktree remove` then gives up half way
+chmod -R u+rwx "$wt" 2> /dev/null
 git -C "$REPO" worktree remove --force "$wt"
 echo "done $name" >> "$out/$name.err"
