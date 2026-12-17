@@ -41,10 +41,10 @@ cargo build --release -p kamchatka        # run.py copies it, once, for the whol
 - `configure.py` reads the model's context length from the endpoint's listing (or take
   `--limit N`), and sets by kind where a sweep's turns are cut (`CUTS`: half the window or 100k,
   whichever is smaller, twice that for audit, half as much again for tests and quality, never
-  past three fifths of the window) and how many cuts it gets. The model is not asked to keep
-  notes or a budget with the `context` tool, which most models handle badly and which costs a
-  whole request each time; it states each finding as it verifies it, on one terse `FINDING:`
-  line in its reply text (`FORMAT` in `configure.py`), and the replies are its record, since
+  past three fifths of the window) and how many cuts it gets. A sweep has `fs` alone: the
+  `context` tool's schema is a few thousand tokens on every request, and most models keep notes
+  or a budget with it badly. The model states each finding as it verifies it, on one terse
+  `FINDING:` line in its reply text (`FORMAT` in `configure.py`), and the replies are its record, since
   kamchatka elides tool results between messages and not replies. The window goes to
   `$SWEEPS/limit` and from there to kamchatka, so both measure against it.
 - **A listing can claim more than the endpoint serves**, and then `configure.py --limit` under
@@ -81,16 +81,32 @@ Scopes are in `scopes/`: `audit/` (correctness against INVARIANTS.md), `tests/` 
 `maintain/` (what makes the code or the prose harder to change than it needs to be - a file too
 large to read at once, logic patched over time, duplication that has drifted; verify a proposed
 split by checking that the moved lines are the same lines) and `compact/` (what can go or be
-merged with nothing lost). Each is one module or one concern, names its files and lists concrete
-failure classes - narrow scopes are what made the findings real.
+merged with nothing lost). Each is one module or one concern and lists concrete failure classes -
+narrow scopes are what made the findings real. Its first line is `files: PATH...`, the tracked
+files and directories it is about (`!PATH` leaves one out), and **no file is in two scopes of one
+kind** unless the scopes read different parts of it: a file read twice by one kind is paid for
+twice and found twice. `run.py` splits a scope whose files pass a third of its kind's cut into
+parts by file, each a sweep of its own (`NAME-p1`, ...), because a sweep costs about its requests
+times its context and both grow with the scope: one compact scope cost 4.6M tokens in 83 requests
+whole and 1.7M in 44 as two parts, with more found. A second line `split: no` keeps whole a scope
+that works from the lists below rather than reading every file. `candidates.py --check` says
+whether every `files:` line still names something.
+
+**The searching is done before the model starts.** `sweep.sh` appends what `candidates.py` finds
+in the scope's files to the first message: each file and its length, the POSTPONED.md entries that
+name them, and by kind the matches of every class's pattern, items nothing else names, passages
+repeated nearly word for word elsewhere, functions defined twice, the largest files and functions,
+names in backticks no code contains. The model judges that list rather than finding it: a sweep
+told to grep for every public item's callers spent 107 requests on it, each with a few thousand
+tokens of thinking. What a word-level search cannot see is still the model's to read for.
 
 A scope names its module's own classes. The classes any Rust code can have whatever its module -
 a panic on input the program does not control, a failure dropped where the work mattered, a path
 checked and used apart, a process or file left behind on an error path, and the like - are
 `CLASSES` in `configure.py`, by kind, and every sweep of that kind is given them. Each comes with a
-pattern the sweep greps the scope for first, so that a class costs one call and a read of what it
-matches rather than a read of every file; a pattern that matches most of the workspace is no help,
-so check a new one's count with `rg -c` before adding it. A class that only one module can have
+pattern `candidates.py` searches the scope for, so that the first message holds what it matches
+and a class with no match is cleared for nothing; a pattern that matches most of the workspace is
+no help, so check a new one's count with `rg -c` before adding it. A class that only one module can have
 belongs in that module's scope instead.
 
 **Each failure class belongs to one kind**, because sweeps of several kinds read the same files
@@ -123,8 +139,8 @@ python3 $SKILL/status.py --watch 15                    # in the background; wake
   session, and `run.py` resumes it later. Its decisions are the `drive:` lines in `NAME.err`.
 - **A turn too large is cut, not stopped.** A turn pauses every four requests, and one paused
   past its kind's size is sent a message of `drive.py`'s own saying so, which elides every tool
-  result before it as any message does; the model's replies stay, and an elided result is a
-  marker it can `reset_state`, so a lead in progress costs one file read again rather than the lead.
+  result before it as any message does; the model's replies stay, so a lead in progress costs one
+  file read again rather than the lead.
   A request already over the window gets `/exclude tool_results` first. After its kind's number
   of cuts a sweep is wrapped up: sent its last message, which asks for its `FINDING:` lines and
   for `LEAD:` lines, what it suspected and did not verify. A stop loses what the model had not

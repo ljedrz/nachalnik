@@ -58,6 +58,7 @@ import time
 import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import candidates  # noqa: E402
 import sweeps  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -335,12 +336,22 @@ def main():
     pinned = subprocess.run(["git", "-C", tree, "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip()
 
+    # a scope larger than a third of its kind's cut runs as several sweeps, one per part of its
+    # files; see `candidates.parts`. The parts are written once, under $SWEEPS/parts, from the tree
+    # the run reads, so that a run carried on later splits the same way
     plan = []  # (name, kind, scope), in the order they run
     for kind in kinds:
+        try:
+            cut = int(open(os.path.join(sweeps.SWEEPS, f"{kind}.cut")).read().split()[0])
+        except (FileNotFoundError, ValueError, IndexError):
+            cut = 0
         for scope in sorted(glob.glob(os.path.join(SCOPES, kind, "*.txt"))):
-            name = f"{kind[0]}-{os.path.splitext(os.path.basename(scope))[0]}"
-            if only is None or name in only:
-                plan.append((name, kind, scope))
+            base = f"{kind[0]}-{os.path.splitext(os.path.basename(scope))[0]}"
+            split = os.path.join(sweeps.SWEEPS, "parts", kind)
+            for suffix, path in candidates.parts(kind, scope, tree, split, cut):
+                name = base + suffix
+                if only is None or name in only or base in only:
+                    plan.append((name, kind, path))
     of = {name: (kind, scope) for name, kind, scope in plan}
 
     queue = collections.deque()
