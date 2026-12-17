@@ -354,12 +354,19 @@ pub(crate) async fn sent(
             }
             Err(reason) => return Err(reason.giving_up(asking.model, tried)),
             Ok(mut response) if streaming && response.status().is_success() => {
+                // the server's own "when?", read before the stream takes the response, as the
+                // whole answer's is below: a refusal inside a stream can come with one too
+                let asked = response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| retry_after(value, std::time::SystemTime::now()));
                 match read(&mut response, asking, events).await {
                     Ok(Read::Refused { code, said }) => Busy::Refused {
                         code,
                         transient: transient(code, &said),
                         said,
-                        asked: None,
+                        asked,
                     },
                     Ok(other) => return Ok(Sent::Streamed(other)),
                     Err(broke) if broke.is::<BrokeOff>() => Busy::Broke(broke),

@@ -821,6 +821,39 @@ async fn a_refusal_that_asks_for_a_minute_is_waited_out() {
     }
 }
 
+/// A refusal inside a stream that asks for a long wait is reported at once, as the same refusal as
+/// a whole body is.
+///
+/// note: the stream's path built its refusal with no `Retry-After`, so the server's own answer to
+/// "when?" was dropped and the request sent again after the doubling.
+#[tokio::test]
+async fn a_streamed_refusal_that_asks_for_a_long_wait_is_reported() {
+    for (dialect, _) in dialects("http://127.0.0.1:1") {
+        let requests = Arc::new(AtomicUsize::new(0));
+        let url = server(
+            "200 OK",
+            "Retry-After: 120\r\nContent-Type: text/event-stream\r\n",
+            "data: {\"error\":{\"code\":429,\"message\":\"Rate limit exceeded\"}}\n\n",
+            requests.clone(),
+        )
+        .await;
+        let (_, provider) = dialects(&url)
+            .into_iter()
+            .find(|(d, _)| *d == dialect)
+            .expect("built above");
+
+        let error = tokio::time::timeout(std::time::Duration::from_secs(5), asked(provider))
+            .await
+            .unwrap_or_else(|_| panic!("{dialect}: a two-minute wait was not asked about"))
+            .expect_err("a refusal");
+        assert!(
+            error.contains("Rate limit exceeded") && error.contains("longer than"),
+            "{dialect}: {error}"
+        );
+        assert_eq!(requests.load(Ordering::SeqCst), 1, "{dialect}");
+    }
+}
+
 /// `[DONE]` ends the stream, whether or not the server closes the connection after it.
 ///
 /// note: the connection here stays open once the answer is out. Read past `[DONE]` as a line that

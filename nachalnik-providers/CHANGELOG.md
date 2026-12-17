@@ -15,6 +15,10 @@ minor bump may break you.
 - **An error page with a self-closed `<script/>` or `<style/>` and no closing tag after it keeps its
   words.** The refusal's text skipped from such a tag to the end of the page, so a page whose only
   account came after it was quoted as nothing.
+- **A refusal inside a streamed answer honours the server's `Retry-After`.** A `200` stream whose
+  first event was an error dropped the header and was sent again after the usual doubling, while
+  the same refusal as a whole body waited as asked, or was reported at once when asked to wait
+  longer than a provider sits through.
 
 ## [0.12.0] - 2026-11-26
 
