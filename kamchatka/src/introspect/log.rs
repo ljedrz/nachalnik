@@ -720,11 +720,10 @@ const UNREAD: &str = "Nothing was read, rather than nothing being found: an empt
 
 /// Item numbers, as somebody would read them out.
 fn numbered(ids: &[&ContextId]) -> String {
-    let numbers: Vec<String> = ids.iter().map(|id| format!("[{}]", id.0)).collect();
-    match numbers.len() {
-        1 => numbers[0].clone(),
-        _ => numbers.join(", "),
-    }
+    ids.iter()
+        .map(|id| format!("[{}]", id.0))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// How many of each kind, most first.
