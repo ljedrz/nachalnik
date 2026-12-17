@@ -55,7 +55,8 @@ with what would settle it, and does not count towards the verdict.
 
 **Tests**
 - A change in behaviour comes with a test that fails without it. For each test in FOR THE REVIEW
-  that pins a fix, check it with `scripts/mutate.sh` as CONTRIBUTING.md says: what counts is that
+  that pins a fix, check it with `scripts/mutate.sh` as CONTRIBUTING.md says - on a clean tree,
+  which it refuses otherwise, so uncommitted work is committed or stashed first: what counts is that
   nothing *else* caught the change, and that the test fails on its assertion rather than because
   it no longer builds.
 - What the branch changes is caught by something. A test the branch adds is checked by hand, as
@@ -64,7 +65,7 @@ with what would settle it, and does not count towards the verdict.
   workspace's suite):
   ```sh
   REPO=$(git rev-parse --show-toplevel); mkdir -p $REPO/target/agents
-  git diff BASE HEAD -- '*.rs' > $REPO/target/agents/branch.diff
+  git diff $(git merge-base BASE HEAD) -- '*.rs' > $REPO/target/agents/branch.diff  # the branch's own
   cargo mutants --list --in-diff $REPO/target/agents/branch.diff --workspace --all-features | wc -l
   ```
   and then the `repo-sweep` skill's mutants mode with `--in-diff` (its first step), whose notes on

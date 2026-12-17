@@ -142,10 +142,10 @@ def main():
 
     # changelogs, commit by commit: one that changes a crate's source says so in its changelog,
     # or says it is tests, docs or tooling only
-    for line in git("log", "--format=%H %s", f"{fork}..HEAD").splitlines():
+    for line in git("log", "--no-merges", "--format=%H %s", f"{fork}..HEAD").splitlines():
         sha, subject = line.split(" ", 1)
         body = git("show", "-s", "--format=%B", sha)
-        files = git("show", "--name-only", "--format=", sha).split()
+        files = git("show", "--name-only", "--format=", sha).splitlines()
         if not re.match(r"^[\w.,/ `-]+: \S", subject):
             look.append(f"{sha[:8]} `{subject}`: not `crate: what changed`")
         elif re.match(r"^[^:]+: [A-Z][a-z]", subject):
@@ -174,7 +174,7 @@ def main():
 
     # semver, for every published crate whose source changed
     if "--no-semver" not in sys.argv:
-        changed = sorted({crate_of(p) for p in git("diff", "--name-only", fork, "--").split()
+        changed = sorted({crate_of(p) for p in git("diff", "--name-only", fork, "--").splitlines()
                           if crate_of(p) and "/src/" in p})
         for crate in changed:
             # note: `--release-type patch` because otherwise it reads the crate's version, and on
