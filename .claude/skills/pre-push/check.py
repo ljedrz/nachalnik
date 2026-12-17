@@ -38,9 +38,11 @@ ONLY = re.compile(r"no changelog|\b(tests?|docs?|documentation|comments?|tooling
                   r"examples?)( and [a-z ]+)?[ -]only\b", re.IGNORECASE)
 
 
-def git(*args, check=False):
+def git(*args):
+    """What a git command printed; a command that failed stops the check, since reading its silence
+    as an empty answer would report a branch as clean."""
     done = subprocess.run(["git", *args], capture_output=True, text=True)
-    if check and done.returncode != 0:
+    if done.returncode != 0:
         sys.exit(f"git {' '.join(args)}: {done.stderr.strip()}")
     return done.stdout
 
@@ -105,9 +107,9 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "-h" in sys.argv or "--help" in sys.argv:
         sys.exit(__doc__)
-    os.chdir(git("rev-parse", "--show-toplevel", check=True).strip())
+    os.chdir(git("rev-parse", "--show-toplevel").strip())
     base = args[0] if args else "master"
-    fork = git("merge-base", base, "HEAD", check=True).strip()
+    fork = git("merge-base", base, "HEAD").strip()
     blocking, look, review = [], [], []
 
     # the branch's diff, committed and not, against where it left BASE
@@ -163,7 +165,7 @@ def main():
     for line in git("diff", "--name-status", "-M", fork, "--").splitlines():
         status, *paths = line.split("\t")
         crate = crate_of(paths[-1])
-        if not crate or not paths[-1].endswith(".rs") or "/tests/" in paths[-1]:
+        if not crate or not paths[-1].endswith(".rs") or is_test_path(paths[-1]):
             continue
         section = sections.get(crate, "")
         if status.startswith(("A", "R")) and not mentioned(section, paths[-1]):
