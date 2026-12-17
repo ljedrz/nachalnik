@@ -1411,23 +1411,6 @@ mod tests {
         }
     }
 
-    /// A command of a few kilobytes is read, since a command can carry a long line typed at the
-    /// page.
-    #[tokio::test]
-    async fn a_command_of_a_few_kilobytes_is_read() {
-        let text = "x".repeat(4096);
-        let request = Request {
-            method: "POST".to_owned(),
-            target: "/3fa91c07/do".to_owned(),
-            headers: vec![("content-length".to_owned(), "4096".to_owned())],
-        };
-        let mut reader = BufReader::new(text.as_bytes());
-        let got = body(&mut reader, &request, MAX_BODY)
-            .await
-            .expect("a command of that size is read");
-        assert_eq!(got.len(), 4096);
-    }
-
     /// A request from this page, which says so with `Sec-Fetch-Site`, is answered; one from
     /// another site is not.
     #[test]

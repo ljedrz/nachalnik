@@ -56,6 +56,5 @@ mod tests {
         // would end it
         assert_eq!(sequence("hi"), "\x1b]52;c;aGk=\x07");
         assert_eq!(sequence("two\nlines"), "\x1b]52;c;dHdvCmxpbmVz\x07");
-        assert!(!sequence("two\nlines").contains('\n'));
     }
 }
