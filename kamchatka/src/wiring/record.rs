@@ -385,7 +385,22 @@ fn private(dir: &Path) -> Result<(), String> {
     // may rename things in - writable by them without the sticky bit - lets them put a
     // directory of their own at the name once the check is over. `/tmp` is sticky, so this refuses
     // only a temporary directory set up so that it is not
-    if let Some(open) = dir.ancestors().skip(1).find(|above| movable(above)) {
+    //
+    // note: the directories it is really in as well as the ones it is named under. A `TMPDIR` that
+    // is a link leads into a tree its name says nothing about, and one of those directories being
+    // open to others is the same opening
+    let really: Vec<PathBuf> = dir
+        .parent()
+        .and_then(|parent| std::fs::canonicalize(parent).ok())
+        .map(|parent| parent.ancestors().map(Path::to_path_buf).collect())
+        .unwrap_or_default();
+    if let Some(open) = dir
+        .ancestors()
+        .skip(1)
+        .map(Path::to_path_buf)
+        .chain(really)
+        .find(|above| movable(above))
+    {
         return Err(format!(
             "{} is in {}, where somebody else can move it, so the session was not recorded \
              there; set `TMPDIR` to a directory of your own, or use `--no-record` and `/save`",
@@ -625,6 +640,34 @@ mod tests {
         // and the sticky bit, as `/tmp` has, is what stops that
         std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o1777)).expect("sticky");
         private(&dir).expect("only its owner can move it");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A private directory reached through a link, into one others can rename things in, is
+    /// refused as one named there would be.
+    ///
+    /// note: the directories above it were looked at by the names they were reached under, so a
+    /// `TMPDIR` that was a link into such a tree passed.
+    #[test]
+    fn a_record_directory_others_can_move_through_a_link_is_refused() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let base = std::env::temp_dir().join("kamchatka-private-movable-link");
+        let _ = std::fs::remove_dir_all(&base);
+        let open = base.join("open");
+        let deep = open.join("deep");
+        std::fs::create_dir_all(deep.join("kamchatka")).expect("a directory");
+        std::fs::set_permissions(
+            deep.join("kamchatka"),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .expect("private");
+        std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o777)).expect("opened");
+        let link = base.join("link");
+        std::os::unix::fs::symlink(&deep, &link).expect("a link into it");
+
+        let refused = private(&link.join("kamchatka")).expect_err("anybody can move it");
+        assert!(refused.contains("somebody else can move it"), "{refused}");
         let _ = std::fs::remove_dir_all(&base);
     }
 
