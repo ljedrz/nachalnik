@@ -14,7 +14,7 @@ use kamchatka::{
     tools::{Careful, Limits},
     ui,
 };
-use nachalnik::{Config, Event, Kernel, ModelResponse, test::ScriptedProvider};
+use nachalnik::{Budget, Config, Event, Kernel, ModelResponse, test::ScriptedProvider};
 use nachalnik_providers::{Dialect, OpenAiCompatible};
 use ratatui::{
     Terminal,
@@ -114,10 +114,15 @@ impl Harness {
 
     /// Types a line and sends it.
     pub(crate) async fn send(&mut self, line: &str) {
-        for c in line.chars() {
+        self.type_in(line).await;
+        self.press(KeyCode::Enter).await;
+    }
+
+    /// Types a run of characters at whatever has the keys, without the Enter `send` adds.
+    pub(crate) async fn type_in(&mut self, text: &str) {
+        for c in text.chars() {
             self.press(KeyCode::Char(c)).await;
         }
-        self.press(KeyCode::Enter).await;
     }
 
     /// Feeds the app whatever the kernel has broadcast since last time.
@@ -335,4 +340,12 @@ pub(crate) fn grouped(n: usize) -> String {
     }
 
     out
+}
+
+/// The budget as it stands, measured against this limit.
+pub(crate) fn against(kernel: &Kernel, limit: Option<usize>) -> Budget {
+    Budget {
+        limit,
+        ..kernel.budget()
+    }
 }

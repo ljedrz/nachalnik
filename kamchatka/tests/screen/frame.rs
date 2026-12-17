@@ -434,9 +434,7 @@ async fn r_edits_the_reasoning_of_a_reply_and_nothing_else() {
         "{}",
         harness.screen()
     );
-    for c in " again".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in(" again").await;
     harness.press(KeyCode::Enter).await;
 
     let item = harness.app.kernel.items()[0].clone();

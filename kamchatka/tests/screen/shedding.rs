@@ -13,13 +13,13 @@ use std::sync::Arc;
 
 use kamchatka::tools::Shedder;
 use nachalnik::{
-    Budget, CompactionPlan, Compactor, Config, Content, ContextId, ContextItem, ContextKind,
-    ContextState, Event, Kernel, ModelInfo, ModelResponse,
+    CompactionPlan, Compactor, Config, Content, ContextId, ContextItem, ContextKind, ContextState,
+    Event, Kernel, ModelInfo, ModelResponse,
     test::{AllowAll, ScriptedProvider, call},
 };
 use serde_json::json;
 
-use crate::harness::Harness;
+use crate::harness::{Harness, against};
 
 // ------------------------------------------------------------------------------------- helpers
 
@@ -106,14 +106,6 @@ fn exchange(kernel: &Kernel, tag: &str, asked: &str, outputs: &[String]) -> Exch
         turns,
         results,
         answer,
-    }
-}
-
-/// The budget as it stands, measured against this limit.
-fn against(kernel: &Kernel, limit: Option<usize>) -> Budget {
-    Budget {
-        limit,
-        ..kernel.budget()
     }
 }
 

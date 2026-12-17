@@ -18,13 +18,6 @@ use serde_json::json;
 
 use crate::harness::Harness;
 
-/// Types a run of characters at whatever has the keys.
-async fn type_in(harness: &mut Harness, text: &str) {
-    for c in text.chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
-}
-
 #[tokio::test]
 async fn slash_filters_the_trace_and_esc_puts_it_back() {
     let mut harness = Harness::new([ModelResponse::text("done")]);
@@ -37,7 +30,7 @@ async fn slash_filters_the_trace_and_esc_puts_it_back() {
 
     harness.press(KeyCode::Char('/')).await;
     assert!(harness.app.search.is_some(), "`/` should open the box");
-    type_in(&mut harness, "modreq").await;
+    harness.type_in("modreq").await;
 
     // fuzzy, not substring: `modreq` is not in `model.requested` as written
     let found = harness.app.traced();
@@ -78,7 +71,7 @@ async fn a_tab_shortcut_works_while_a_search_is_open() {
     harness.tab(Tab::Trace);
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "model").await;
+    harness.type_in("model").await;
 
     harness.alt(KeyCode::Char('1')).await;
     assert_eq!(harness.app.tab, Tab::Chat, "`alt+1` went into the query");
@@ -100,7 +93,7 @@ async fn the_trace_can_be_searched_by_the_hour_it_happened() {
     let hour = kamchatka::app::when::read_off(harness.app.trace[0].wall).time[..2].to_owned();
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, &hour).await;
+    harness.type_in(&hour).await;
 
     assert!(
         !harness.app.traced().is_empty(),
@@ -144,7 +137,7 @@ async fn the_search_box_counts_events_and_not_the_rows_they_wrapped_into() {
     assert_eq!(events, 3, "three events, and no context behind them");
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "mreq").await;
+    harness.type_in("mreq").await;
     assert_eq!(
         harness.app.traced().len(),
         events,
@@ -172,7 +165,7 @@ async fn the_keys_and_the_screen_agree_about_which_context_row_is_which() {
     // query left, not the ones the last frame drew before it was typed
     harness.flat();
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "assistant").await;
+    harness.type_in("assistant").await;
 
     let kept = harness.app.listed();
     assert!(!kept.is_empty(), "the assistant turn should match");
@@ -226,7 +219,7 @@ async fn narrowing_the_pane_leaves_the_selection_on_a_row_it_has() {
         "the fixture wants a selection to move"
     );
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "row0").await;
+    harness.type_in("row0").await;
 
     let kept = harness.app.listed().len();
     assert_eq!(kept, 1, "the query should have narrowed the pane: {kept}");
@@ -271,7 +264,7 @@ async fn a_context_row_can_be_filtered_by_its_kind() {
     assert!(all >= 4, "a call, its result and two turns: {all}");
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "tool_result").await;
+    harness.type_in("tool_result").await;
 
     let kept = harness.app.listed();
     assert_eq!(kept.len(), 1, "{:?}", kept.iter().map(|i| &i.label));
@@ -288,7 +281,7 @@ async fn a_context_row_can_be_filtered_by_its_kind() {
     // the content still work, or this would have traded one half of the haystack for the other
     harness.press(KeyCode::Esc).await;
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "bone").await;
+    harness.type_in("bone").await;
     assert!(
         harness.app.listed().iter().any(|i| i.label == "dig"),
         "the content is still searched"
@@ -303,7 +296,7 @@ async fn a_filter_does_not_follow_you_to_another_tab() {
     harness.tab(Tab::Trace);
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "zzzz").await;
+    harness.type_in("zzzz").await;
     assert!(harness.app.traced().is_empty(), "nothing matches `zzzz`");
 
     harness.tab(Tab::Context);
@@ -322,7 +315,7 @@ async fn backspace_widens_the_search_again() {
     harness.tab(Tab::Trace);
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "zzzz").await;
+    harness.type_in("zzzz").await;
     let none = harness.app.traced().len();
 
     harness.press(KeyCode::Backspace).await;
@@ -355,7 +348,7 @@ async fn the_query_can_be_amended_in_the_middle_of_it() {
     harness.tab(Tab::Trace);
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "mopreq").await;
+    harness.type_in("mopreq").await;
     assert!(
         harness.app.traced().is_empty(),
         "there is no `p` in `model.requested` for the fuzzy match to land on"
@@ -375,7 +368,7 @@ async fn the_query_can_be_amended_in_the_middle_of_it() {
     );
 
     // and typing goes in where the cursor is, not at the end of the line
-    type_in(&mut harness, "d").await;
+    harness.type_in("d").await;
     let search = harness.app.search.as_ref().expect("the box is still open");
     assert_eq!(search.query, "modreq");
     assert_eq!(search.parts(), ("mod", "req"));
@@ -401,7 +394,7 @@ async fn backspace_and_delete_take_out_either_side_of_the_cursor() {
     harness.tab(Tab::Trace);
 
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "abcd").await;
+    harness.type_in("abcd").await;
     harness.press(KeyCode::Left).await;
     harness.press(KeyCode::Left).await;
 
@@ -432,7 +425,7 @@ async fn backspace_and_delete_take_out_either_side_of_the_cursor() {
     );
 
     // and right steps over one character, of however many bytes
-    type_in(&mut harness, "aé").await;
+    harness.type_in("aé").await;
     harness.press(KeyCode::Left).await;
     assert_eq!(
         harness.app.search.as_ref().map(|s| s.parts()),
@@ -471,7 +464,7 @@ async fn the_box_leaves_the_rows_their_own_keys() {
     );
 
     // the query's own start and end, and not the list's
-    type_in(&mut harness, "bc").await;
+    harness.type_in("bc").await;
     harness.press(KeyCode::Home).await;
     harness.press(KeyCode::Char('a')).await;
     harness.press(KeyCode::End).await;
@@ -502,7 +495,7 @@ async fn an_empty_pane_says_which_empty_it_is() {
     harness.settle().await;
     harness.tab(Tab::Trace);
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "zzzznotathing").await;
+    harness.type_in("zzzznotathing").await;
     let filtered = harness.sized(120, 30);
     assert!(filtered.contains("esc clears the search"), "{filtered}");
 
@@ -510,7 +503,7 @@ async fn an_empty_pane_says_which_empty_it_is() {
     harness.tab(Tab::Context);
     assert!(harness.app.search.is_none(), "changing tabs clears it");
     harness.press(KeyCode::Char('/')).await;
-    type_in(&mut harness, "zzzznotathing").await;
+    harness.type_in("zzzznotathing").await;
     let context = harness.sized(120, 30);
     assert!(context.contains("esc clears the search"), "{context}");
     assert!(

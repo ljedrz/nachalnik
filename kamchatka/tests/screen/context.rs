@@ -852,9 +852,7 @@ async fn esc_puts_an_edited_item_back_the_way_it_was() {
     harness.press(KeyCode::Char('e')).await;
     assert!(harness.app.editing.is_some());
 
-    for c in "something else".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("something else").await;
     harness.press(KeyCode::Esc).await;
 
     assert!(harness.app.editing.is_none(), "the edit was abandoned");
@@ -1314,9 +1312,7 @@ async fn a_key_on_a_pane_that_got_shorter_acts_on_a_row_it_is_holding() {
 
     // and then a query that leaves one row, pressed after the frame that measured three
     harness.press(KeyCode::Char('/')).await;
-    for c in "third".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("third").await;
     assert_eq!(harness.app.listed().len(), 1, "the query left one row");
 
     // `up` on the only row is that row, and `enter` then opens it: a selection off the end of the
@@ -1373,9 +1369,7 @@ async fn the_header_does_not_blame_f_for_rows_a_search_hid() {
 
     // and with a query narrowing the rows as well, the figure is still about `f` alone
     harness.press(KeyCode::Char('/')).await;
-    for c in "second".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("second").await;
     let searched = harness.screen();
     assert!(
         searched.contains("1 not being sent"),
@@ -2332,9 +2326,7 @@ async fn a_number_that_is_no_item_at_all_is_not_blamed_on_the_filter() {
     }
     harness.tab(Tab::Context);
 
-    for c in "999".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("999").await;
     harness.press(KeyCode::Char('G')).await;
 
     let note = harness

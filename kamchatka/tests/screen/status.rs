@@ -1550,9 +1550,7 @@ async fn a_message_being_typed_is_counted_before_it_is_sent() {
 
     assert_eq!(harness.app.drafted(), 0, "nothing typed, nothing counted");
 
-    for c in "here is a question of some length".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("here is a question of some length").await;
     let drafted = harness.app.drafted();
     assert!(drafted > 0, "a typed message costs something");
 

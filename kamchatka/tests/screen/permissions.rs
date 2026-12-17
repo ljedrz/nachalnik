@@ -1681,9 +1681,7 @@ async fn a_question_that_arrives_under_somebody_s_fingers_is_not_answered_by_the
     // the question has the prompt's place, so there is nowhere for this to go - and `a` is the
     // third letter of it. It used to grant `shell` for the rest of the session, which is what a
     // live run did
-    for c in "what is the capital of Peru".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("what is the capital of Peru").await;
 
     assert!(
         harness.app.asked().is_some(),
@@ -1867,9 +1865,7 @@ async fn the_question_gives_the_prompt_its_place_back_with_what_was_in_it() {
 
     // a draft typed while the turn runs, before there is any question to interrupt it
     harness.send("dig").await;
-    for c in "and what about".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("and what about").await;
     assert_eq!(harness.app.input.lines(), ["and what about"]);
 
     harness.settle().await;

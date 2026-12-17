@@ -12,7 +12,7 @@ use kamchatka::tools::Shedder;
 use nachalnik::{ContextItem, ContextState, test::call};
 use serde_json::json;
 
-use crate::harness::{Harness, grouped};
+use crate::harness::{Harness, against, grouped};
 
 /// A compaction pass leaves the conversation coherent: the calls the model made are still on the
 /// record, each with an answer saying its result was compacted.
@@ -117,7 +117,7 @@ async fn compaction_shortens_a_result_without_unasking_the_question() {
 /// session.
 #[tokio::test]
 async fn a_compactor_with_nothing_left_to_elide_stops_asking() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -151,10 +151,7 @@ async fn a_compactor_with_nothing_left_to_elide_stops_asking() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
 
     let plan = trim
         .plan(&kernel.items(), &budget())
@@ -192,7 +189,7 @@ async fn a_compactor_with_nothing_left_to_elide_stops_asking() {
 /// the request 53 tokens a turn - the thing the pass exists to stop.
 #[tokio::test]
 async fn compaction_does_not_ask_for_a_result_that_is_pinned() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -218,10 +215,7 @@ async fn compaction_does_not_ask_for_a_result_that_is_pinned() {
         threshold: 0.2,
         target: 0.1,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
     assert!(
         trim.should_compact(&budget()),
         "well over the threshold, which is the case this is about"
@@ -294,7 +288,7 @@ async fn a_pass_that_reaches_for_a_pin_says_it_was_refused() {
 /// recovered hundreds of tokens while the request it was making got bigger.
 #[tokio::test]
 async fn compaction_does_not_elide_a_result_smaller_than_the_marker_replacing_it() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let mut harness = Harness::new([]);
     let kernel = harness.app.kernel.clone();
@@ -323,10 +317,7 @@ async fn compaction_does_not_elide_a_result_smaller_than_the_marker_replacing_it
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(&kernel, Some(1_000));
 
     let before = budget().context_tokens;
     assert!(trim.should_compact(&budget()), "over the threshold");
@@ -393,7 +384,7 @@ async fn compaction_does_not_elide_a_result_smaller_than_the_marker_replacing_it
 /// request grows.
 #[tokio::test]
 async fn a_pass_that_would_grow_the_request_takes_nothing() {
-    use nachalnik::{Budget, BytesPerToken, Calibrating, Calibration, Compactor, Content};
+    use nachalnik::{BytesPerToken, Calibrating, Calibration, Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -433,10 +424,7 @@ async fn a_pass_that_would_grow_the_request_takes_nothing() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
 
     let tokens = kernel.item(pin).unwrap().tokens;
     assert!(
@@ -468,7 +456,7 @@ async fn a_pass_that_would_grow_the_request_takes_nothing() {
 /// smaller - which is the whole of what the compactor is for.
 #[tokio::test]
 async fn a_result_worth_more_than_its_marker_and_the_summary_is_still_taken() {
-    use nachalnik::{Budget, BytesPerToken, Calibrating, Calibration, Compactor, Content};
+    use nachalnik::{BytesPerToken, Calibrating, Calibration, Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -504,10 +492,7 @@ async fn a_result_worth_more_than_its_marker_and_the_summary_is_still_taken() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
     let plan = trim
         .plan(&kernel.items(), &budget())
         .await
@@ -534,7 +519,7 @@ async fn a_result_worth_more_than_its_marker_and_the_summary_is_still_taken() {
 /// model more had been dropped to make room than any pass had dropped.
 #[tokio::test]
 async fn a_summary_counts_only_what_this_compactor_dropped() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -547,10 +532,7 @@ async fn a_summary_counts_only_what_this_compactor_dropped() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = against(kernel, Some(1_000));
     let plan = trim
         .plan(&kernel.items(), &budget)
         .await
@@ -573,7 +555,7 @@ async fn a_summary_counts_only_what_this_compactor_dropped() {
 /// take: ranked last by age, then skipped for recovering nothing.
 #[tokio::test]
 async fn blobs_are_taken_before_anything_else() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -624,10 +606,7 @@ async fn blobs_are_taken_before_anything_else() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
 
     let plan = trim
         .plan(&kernel.items(), &budget())
@@ -664,7 +643,7 @@ async fn blobs_are_taken_before_anything_else() {
 /// pass, once it has been read.
 #[tokio::test]
 async fn a_picture_not_yet_shown_is_kept_for_its_first_showing() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -699,10 +678,7 @@ async fn a_picture_not_yet_shown_is_kept_for_its_first_showing() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
     let plan = trim
         .plan(&kernel.items(), &budget())
         .await
@@ -733,7 +709,7 @@ async fn a_picture_not_yet_shown_is_kept_for_its_first_showing() {
 /// result had been elided than had.
 #[tokio::test]
 async fn a_result_whose_call_is_not_sent_is_not_counted_as_elided() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -764,10 +740,7 @@ async fn a_result_whose_call_is_not_sent_is_not_counted_as_elided() {
         threshold: 0.1,
         target: 0.05,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
     let plan = trim
         .plan(&kernel.items(), &budget())
         .await
@@ -787,7 +760,7 @@ async fn a_result_whose_call_is_not_sent_is_not_counted_as_elided() {
 /// guess.
 #[tokio::test]
 async fn a_blob_goes_even_when_the_count_says_there_is_room() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let mut harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -818,10 +791,7 @@ async fn a_blob_goes_even_when_the_count_says_there_is_room() {
     };
     // a limit the counted content is nowhere near, which is exactly the state a context full of
     // pictures reports: `used` is a handful of tokens and the request is megabytes
-    let budget = || Budget {
-        limit: Some(1_000_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000_000));
     assert!(
         budget().used() <= (budget().limit.unwrap() as f64 * trim.target) as usize,
         "the target is already met on the counted tokens, so the ordinary loop stops at once"
@@ -864,7 +834,7 @@ async fn a_blob_goes_even_when_the_count_says_there_is_room() {
 /// plan is not nothing: it is a summary in the context and an undo spent.
 #[tokio::test]
 async fn an_unpriced_item_the_pass_may_not_take_produces_no_plan() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -880,10 +850,7 @@ async fn an_unpriced_item_the_pass_may_not_take_produces_no_plan() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000_000));
     assert!(trim.should_compact(&budget()), "something here is unpriced");
 
     let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
@@ -904,7 +871,7 @@ async fn an_unpriced_item_the_pass_may_not_take_produces_no_plan() {
 /// which reads as a pass that ran on an empty context.
 #[tokio::test]
 async fn a_share_that_rounds_to_nothing_is_said_as_under_one_percent() {
-    use nachalnik::{Budget, Compactor, Content, ToolCall};
+    use nachalnik::{Compactor, Content, ToolCall};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -930,10 +897,7 @@ async fn a_share_that_rounds_to_nothing_is_said_as_under_one_percent() {
     // the turn in progress alone
     kernel.push(ContextItem::user("and now?"));
     let trim = Shedder::under(0.001);
-    let budget = Budget {
-        limit: Some(1_000_000),
-        ..kernel.budget()
-    };
+    let budget = against(kernel, Some(1_000_000));
     assert!(budget.context_tokens > 0 && budget.context_tokens < 5_000);
     let plan = trim
         .plan(&kernel.items(), &budget)
@@ -956,7 +920,7 @@ async fn a_share_that_rounds_to_nothing_is_said_as_under_one_percent() {
 /// considered a tool result.
 #[tokio::test]
 async fn compaction_summaries_do_not_pile_up() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -964,10 +928,7 @@ async fn compaction_summaries_do_not_pile_up() {
         threshold: 0.8,
         target: 0.5,
     };
-    let budget = || Budget {
-        limit: Some(1_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000));
 
     // five exchanges of words, each of which takes the context past the threshold once the second
     // is in, so every pass after that drops the oldest left
@@ -2048,7 +2009,7 @@ fn a_compactor_aims_lower_than_the_point_it_starts_at() {
 /// had asked for and never seen.
 #[tokio::test]
 async fn a_result_not_yet_shown_is_kept_whether_or_not_it_fits() {
-    use nachalnik::{Budget, Compactor, Content};
+    use nachalnik::{Compactor, Content};
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -2070,10 +2031,7 @@ async fn a_result_not_yet_shown_is_kept_whether_or_not_it_fits() {
         threshold: 0.5,
         target: 0.3,
     };
-    let within = |limit| Budget {
-        limit: Some(limit),
-        ..kernel.budget()
-    };
+    let within = |limit| against(kernel, Some(limit));
 
     // over the threshold and over the target with both, and inside the limit without the old one
     let plan = trim
@@ -2229,16 +2187,13 @@ fn exchange(
 /// something has to go anyway.
 #[tokio::test]
 async fn a_result_goes_once_its_turn_is_over() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
     let trim = Shedder::under(0.8);
     // a limit nothing here comes near, so that nothing about this is about room
-    let budget = || Budget {
-        limit: Some(1_000_000),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(1_000_000));
 
     let first = exchange(kernel, 1, "what is in f1.rs?", &"x".repeat(4_000));
     assert!(
@@ -2285,15 +2240,12 @@ async fn a_result_goes_once_its_turn_is_over() {
 /// first rule's.
 #[tokio::test]
 async fn a_result_brought_back_by_the_person_is_left_alone() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let mut harness = Harness::new([]);
     let trim = Shedder::under(0.8);
     let kernel = harness.app.kernel.clone();
-    let budget = || Budget {
-        limit: Some(1_000_000),
-        ..kernel.budget()
-    };
+    let budget = || against(&kernel, Some(1_000_000));
 
     let first = exchange(&kernel, 1, "what is in f1.rs?", &"x".repeat(4_000));
     kernel.push(ContextItem::user("and what does it mean?"));
@@ -2320,7 +2272,7 @@ async fn a_result_brought_back_by_the_person_is_left_alone() {
 /// would be the exchange's length in lines saying there was something there.
 #[tokio::test]
 async fn a_full_context_drops_its_oldest_exchanges_whole() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -2349,10 +2301,7 @@ async fn a_full_context_drops_its_oldest_exchanges_whole() {
     };
     // just over the threshold, so that one exchange is enough to get under the target
     let limit = (used as f64 / 0.82) as usize;
-    let budget = || Budget {
-        limit: Some(limit),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(limit));
     let plan = trim
         .plan(&kernel.items(), &budget())
         .await
@@ -2386,10 +2335,7 @@ async fn a_full_context_drops_its_oldest_exchanges_whole() {
 
     // and the next one counts both, since it replaces this one's summary
     let fourth = exchange(kernel, 4, &words, "small");
-    let budget = || Budget {
-        limit: Some(limit),
-        ..kernel.budget()
-    };
+    let budget = || against(kernel, Some(limit));
     assert!(trim.wants_room(&budget()), "the setup is off");
     let plan = trim
         .plan(&kernel.items(), &budget())
@@ -2414,7 +2360,7 @@ async fn a_full_context_drops_its_oldest_exchanges_whole() {
 /// moves the start of the request, which is what a provider's prompt cache keys on.
 #[tokio::test]
 async fn between_the_target_and_the_threshold_nothing_is_dropped() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -2429,10 +2375,7 @@ async fn between_the_target_and_the_threshold_nothing_is_dropped() {
         target: 0.5,
     };
     // three quarters full: over the target, under the threshold
-    let budget = Budget {
-        limit: Some((used as f64 / 0.75) as usize),
-        ..kernel.budget()
-    };
+    let budget = against(kernel, Some((used as f64 / 0.75) as usize));
     assert!(trim.plan(&kernel.items(), &budget).await.is_none());
 }
 
@@ -2443,7 +2386,7 @@ async fn between_the_target_and_the_threshold_nothing_is_dropped() {
 /// screen for every pass from then on.
 #[tokio::test]
 async fn a_pin_in_an_old_exchange_holds_its_pair() {
-    use nachalnik::{Budget, Compactor};
+    use nachalnik::Compactor;
 
     let harness = Harness::new([]);
     let kernel = &harness.app.kernel;
@@ -2456,10 +2399,7 @@ async fn a_pin_in_an_old_exchange_holds_its_pair() {
         threshold: 0.5,
         target: 0.4,
     };
-    let budget = Budget {
-        limit: Some(kernel.budget().used()),
-        ..kernel.budget()
-    };
+    let budget = against(kernel, Some(kernel.budget().used()));
     let plan = trim
         .plan(&kernel.items(), &budget)
         .await

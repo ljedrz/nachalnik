@@ -1321,9 +1321,7 @@ async fn down_clears_a_recalled_line_and_leaves_a_typed_one_alone() {
     // typed over, it is a message being written rather than a recall, and the key that empties
     // the box is not one to hand somebody by accident
     harness.press(KeyCode::Up).await;
-    for c in " exactly".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in(" exactly").await;
     harness.press(KeyCode::Down).await;
     assert_eq!(
         harness.app.input.lines(),
@@ -1342,9 +1340,7 @@ async fn up_with_something_typed_leaves_it_alone() {
 
     harness.send("the first question").await;
     harness.settle().await;
-    for c in "half a thought".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("half a thought").await;
 
     harness.press(KeyCode::Up).await;
     assert_eq!(harness.app.input.lines(), ["half a thought"]);
@@ -2169,9 +2165,7 @@ async fn the_two_ends_of_the_conversation_are_one_key_each() {
     // on their own they are the prompt's, and the conversation does not move
     harness.chord(KeyCode::Home).await;
     harness.screen();
-    for c in "a question".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("a question").await;
     harness.press(KeyCode::Home).await;
     harness.press(KeyCode::Char('!')).await;
     let typed = harness.screen();
@@ -3131,9 +3125,7 @@ async fn a_conversation_past_sixty_five_thousand_rows_still_shows_its_end() {
 #[tokio::test]
 async fn the_prompt_has_no_keys_the_help_does_not_name() {
     let mut harness = Harness::new([]);
-    for c in "one two".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("one two").await;
 
     for chord in ['u', 'w', 'a', 'k', 'y', 'x', 'h', 'b', 'f'] {
         harness.chord(KeyCode::Char(chord)).await;
@@ -3162,9 +3154,7 @@ async fn the_prompt_has_no_keys_the_help_does_not_name() {
 #[tokio::test]
 async fn ctrl_and_an_arrow_move_the_prompt_cursor_by_a_word() {
     let mut harness = Harness::new([]);
-    for c in "one two three".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("one two three").await;
 
     harness.chord(KeyCode::Left).await;
     harness.press(KeyCode::Char('_')).await;

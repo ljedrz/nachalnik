@@ -692,9 +692,7 @@ async fn a_client_filtering_the_trace_names_the_lines_by_number() {
     // the same lines as the trace tab's own filter
     harness.tab(Tab::Trace);
     harness.press(KeyCode::Char('/')).await;
-    for c in "walrus".chars() {
-        harness.press(KeyCode::Char(c)).await;
-    }
+    harness.type_in("walrus").await;
     let shown: Vec<_> = harness
         .app
         .traced()
