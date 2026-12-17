@@ -290,22 +290,10 @@ someone still has to do may live only in it - it is uncommitted, and it is forgo
 
 ## 7. finish
 
-The CI-equivalent pass, with `RUSTFLAGS=-D warnings`:
+What CI runs, run here from `ci.yml` itself, with its flags and toolchains:
 
 ```sh
-cargo fmt --all --check
-cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
-RUSTDOCFLAGS='-D warnings' cargo doc --workspace --all-features --no-deps --locked
-cargo build --workspace --locked
-for c in nachalnik nachalnik-mcp nachalnik-providers kamchatka; do cargo check -p $c --no-default-features --locked; done
-cargo test --workspace --all-features --locked
-cargo test -p kamchatka --no-default-features --locked
-scripts/references.sh
-cargo +1.95.0 check --workspace --all-features --all-targets --locked
-cargo +1.95.0 minimal-versions check --workspace --all-features --direct
-cargo run -p nachalnik --example transparency --features selectors --locked
-cargo run -p nachalnik --example compaction --locked
-cargo run -p nachalnik --example pricing_a_picture --locked
+python3 <repo>/.claude/skills/release/ci.py --keep-going
 ```
 
 `scripts/windows.sh` needs `cargo-xwin` and Microsoft's licence accepted - the person's call.
