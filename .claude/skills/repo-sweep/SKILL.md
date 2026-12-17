@@ -90,7 +90,8 @@ split by checking that the moved lines are the same lines) and `compact/` (what 
 merged with nothing lost). Each is one module or one concern and lists concrete failure classes -
 narrow scopes are what made the findings real. Its first line is `files: PATH...`, the tracked
 files and directories it is about (`!PATH` leaves one out), and **no file is in two scopes of one
-kind** unless the scopes read different parts of it: a file read twice by one kind is paid for
+kind** unless the scopes read different parts of it or look in it for different classes (the
+audit's security scopes and its module scopes share files that way): a file read twice by one kind is paid for
 twice and found twice. `run.py` splits a scope whose files pass a third of its kind's cut into
 parts by file, each a sweep of its own (`NAME-p1`, ...), because a sweep costs about its requests
 times its context and both grow with the scope: one compact scope cost 4.6M tokens in 83 requests

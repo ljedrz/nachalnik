@@ -1,2 +1,2 @@
 files: kamchatka/src/app
-Compactness review of kamchatka/src/app/: private helpers with one trivial caller, types or enum variants used once, dead code, doc comments that restate the signature, note: paragraphs that tell a story or repeat MAP.md. kamchatka's pub items are used by its own binary and tests only: check the callers with grep before calling one used once.
+Compactness review of kamchatka/src/app/: private helpers with one trivial caller, types or enum variants used once, dead code, doc comments that restate the signature, note: paragraphs that tell a story or repeat MAP.md. kamchatka's pub items are used by its own binary and tests only: the first message's ITEMS lists say which are named once or never; check those, not every item.
