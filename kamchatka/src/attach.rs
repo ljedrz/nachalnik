@@ -89,6 +89,17 @@ pub fn attached(path: &str) -> Result<ContextItem> {
     built(path, name, bytes, format!("(attached from {path})"))
 }
 
+/// What attaching `what`, of `bytes`, is refused with when it is over [`MOST`], whether it came
+/// from this machine or from a client.
+fn too_large_to_attach(what: &str, bytes: u64) -> anyhow::Error {
+    anyhow::anyhow!(
+        "{what} is {} MB, and this will not attach anything over {} MB: what goes on the wire is a \
+         third larger again, and no endpoint here would take it",
+        bytes.div_ceil(1024 * 1024),
+        MOST / (1024 * 1024),
+    )
+}
+
 /// Builds the context item for a file a client sent, as [`attached`] does for one on this machine.
 ///
 /// `name` is what the client called the file and `data` is its contents in standard base64.
@@ -102,14 +113,7 @@ pub fn attached(path: &str) -> Result<ContextItem> {
 /// hundred megabytes does not get them decoded only to be refused.
 pub fn uploaded(name: &str, data: &str) -> Result<ContextItem> {
     let name = upload_name(name);
-    let too_large = |bytes: u64| {
-        anyhow::anyhow!(
-            "{name} is {} MB, and this will not attach anything over {} MB: what goes on the wire \
-             is a third larger again, and no endpoint here would take it",
-            bytes.div_ceil(1024 * 1024),
-            MOST / (1024 * 1024),
-        )
-    };
+    let too_large = |bytes: u64| too_large_to_attach(&name, bytes);
     // three bytes to four characters, and a little over for padding and a stray newline
     let encoded = data.len() as u64;
     if encoded / 4 * 3 > MOST + 3 {
@@ -254,10 +258,7 @@ fn contents(path: &str, act: Act) -> Result<Vec<u8>> {
     let too_large = |size: u64| {
         let (mb, most) = (size.div_ceil(1024 * 1024), MOST / (1024 * 1024));
         match act {
-            Act::Attach => anyhow::anyhow!(
-                "{path} is {mb} MB, and this will not attach anything over {most} MB: what goes \
-                 on the wire is a third larger again, and no endpoint here would take it"
-            ),
+            Act::Attach => too_large_to_attach(path, size),
             Act::Download => anyhow::anyhow!(
                 "{path} is {mb} MB, and this will not send anything over {most} MB to a client: \
                  it goes as base64 in one message, which makes it a third larger"
