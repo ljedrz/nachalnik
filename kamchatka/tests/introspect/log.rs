@@ -1,7 +1,7 @@
 //! `log`: the record kept beside the context, what reading it costs, and the questions only an
 //! absence in it can answer.
 
-use crate::{agent, answered, answers_from, answers_to, branch, offers, one_turn};
+use crate::{agent, answered, answers_from, answers_to, branch, offers, one_turn, records, saved};
 use kamchatka::{introspect, tools::Careful, tools::Limits, tools::Subject};
 use nachalnik::{
     Config, ContextItem, ContextKind, ContextState, Kernel, ModelResponse, Verdict,
@@ -860,20 +860,7 @@ async fn a_resumed_log_reads_the_session_before_it_as_one_log() {
     first.push(ContextItem::user("which index?"));
     first.push(ContextItem::assistant("I chose a B-tree.", vec![]));
     // the pair `/save` writes: the snapshot, and the log beside it under the same name
-    let dir = std::env::temp_dir().join(format!("kamchatka-earlier-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a directory");
-    let state = dir.join("first.json");
-    std::fs::write(
-        &state,
-        serde_json::to_string(&first.snapshot()).expect("a snapshot"),
-    )
-    .expect("written");
-    let lines: Vec<String> = first
-        .history()
-        .iter()
-        .map(|record| serde_json::to_string(record).expect("a record"))
-        .collect();
-    std::fs::write(state.with_extension("jsonl"), lines.join("\n") + "\n").expect("written");
+    let state = saved("earlier", "first.json", &first.snapshot(), &records(&first));
 
     let kernel = Kernel::resume(Config::default(), first.snapshot());
     kernel.set_provider(Arc::new(ScriptedProvider::new(one_turn(vec![
@@ -898,7 +885,6 @@ async fn a_resumed_log_reads_the_session_before_it_as_one_log() {
         kamchatka::tools::Layout::Wrapped,
     );
     anchor.earlier().read(&state, None);
-    let _ = std::fs::remove_dir_all(&dir);
     kernel.push(ContextItem::user("and now?"));
 
     kernel.turn().await.expect("the turn failed");
@@ -934,19 +920,7 @@ async fn read_after_a_run_past_its_snapshot(past: u64, name: &str) -> (u64, Stri
     first.push(ContextItem::user("which index?"));
     let mut snapshot = first.snapshot();
     let taken = snapshot.last_seq;
-    let dir = std::env::temp_dir().join(format!("kamchatka-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a directory");
-    let state = dir.join("first.json");
-    std::fs::write(
-        &state,
-        serde_json::to_string(&snapshot).expect("a snapshot"),
-    )
-    .expect("written");
-    let mut lines: Vec<String> = first
-        .history()
-        .iter()
-        .map(|record| serde_json::to_string(record).expect("a record"))
-        .collect();
+    let mut lines = records(&first);
     for seq in taken + 1..=taken + past {
         lines.push(
             json!({ "seq": seq, "at": 0, "event": {
@@ -954,7 +928,7 @@ async fn read_after_a_run_past_its_snapshot(past: u64, name: &str) -> (u64, Stri
             .to_string(),
         );
     }
-    std::fs::write(state.with_extension("jsonl"), lines.join("\n") + "\n").expect("written");
+    let state = saved(name, "first.json", &snapshot, &lines);
     // what `-r` does with a log that runs past its snapshot
     snapshot.last_seq = taken + past;
 
@@ -981,7 +955,6 @@ async fn read_after_a_run_past_its_snapshot(past: u64, name: &str) -> (u64, Stri
         usize::try_from(past).expect("a few"),
         "the records past the snapshot"
     );
-    let _ = std::fs::remove_dir_all(&dir);
     kernel.push(ContextItem::user("and now?"));
 
     kernel.turn().await.expect("the turn failed");
@@ -1046,15 +1019,7 @@ async fn a_hole_carried_through_a_second_resume_is_still_said_to_be_missing() {
     }
     // and the second session's snapshot reflects all of it, so nothing runs past it
     snapshot.last_seq = taken + 4;
-    let dir = std::env::temp_dir().join(format!("kamchatka-carried-hole-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a directory");
-    let state = dir.join("second.json");
-    std::fs::write(
-        &state,
-        serde_json::to_string(&snapshot).expect("a snapshot"),
-    )
-    .expect("written");
-    std::fs::write(state.with_extension("jsonl"), lines.join("\n") + "\n").expect("written");
+    let state = saved("carried-hole", "second.json", &snapshot, &lines);
 
     let kernel = Kernel::resume(Config::default(), snapshot);
     kernel.set_provider(Arc::new(ScriptedProvider::new(one_turn(vec![call(
@@ -1075,7 +1040,6 @@ async fn a_hole_carried_through_a_second_resume_is_still_said_to_be_missing() {
         kamchatka::tools::Layout::Wrapped,
     );
     assert_eq!(anchor.earlier().read(&state, None), 0, "nothing past it");
-    let _ = std::fs::remove_dir_all(&dir);
     kernel.push(ContextItem::user("and now?"));
 
     kernel.turn().await.expect("the turn failed");

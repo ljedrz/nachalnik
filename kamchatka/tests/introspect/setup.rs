@@ -1,6 +1,6 @@
 //! `setup`: what the session is running with, and what the policy will say before it is asked.
 
-use crate::{agent, answered, answers_from, one_turn};
+use crate::{agent, answered, answers_from, one_turn, records, saved};
 use kamchatka::{introspect, tools::Careful, tools::Limits, tools::Subject};
 use nachalnik::{
     Config, ContextItem, Kernel, ModelResponse, Verdict, test::ScriptedProvider, test::call,
@@ -306,20 +306,12 @@ async fn setup_model_names_who_wrote_the_inherited_turns_where_the_record_says()
     first.turn().await.expect("the turn failed");
     let written = first.items().last().expect("it answered").id;
 
-    let dir = std::env::temp_dir().join(format!("kamchatka-inherited-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a directory");
-    let state = dir.join("first.json");
-    std::fs::write(
-        &state,
-        serde_json::to_string(&first.snapshot()).expect("a snapshot"),
-    )
-    .expect("written");
-    let lines: Vec<String> = first
-        .history()
-        .iter()
-        .map(|record| serde_json::to_string(record).expect("a record"))
-        .collect();
-    std::fs::write(state.with_extension("jsonl"), lines.join("\n") + "\n").expect("written");
+    let state = saved(
+        "inherited",
+        "first.json",
+        &first.snapshot(),
+        &records(&first),
+    );
 
     let second = Kernel::resume(Config::default(), first.snapshot());
     second.set_provider(Arc::new(ScriptedProvider::new(one_turn(vec![call(
@@ -337,7 +329,6 @@ async fn setup_model_names_who_wrote_the_inherited_turns_where_the_record_says()
         kamchatka::tools::Layout::Wrapped,
     );
     anchor.earlier().read(&state, None);
-    let _ = std::fs::remove_dir_all(&dir);
     second.push(ContextItem::user("who wrote that?"));
     second.turn().await.expect("the turn failed");
 

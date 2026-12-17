@@ -81,6 +81,30 @@ fn offers(schema: &serde_json::Value) -> Vec<&str> {
         .collect()
 }
 
+/// The records a kernel has written, one JSON line each, as its log on disk holds them.
+fn records(kernel: &Kernel) -> Vec<String> {
+    kernel
+        .history()
+        .iter()
+        .map(|record| serde_json::to_string(record).expect("a record"))
+        .collect()
+}
+
+/// The pair `/save` writes - a snapshot named `file` and the log beside it under the same name -
+/// in a scratch directory of its own; the snapshot's path.
+fn saved(
+    name: &str,
+    file: &str,
+    snapshot: &nachalnik::Snapshot,
+    lines: &[String],
+) -> std::path::PathBuf {
+    let state = common::scratch(name).join(file);
+    std::fs::write(&state, serde_json::to_string(snapshot).expect("a snapshot")).expect("written");
+    std::fs::write(state.with_extension("jsonl"), lines.join("\n") + "\n").expect("written");
+
+    state
+}
+
 /// A kernel with the tools installed, the provider that will answer it, and the handle the tools
 /// reach it through - which the caller has to hold on to, or they stop working.
 ///
