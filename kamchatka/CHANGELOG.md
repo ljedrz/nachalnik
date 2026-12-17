@@ -70,6 +70,8 @@ minor bump may break you.
 
 ### fixed
 
+- **A `/save` into a directory that wrote the records and not the session file keeps the
+  records.** It said it had written them and then removed them along with the name it had claimed.
 - **`/compact` lists an item a pass names twice once, and counts its tokens once.** A compactor
   naming an item in both of its lists, or twice in one, had it listed and counted for each naming,
   while the pass takes it once, removal winning.
