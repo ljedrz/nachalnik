@@ -509,40 +509,31 @@ fn rename_taken_calls(snapshot: &mut nachalnik::Snapshot, taken: &HashSet<ToolCa
     renames.len()
 }
 
-/// What `/save` and `/load` name a session's two files after: the path without its suffix, or
-/// `session` where that leaves nothing.
-///
-/// note: nothing is left by no argument or by an argument that was only a suffix, and the second
-/// would otherwise be the stem of `.json` and `.jsonl` - two dotfiles `ls` does not show.
-pub(crate) fn stem(path: &str) -> &str {
-    match without_suffix(path) {
-        "" => "session",
-        stem => stem,
-    }
-}
-
-/// A session's path with the extension taken off, whichever of the two it used.
+/// What `/save` and `/load` name a session's two files after: the path without its suffix,
+/// whichever of the two it used, or `session` where that leaves nothing.
 ///
 /// note: shared by `/save`, `/load` and `--check`, because commands that accept different spellings
-/// do not round-trip. A session is two files, the snapshot and the log: `/save notes.jsonl` writes
-/// `notes.json` beside `notes.jsonl`, and `/load` given that argument would look for
-/// `notes.jsonl.json`.
+/// do not round-trip: `/save notes.jsonl` writes `notes.json` beside `notes.jsonl`, and `/load`
+/// given that argument would look for `notes.jsonl.json`.
 ///
 /// note: the suffix is matched without regard to case, the way `attach::media_type` reads an
 /// extension, so a suffix typed in capitals is still read as the suffix `/save` wrote. The stem is
 /// left exactly as it was typed, because it names a different file.
-pub(crate) fn without_suffix(path: &str) -> &str {
-    for suffix in [".jsonl", ".json"] {
-        let Some(at) = path.len().checked_sub(suffix.len()) else {
-            continue;
-        };
-        if path
-            .get(at..)
-            .is_some_and(|end| end.eq_ignore_ascii_case(suffix))
-        {
-            return &path[..at];
-        }
+///
+/// note: nothing is left by no argument or by an argument that was only a suffix, and the second
+/// would otherwise be the stem of `.json` and `.jsonl` - two dotfiles `ls` does not show.
+pub(crate) fn stem(path: &str) -> &str {
+    let stem = [".jsonl", ".json"]
+        .into_iter()
+        .find_map(|suffix| {
+            let at = path.len().checked_sub(suffix.len())?;
+            path.get(at..)?
+                .eq_ignore_ascii_case(suffix)
+                .then(|| &path[..at])
+        })
+        .unwrap_or(path);
+    match stem {
+        "" => "session",
+        stem => stem,
     }
-
-    path
 }
