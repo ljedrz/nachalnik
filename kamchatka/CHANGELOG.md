@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **The `context` tool's `revise` reports the size before and after on one scale.** The figure
+  before was the one stored when the item arrived, and a calibrating counter re-scales between
+  recounts, so a revision of the same length could be reported as doubling it.
 - **A fork made without a note no longer quotes it, whatever shape the call that wrote it came
   in.** A `context note` call whose arguments arrived as JSON text inside `call` kept its content in
   the copy, which was told it was without that note.

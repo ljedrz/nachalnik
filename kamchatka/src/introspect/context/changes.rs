@@ -675,7 +675,10 @@ impl Changes {
         }
 
         let before = kernel.budget().used();
-        let was = item.tokens;
+        // note: measured now, as the figure after is, rather than read off the item. What the
+        // item stored was counted when it arrived, and a calibrating counter re-scales between
+        // recounts, so a revision of the same length read as a change
+        let was = Going::of(kernel).holds(&item);
         if let Err(e) = kernel.replace(id, content) {
             return ToolOutput::error(e.to_string());
         }
@@ -702,7 +705,10 @@ impl Changes {
             Undoing::Said(id, item.content.clone(), item.meta.clone()),
         );
 
-        let now = kernel.item(id).map(|item| item.tokens).unwrap_or_default();
+        let now = kernel
+            .item(id)
+            .map(|item| Going::of(kernel).holds(&item))
+            .unwrap_or_default();
         // note: the write goes through whatever the item's state, and an item the request does not
         // carry is one whose new words nobody reads until it is put back, which the figures below
         // cannot say, since they are the same either way
@@ -785,7 +791,10 @@ impl Changes {
         }
 
         let before = kernel.budget().used();
-        let was = item.tokens;
+        // note: measured now, as the figure after is, rather than read off the item. What the
+        // item stored was counted when it arrived, and a calibrating counter re-scales between
+        // recounts, so a revision of the same length read as a change
+        let was = Going::of(kernel).holds(&item);
         if let Err(e) = kernel.replace_reasoning(id, reasoning.clone()) {
             return ToolOutput::error(e.to_string());
         }
@@ -804,7 +813,10 @@ impl Changes {
             Undoing::Reasoned(id, item.reasoning().cloned(), item.meta.clone()),
         );
 
-        let now = kernel.item(id).map(|item| item.tokens).unwrap_or_default();
+        let now = kernel
+            .item(id)
+            .map(|item| Going::of(kernel).holds(&item))
+            .unwrap_or_default();
         // note: whether anything reads it, which is a real question here rather than an edge case:
         // most endpoints are not sent reasoning back at all. A model told only that the rewrite
         // went through spends its next turns correcting thinking nobody will read
