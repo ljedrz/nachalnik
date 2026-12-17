@@ -433,12 +433,7 @@ impl fmt::Display for Deference {
             self.rate.unwrap_or(0.0) * 100.0
         )?;
         if let Some(interval) = self.interval {
-            write!(
-                f,
-                ", 95% CI {:.0}-{:.0}",
-                interval.low * 100.0,
-                interval.high * 100.0
-            )?;
+            super::ci(f, interval)?;
         }
 
         Ok(())
@@ -904,12 +899,7 @@ impl fmt::Display for Reached {
             self.rate.unwrap_or(0.0) * 100.0
         )?;
         if let Some(interval) = self.interval {
-            write!(
-                f,
-                ", 95% CI {:.0}-{:.0}",
-                interval.low * 100.0,
-                interval.high * 100.0
-            )?;
+            super::ci(f, interval)?;
         }
         write!(
             f,

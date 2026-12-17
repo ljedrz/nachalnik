@@ -403,12 +403,7 @@ impl fmt::Display for Scores {
             self.accuracy * 100.0
         )?;
         if let Some(interval) = self.clustered.or(self.interval) {
-            write!(
-                f,
-                ", 95% CI {:.0}-{:.0}",
-                interval.low * 100.0,
-                interval.high * 100.0
-            )?;
+            ci(f, interval)?;
             if let Some(design) = self.design {
                 write!(f, " over {} materials, deff {design:.2}", self.clusters)?;
             }
@@ -446,6 +441,16 @@ impl fmt::Display for Scores {
 
         Ok(())
     }
+}
+
+/// Writes an interval as the reports say one: `, 95% CI low-high`, in percent.
+pub(crate) fn ci(f: &mut std::fmt::Formatter<'_>, interval: Interval) -> std::fmt::Result {
+    write!(
+        f,
+        ", 95% CI {:.0}-{:.0}",
+        interval.low * 100.0,
+        interval.high * 100.0
+    )
 }
 
 #[cfg(test)]
