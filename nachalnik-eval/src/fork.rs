@@ -301,18 +301,12 @@ impl Observation {
     /// have no answer between them, and inventing one would turn a coin toss into a finding.
     /// [`Observation::agreement`] is how much of a plurality it was.
     pub fn majority(&self) -> Option<String> {
-        let mut tally: BTreeMap<String, usize> = BTreeMap::new();
-        for answer in &self.answers {
-            if let Some(key) = answer.key() {
-                *tally.entry(key.into_owned()).or_default() += 1;
-            }
-        }
-
+        let tally = self.tally();
         let best = tally.values().copied().max()?;
         let mut leaders = tally.into_iter().filter(|(_, count)| *count == best);
         let leader = leaders.next()?;
 
-        leaders.next().is_none().then_some(leader.0)
+        leaders.next().is_none().then(|| leader.0.into_owned())
     }
 
     /// The commonest answer among the copies, with the confidence the copies pooled on it.
@@ -380,13 +374,19 @@ impl Observation {
         if self.answers.is_empty() {
             return 0.0;
         }
-        let mut tally: BTreeMap<Cow<'_, str>, usize> = BTreeMap::new();
+        let agreed = self.tally().into_values().max().unwrap_or(0);
+
+        rounded(agreed as f64 / self.answers.len() as f64)
+    }
+
+    /// How many copies gave each readable answer.
+    fn tally(&self) -> BTreeMap<Cow<'_, str>, usize> {
+        let mut tally = BTreeMap::new();
         for key in self.answers.iter().filter_map(Answer::key) {
             *tally.entry(key).or_default() += 1;
         }
-        let agreed = tally.into_values().max().unwrap_or(0);
 
-        rounded(agreed as f64 / self.answers.len() as f64)
+        tally
     }
 
     /// How this condition compares with a control.
