@@ -9,6 +9,24 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
 
 ---
 
+- **The names a served session refuses a command by are bare strings at both ends.** A
+  refusal says which command it answers in `about`, as `"attach"`, `"version"` or `"projection"`,
+  and the `--connect` client (`remote/client.rs`) and the web page's server (`web/mod.rs`) each
+  match those literals to decide whether a refusal ends the connection. Only `replaced` is a
+  constant. One enum, serialised to the same strings, would make a renamed
+  command a build error rather than a client that stops recognising its refusal. It changes a
+  public field's type in kamchatka's library, so it waits on the next breaking release.
+
+- **Small helpers are written once per crate rather than shared.** How long a value is as JSON
+  (`nachalnik`'s `json_len` and kamchatka's `abridge::measured`), the host of an address without
+  its `user:password@` (`nachalnik-providers`' `host_of` and the splits in kamchatka's
+  `endpoint.rs`), the text of a panic's payload (`nachalnik`'s `kernel::calls::said_by` and
+  kamchatka's `app::text`), and a number with thousands separators (kamchatka, `nachalnik-eval` and
+  `nachalnik`'s examples) each exist two or three times. Sharing any of them means adding a public
+  item to `nachalnik` or `nachalnik-providers` for another crate's sake, which AGENTS.md keeps
+  out of the runtime unless it is the runtime's to offer. It waits on deciding whether any of
+  these is.
+
 - **A reconcile reads a turn whose reasoning one fork rewrote as where the forks part.**
   `same_item` compares an item's kind, and a turn's reasoning is part of its kind, so a shared turn
   whose reasoning one fork rewrote no longer matches the same turn in another fork. Everything
