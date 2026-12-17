@@ -75,16 +75,25 @@ pub struct Conformance {
 }
 
 impl Conformance {
-    /// A provider speaking the OpenAI chat-completions dialect.
-    pub fn openai<P: Provider + 'static>(
+    /// A provider speaking `dialect`, which is what the four constructors below differ in.
+    fn speaking<P: Provider + 'static>(
+        dialect: Dialect,
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
         Self {
             what: what.into(),
-            dialect: Dialect::OpenAi,
+            dialect,
             build: Box::new(move |url| build(url) as Arc<dyn Provider>),
         }
+    }
+
+    /// A provider speaking the OpenAI chat-completions dialect.
+    pub fn openai<P: Provider + 'static>(
+        what: impl Into<String>,
+        build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
+    ) -> Self {
+        Self::speaking(Dialect::OpenAi, what, build)
     }
 
     /// A provider speaking Google's own.
@@ -92,11 +101,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self {
-            what: what.into(),
-            dialect: Dialect::Gemini,
-            build: Box::new(move |url| build(url) as Arc<dyn Provider>),
-        }
+        Self::speaking(Dialect::Gemini, what, build)
     }
 
     /// A provider speaking Anthropic's.
@@ -104,11 +109,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self {
-            what: what.into(),
-            dialect: Dialect::Anthropic,
-            build: Box::new(move |url| build(url) as Arc<dyn Provider>),
-        }
+        Self::speaking(Dialect::Anthropic, what, build)
     }
 
     /// A provider speaking OpenAI's Responses API.
@@ -116,11 +117,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self {
-            what: what.into(),
-            dialect: Dialect::Responses,
-            build: Box::new(move |url| build(url) as Arc<dyn Provider>),
-        }
+        Self::speaking(Dialect::Responses, what, build)
     }
 
     /// Runs every case and panics, naming every failed case.
