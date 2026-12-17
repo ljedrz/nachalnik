@@ -2328,17 +2328,9 @@ mod tests {
             policy.set(&Subject::Capability(Capability::net("reach")), stance);
             Shell {
                 policy,
-                workdir: std::env::temp_dir(),
-                writable: Vec::new(),
-                readable: Vec::new(),
-                shell_readable: crate::sandbox::SYSTEM.iter().map(Into::into).collect(),
-                devices: crate::sandbox::DEVICES.iter().map(Into::into).collect(),
                 // the sentence is only written where there is a confinement to be confined by
                 confined: true,
-                limits: Limits::default(),
-                stragglers: Default::default(),
-                layout: Layout::Wrapped,
-                env_exclude: crate::tools::env_exclude(),
+                ..unconfined()
             }
             .spec()
             .description
