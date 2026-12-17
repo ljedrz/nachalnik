@@ -135,6 +135,14 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   runtime to spawn on. Unblocked by a caller that drops step futures, and a test server that can say
   whether it was told to stop.
 
+- **One resource that cannot be read fails all of `Server::resources`.** Each resource is read in
+  turn, and the first read that fails returns the error, so the ones already read are lost. A
+  resource with no text is named in its place, for the reason the method's note gives: a caller
+  should be able to tell a missed document from one never offered. A failed read could be named the
+  same way. But when the connection has closed every read fails, and a list of failures would hide
+  that the server is gone. It waits on a library caller saying which it wants. Naming a failed read
+  in its place, while still returning the error once the transport has closed, would close it.
+
 - **A counter is not asked about the calls inside a turn kept as blocks, one by one.**
   `TokenCounter::count_message`, `count_item`, `uncounted_message` and `uncounted_item` hand a flat
   turn's calls to the counter as a name and a JSON value each, so a counter that abstains on JSON
