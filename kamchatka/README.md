@@ -150,7 +150,7 @@ does][guide-introspect]).
 Tools can be changed during a session: `/tools toggle shell` stops offering a tool from the next
 request, and toggling again brings it back without a restart. `/limit` changes how much of a call's
 output the model sees, per permission, and the full version of a cut result is kept so it can be
-sent instead. When a model goes off track, <kbd>d</kbd> at the permission prompt drops every call it
+sent instead, unless the session was started with `--discard-cut-off-output`. When a model goes off track, <kbd>d</kbd> at the permission prompt drops every call it
 is waiting on, and the model is told.
 
 ## 🐢 one transition at a time

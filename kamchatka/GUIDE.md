@@ -120,7 +120,8 @@ it isn't copied, and the session tells you to type it again.
 
 An oversized tool result is kept as two items: the truncated copy the model saw, and the full output
 next to it, marked `- excluded` and not sent. <kbd>space</kbd> or <kbd>p</kbd> on that row (or
-`/reset_state` with its number) sends the full output; the row's token count is the cost.
+`/reset_state` with its number) sends the full output; the row's token count is the cost. A session
+started with `--discard-cut-off-output` keeps only the truncated copy.
 
 <kbd>enter</kbd> opens the item in a box with pages; <kbd>←</kbd> / <kbd>→</kbd> switch between
 them:
@@ -464,7 +465,8 @@ starts at 32,000 bytes, and at 8,000 for fixed-format reports rather than sessio
 of the context window at about four bytes a token, so one answer cannot fill it. A limit set with
 `/limit` is kept whatever the window. `/limit` lists the limits numbered and changes one from its
 next call on, e.g. `/limit fs:read 64000`. A truncated result keeps the full version next to it,
-excluded; <kbd>space</kbd> on it sends the full version instead. `fs read` and `grep` truncate
+excluded, unless the session was started with `--discard-cut-off-output`; <kbd>space</kbd> on it
+sends the full version instead. `fs read` and `grep` truncate
 nothing: a read stops at a line and says where to read on from, and a `grep` too long for its limit
 says which files matched instead. The full version has its own limit, 8 MiB: beyond that, a
 command's extra output is discarded and the result says how much, and `fs` refuses to edit larger
