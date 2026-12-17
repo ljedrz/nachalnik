@@ -6,21 +6,14 @@ shows what the model said about a result and this is the result.
 """
 import json, os, subprocess, sys
 
+from snapshot import text
+
 repo = subprocess.check_output(['git', '-C', os.path.dirname(__file__), 'rev-parse', '--show-toplevel'], text=True).strip()
 live = os.environ.get('LIVE', os.path.join(repo, 'target/agents/live'))
 name = sys.argv[1]
 label = sys.argv[2] if len(sys.argv) > 2 else ''
 most = int(sys.argv[3]) if len(sys.argv) > 3 else 900
 stem = open(os.path.join(live, 'out', name + '.stem')).read().strip()
-
-
-def text(content):
-    if isinstance(content, dict):
-        if 'text' in content:
-            return content['text']
-        if 'blocks' in content:
-            return ' | '.join(text(block) for block in content['blocks'])
-    return json.dumps(content)[:200]
 
 
 for item in json.load(open(stem + '.json'))['items']:

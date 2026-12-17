@@ -6,6 +6,8 @@ the upstream, or the stream assembly, and only a raw stream through proxy.py say
 """
 import collections, glob, json, os, re, subprocess, sys
 
+from snapshot import text
+
 repo = subprocess.check_output(['git', '-C', os.path.dirname(__file__), 'rev-parse', '--show-toplevel'], text=True).strip()
 live = os.environ.get('LIVE', os.path.join(repo, 'target/agents/live'))
 names = sys.argv[1:] or [os.path.basename(p)[:-5] for p in glob.glob(os.path.join(live, 'out/*.stem'))]
@@ -20,8 +22,8 @@ for name in names:
     for item in snapshot['items']:
         kind = item['kind']
         if kind.get('kind') == 'tool_result' and kind.get('is_error'):
-            text = item['content'].get('text', '') if isinstance(item['content'], dict) else ''
-            key = re.sub(r'/\S+', 'PATH', re.sub(r'\d+', 'N', text))[:160]
+            said = text(item['content'])
+            key = re.sub(r'/\S+', 'PATH', re.sub(r'\d+', 'N', said))[:160]
             buckets[key] += 1
             where[key].add(name)
 for key, count in buckets.most_common():
