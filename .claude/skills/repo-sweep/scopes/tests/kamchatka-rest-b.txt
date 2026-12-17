@@ -1,0 +1,2 @@
+files: kamchatka/tests/config.rs kamchatka/tests/live.rs kamchatka/tests/reconcile.rs kamchatka/tests/edges.rs kamchatka/tests/mcp.rs kamchatka/tests/advise.rs kamchatka/tests/endpoint.rs kamchatka/tests/common kamchatka/tests/mcp_server.py
+Test code of the files above; read every test in them rather than grepping for patterns.

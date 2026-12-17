@@ -1,0 +1,2 @@
+files: kamchatka/tests/remote
+Test code of the files above; read every test in them rather than grepping for patterns.

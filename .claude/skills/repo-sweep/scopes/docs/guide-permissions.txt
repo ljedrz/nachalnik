@@ -1,0 +1,2 @@
+files: kamchatka/GUIDE.md
+Documentation check of kamchatka/GUIDE.md's section 'the permissions tab' with its subsections (the domains and how a rule is written, the question itself, a command that reaches for the network). Check the tab against app/views.rs, ui/tabs.rs, tools/policy.rs and nachalnik/src/permissions.rs; each answer to a question and what it does against kamchatka/src/app/keys.rs, app/mod.rs, app/questions.rs, tools/policy.rs and tools/reaching.rs; the network gate against tools/shell.rs and sandbox/.

@@ -1,1 +1,2 @@
-Compactness review of kamchatka/src/remote/ (mod.rs, protocol.rs, server.rs, client.rs): private helpers with one trivial caller, dead code, doc comments that restate the signature or the protocol's own docs. Report verified findings only: open both places before saying one repeats the other.
+files: kamchatka/src/remote
+Compactness review of kamchatka/src/remote/: private helpers with one trivial caller, dead code, doc comments that restate the signature or the protocol's own docs.

@@ -1,0 +1,2 @@
+files: kamchatka/tests/sandbox.rs kamchatka/tests/boundary.rs kamchatka/tests/files.rs kamchatka/tests/search.rs kamchatka/tests/policy.rs kamchatka/tests/ceiling.rs kamchatka/tests/confined_client.rs
+Test code of the files above; read every test in them rather than grepping for patterns.

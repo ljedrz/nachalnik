@@ -1,1 +1,2 @@
+files: kamchatka/src/app
 Performance and code-quality review of kamchatka/src/app/ (all files). Focus: work done per kernel event and per streamed chunk (rebuilding the transcript, views or Going from scratch, re-reading the whole context from the kernel, cloning items), per keystroke work in the input handling, and anything O(n^2) in session length. Quality: state that can disagree with the kernel, error paths that lose information.

@@ -1,1 +1,2 @@
+files: nachalnik-eval/src nachalnik-eval/examples
 Performance and code-quality review of nachalnik-eval/src and nachalnik-eval/examples (all files). Focus: per case work (copying whole contexts per mutation, re-projecting per question), error handling that loses information.
