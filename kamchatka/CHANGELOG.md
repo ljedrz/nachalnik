@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A write to a read-only path, in a session that refuses writing, is not told where to write
+  instead.** The refusal named the working directory as somewhere the session may write, which every
+  other refusal in that session calls read-only. It now says writing is refused.
 - **`--shell-env-exclude GIT_CONFIG_GLOBAL` keeps the variable from a confined command.** The
   exclusions took it out and the sandbox's git handling put the person's value back, so it reached
   every command whatever the list said. An excluded one now leaves git its default locations.
