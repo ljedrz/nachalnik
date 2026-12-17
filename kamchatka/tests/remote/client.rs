@@ -1264,6 +1264,53 @@ async fn the_client_answers_a_question_with_the_keys_the_panel_uses() {
     session.ended().await.1.expect("the session failed");
 }
 
+/// A client that waits for turns answers a question with `v`, the fourth key, as it does with the
+/// other three: a refusal it remembers.
+///
+/// note: `v` was held as a line that did not answer the question, which then went to nobody's
+/// answer, so the standing refusal it asks for was never made.
+#[tokio::test]
+async fn a_paced_client_answers_with_v_and_the_refusal_is_remembered() {
+    use kamchatka::tools::Subject;
+    use nachalnik::Verdict;
+
+    let script = vec![
+        ModelResponse::tool_calls(vec![call("c1", "peek", json!({}))]),
+        ModelResponse::text("refused"),
+    ];
+    let session = served(script, |app| {
+        app.kernel.add_tool(Arc::new(
+            ConstTool::new("peek", "the answer").with_capabilities([Capability::fs("read")]),
+        ));
+    })
+    .await;
+
+    let (mut feed, input) = tokio::io::duplex(256);
+    feed.write_all(b"go\nv\n").await.expect("could not type");
+    drop(feed);
+
+    let (mut records, mut prose) = (Vec::new(), Vec::new());
+    tokio::time::timeout(
+        PATIENCE,
+        kamchatka::remote::Client::new(Grant::Allow, &mut records, &mut prose)
+            .waits_for_turns()
+            .run(&session.at, BufReader::new(input)),
+    )
+    .await
+    .expect("the client never left")
+    .expect("the client failed");
+
+    quit(&session.at).await;
+    let (app, ended) = session.ended().await;
+    ended.expect("the session failed");
+    assert_eq!(
+        app.policy
+            .stance(&Subject::Capability(Capability::fs("read"))),
+        Verdict::Deny,
+        "`v` is a refusal remembered"
+    );
+}
+
 /// A `/compact` typed at the client is listed and taken, as `--headless` takes its own: nothing
 /// here asks a person, though the session now asks the client.
 #[tokio::test]
