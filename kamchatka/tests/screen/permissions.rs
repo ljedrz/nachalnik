@@ -22,15 +22,20 @@ use serde_json::json;
 
 use crate::harness::Harness;
 
+/// Gives the session a tool, `dig`, that runs a command and so has to ask.
+fn dig(harness: &Harness) {
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
+    ));
+}
+
 #[tokio::test]
 async fn a_tool_that_needs_permission_stops_the_turn_and_puts_the_question_on_the_screen() {
     let mut harness = Harness::new([
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({ "where": "here" }))]),
         ModelResponse::text("I could not, so I did not"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig somewhere").await;
     harness.settle().await;
@@ -81,9 +86,7 @@ async fn a_capital_letter_does_not_answer_a_question() {
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("dug"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     harness.settle().await;
@@ -112,9 +115,7 @@ async fn saying_always_is_a_rule_in_the_record() {
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("dug"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     harness.settle().await;
@@ -146,9 +147,7 @@ async fn a_refusal_set_while_the_question_waits_is_kept() {
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("dug"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     harness.settle().await;
@@ -284,9 +283,7 @@ async fn saying_always_stops_the_question_being_asked_again() {
         ModelResponse::tool_calls(vec![call("c2", "dig", json!({}))]),
         ModelResponse::text("twice"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig twice").await;
     harness.settle().await;
@@ -1605,9 +1602,7 @@ async fn saying_always_answers_for_the_calls_already_waiting() {
         ]),
         ModelResponse::text("all three"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig three times").await;
     harness.settle().await;
@@ -1646,9 +1641,7 @@ async fn saying_always_leaves_a_waiting_call_that_needs_something_else_a_questio
         ]),
         ModelResponse::text("both"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig twice").await;
     harness.settle().await;
@@ -1670,9 +1663,7 @@ async fn a_question_that_arrives_under_somebody_s_fingers_is_not_answered_by_the
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("done"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     harness.settle().await;
@@ -1749,9 +1740,7 @@ async fn a_tool_s_question_is_answered_even_while_a_compaction_is_standing_there
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("done"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     harness.settle().await;
@@ -1859,9 +1848,7 @@ async fn the_question_gives_the_prompt_its_place_back_with_what_was_in_it() {
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("done"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     // a draft typed while the turn runs, before there is any question to interrupt it
     harness.send("dig").await;
@@ -1903,9 +1890,7 @@ async fn a_message_sent_into_a_turn_that_stops_to_ask_waits_for_the_answer_too()
         ModelResponse::text("dug, and Lima"),
         ModelResponse::text("Lima"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     // typed while that turn is running, and the turn then stops to ask about the call
@@ -1961,9 +1946,7 @@ async fn a_message_sent_into_a_turn_stopped_before_its_calls_ran_waits_for_them(
         ModelResponse::text("dug"),
         ModelResponse::text("Lima"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
     harness.app.policy.set(
         &Subject::Capability(Capability::exec("run")),
         Verdict::Allow,
@@ -2399,9 +2382,7 @@ async fn a_call_refused_once_at_the_prompt_says_so_rather_than_naming_a_rule() {
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({ "where": "here" }))]),
         ModelResponse::text("understood"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("dig").await;
     harness.settle().await;
@@ -2526,9 +2507,7 @@ async fn a_call_waiting_on_a_decision_is_not_drawn_as_withheld() {
         "dig",
         json!({ "where": "here" }),
     )])]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     harness.send("what is here?").await;
     harness.settle().await;
@@ -3175,9 +3154,7 @@ async fn the_conversation_still_scrolls_while_a_question_waits() {
         ModelResponse::tool_calls(vec![call("c1", "dig", json!({}))]),
         ModelResponse::text("dug"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("dig", "a bone").with_capabilities([Capability::exec("run")]),
-    ));
+    dig(&harness);
 
     // enough conversation that the transcript has somewhere to go
     for n in 0..80 {
