@@ -649,21 +649,23 @@ fn wrote(call: &ToolCall, left: &[(ContextId, String)]) -> bool {
 
 /// Takes what [`wrote`] found out of the call's arguments, leaving the call itself in place so its
 /// result still answers it.
+///
+/// note: the arguments are read through [`inner`], as [`wrote`] reads them, and the copy gets them
+/// in the flat shape that reading gives. Taken out of only the flat shape or a `call` object, a
+/// call written as JSON text inside `call` kept its content, and the copy quoted a note it was
+/// said to be without.
 fn unwritten(call: &mut ToolCall, left: &[(ContextId, String)]) {
     if !wrote(call, left) {
         return;
     }
-    let whole = Arc::make_mut(&mut call.args);
-    let wrapped = whole
-        .get(crate::tools::ops::WRAPPER)
-        .is_some_and(Value::is_object);
-    let args = match wrapped {
-        true => &mut whole[crate::tools::ops::WRAPPER],
-        false => whole,
+    let Ok(args) = inner(&call.args) else {
+        return;
     };
+    let mut args = args.into_owned();
     if let Some(content) = args.get_mut("content") {
         *content = Value::from("(left out of this fork)");
     }
+    call.args = Arc::new(args);
 }
 
 #[cfg(test)]
@@ -679,7 +681,28 @@ mod tests {
     };
     use serde_json::json;
 
-    use super::{Asked, Read, branch};
+    use super::{Asked, Read, branch, unwritten};
+
+    /// A note left out of a copy is taken out of the call that wrote it, whatever shape the call's
+    /// arguments came in.
+    #[test]
+    fn a_note_left_out_is_taken_out_of_its_call_in_every_shape() {
+        let note = json!({ "action": "note", "content": "the secret plan" });
+        let left = [(nachalnik::ContextId(12), "the secret plan".to_owned())];
+        for args in [
+            note.clone(),
+            json!({ "call": note.clone() }),
+            json!({ "call": note.to_string() }),
+        ] {
+            let mut written = nachalnik::ToolCall::new("c1", "context", args.clone());
+            unwritten(&mut written, &left);
+            assert!(
+                !written.args.to_string().contains("the secret plan"),
+                "{args} kept the note: {}",
+                written.args
+            );
+        }
+    }
 
     /// Two forks of a turn compare their copies in the order they took them, whichever reaches the
     /// comparison first.
