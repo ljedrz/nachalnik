@@ -330,7 +330,11 @@ impl App {
                 // note: but not one that would send a request with nothing new in it, for the
                 // reason `/continue` declines one: one step from a finished turn is the same
                 // request as the rest of it
-                match (rest.is_empty(), self.busy || self.asked().is_some()) {
+                //
+                // note: `mid_turn`, which covers a turn resting with its calls decided and not run.
+                // Asked only whether it was busy or asking, a message went in there, between those
+                // calls and their results
+                match (rest.is_empty(), self.mid_turn()) {
                     (false, true) => self.say(
                         Speaker::Note,
                         "a turn is running, so this message is not going in - send it on its own \
