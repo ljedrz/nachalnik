@@ -37,6 +37,9 @@ pub const NOT_A_STREAM: [(&str, &str); 1] = [(
      arriving in order - so the answer, the context and the log would keep every draft",
 )];
 
+/// What a provider calls itself unless it is told otherwise; see [`OpenAiCompatible::labelled`].
+const LABEL: &str = "openai-compatible";
+
 /// Any server that speaks the OpenAI chat-completions dialect, streamed.
 pub struct OpenAiCompatible {
     client: reqwest::Client,
@@ -128,7 +131,7 @@ impl OpenAiCompatible {
             patience: Mutex::new(crate::waiting::PATIENCE),
             notice: Mutex::new(None),
             app: Attribution::default(),
-            label: "openai-compatible".to_owned(),
+            label: LABEL.to_owned(),
             stream: true,
             thinking_in_content: true,
             send_reasoning: false,
@@ -266,7 +269,7 @@ impl OpenAiCompatible {
     #[must_use]
     pub fn responses(mut self, on: bool) -> Self {
         self.responses = on;
-        if on && self.label == "openai-compatible" {
+        if on && self.label == LABEL {
             self.label = "openai-responses".to_owned();
         }
         self
