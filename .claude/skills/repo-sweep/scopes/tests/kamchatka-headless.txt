@@ -1,2 +1,2 @@
-files: kamchatka/tests/headless kamchatka/tests/common
+files: kamchatka/tests/headless
 Test code of the files above; read every test in them rather than grepping for patterns.

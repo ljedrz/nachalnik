@@ -1,2 +1,2 @@
-files: kamchatka/tests/screen !kamchatka/tests/screen/permissions.rs !kamchatka/tests/screen/chat.rs !kamchatka/tests/screen/compaction.rs
+files: kamchatka/tests/screen !kamchatka/tests/screen/permissions.rs !kamchatka/tests/screen/chat.rs !kamchatka/tests/screen/compaction.rs !kamchatka/tests/screen/harness.rs
 Test code of the files above; read every test in them rather than grepping for patterns.

@@ -1,3 +1,3 @@
 files: kamchatka/CHANGELOG.md nachalnik/CHANGELOG.md nachalnik-providers/CHANGELOG.md nachalnik-eval/CHANGELOG.md nachalnik-mcp/CHANGELOG.md
 split: no
-Maintainability review of the changelogs, especially kamchatka/CHANGELOG.md. Do not propose rewriting released entries. Look for whether the file's size calls for anything the Keep a Changelog convention allows, and whether each crate's changelog has the shape CONTRIBUTING.md describes. Read only the sections named; the files are long with history.
+Maintainability review of the changelogs, especially kamchatka/CHANGELOG.md. Do not propose rewriting released entries. Look for whether the file's size calls for anything the Keep a Changelog convention allows, and whether each crate's changelog has the shape CONTRIBUTING.md describes. Read only each changelog's [unreleased] section and the newest released one; the files are long with history.
