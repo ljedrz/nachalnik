@@ -36,13 +36,19 @@ pub(crate) fn unmarked(body: &str) -> String {
 
         // a `<style>` or `<script>` is skipped whole: its contents are not prose, and taking
         // only the tags off would leave the stylesheet behind as if it were
+        //
+        // note: one written as closing itself, `<script src="..."/>`, is read as HTML reads it,
+        // to its closing tag. With none after it, though, it had no contents, and running it to
+        // the end would take the rest of the page with it
         let named = rest[1..].trim_start();
+        let closed = rest.find('>').is_some_and(|end| rest[..end].ends_with('/'));
         let skip = ["style", "script"]
             .into_iter()
             .find(|element| names(named.as_bytes(), element.as_bytes()));
         rest = match skip {
             Some(element) => match closing(rest, element) {
                 Some(end) => &rest[end..],
+                None if closed => rest,
                 // an unclosed one runs to the end, and the end is where this stops
                 None => "",
             },
@@ -119,5 +125,18 @@ mod tests {
         assert_eq!(unmarked(&body), "quota exceeded");
 
         assert_eq!(unmarked("busy, retry in <60s"), "busy, retry in 60s");
+    }
+
+    /// A `<script>` or `<style>` that closes itself, with no closing tag after it, has no contents
+    /// to skip, so the words after it are kept.
+    #[test]
+    fn a_script_that_closes_itself_keeps_the_page_after_it() {
+        assert_eq!(
+            unmarked("<head><script src=\"a.js\"/></head><body>gateway timeout</body>"),
+            "gateway timeout"
+        );
+        assert_eq!(unmarked("<style/><p>bad gateway</p>"), "bad gateway");
+        // one with contents is still skipped
+        assert_eq!(unmarked("<script>let x = 1;</script>busy"), "busy");
     }
 }
