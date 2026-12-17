@@ -5,6 +5,14 @@ All notable changes to this crate are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) - with the usual pre-1.0 caveat that a
 minor bump may break you.
 
+## [unreleased]
+
+### fixed
+
+- **`system1::is_workers_ai` matches the `ai/run` segments of the path, not a substring.** An
+  address on `api.cloudflare.com` whose path held `ai/runners` was taken for Workers AI and posted
+  to under the model's name.
+
 ## [0.12.0] - 2026-11-26
 
 ### breaking
