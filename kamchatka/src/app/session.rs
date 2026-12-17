@@ -362,7 +362,7 @@ impl App {
 
         let written = self.write_session(&log, &state);
         if claimed && written.is_err() {
-            let _ = std::fs::remove_file(&log);
+            unclaim(&log);
         }
 
         match written {
@@ -387,6 +387,17 @@ impl App {
             }
             Err(e) => self.say(Speaker::Error, e),
         }
+    }
+}
+
+/// Gives back a name `/save` claimed and then failed to write a session under.
+///
+/// note: only while it is still the empty file the claim made. A save can fail after the log was
+/// renamed into place, when the state could not be, and the error then says the log was written;
+/// removing it as well would make that untrue and throw away the records.
+fn unclaim(log: &std::path::Path) {
+    if std::fs::metadata(log).is_ok_and(|it| it.len() == 0) {
+        let _ = std::fs::remove_file(log);
     }
 }
 
@@ -629,4 +640,32 @@ pub(crate) fn talked_to(records: &[nachalnik::Record]) -> Option<nachalnik::Mode
         })
         .next_back()
         .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unclaim;
+
+    /// A claimed name is given back while it is the claim's empty file, and kept once the records
+    /// are in it.
+    #[test]
+    fn a_claimed_log_is_given_back_only_while_it_is_empty() {
+        let dir = std::env::temp_dir().join(format!("unclaim-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("made");
+
+        let empty = dir.join("empty.jsonl");
+        std::fs::write(&empty, "").expect("written");
+        unclaim(&empty);
+        assert!(!empty.exists(), "the empty claim is given back");
+
+        let written = dir.join("written.jsonl");
+        std::fs::write(&written, "{}\n").expect("written");
+        unclaim(&written);
+        assert!(
+            written.exists(),
+            "the records stay, as the error says they were written"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
