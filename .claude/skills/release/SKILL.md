@@ -122,8 +122,9 @@ why.
 
 Stop here and tell the person:
 
-1. **Run the release workflow by hand first** (`workflow_dispatch` on `release.yml`, at the release
-   commit): it builds and packages everything a tag would and uploads nothing. It does not create
+1. **Push the branch and run the release workflow by hand first** (`workflow_dispatch` on
+   `release.yml`, at that branch, whose head is the release commit; a manual run can only target a
+   ref GitHub has): it builds and packages everything a tag would and uploads nothing. It does not create
    the release, so it does not read `kamchatka/CHANGELOG.md`'s section for the version: that
    section is step 5's to have made. A tag that fails the workflow is a release that half-happened.
 2. **The tags**, annotated, on the release commit, to make once that passes - one per released

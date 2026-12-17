@@ -20,7 +20,12 @@ import sys
 
 
 def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+    done = subprocess.run(["git", *args], capture_output=True, text=True)
+    # a failed call would read as no tags or no commits, and a crate would look like it had
+    # nothing to release
+    if done.returncode != 0:
+        sys.exit(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout.strip()
 
 
 def packages():
@@ -107,7 +112,7 @@ def main():
         for line in commits[:15]:
             print(f"     {line}")
         if len(commits) > 15:
-            print(f"     ... and {len(commits) - 15} more")
+            print(f"     ... and {len(commits) - 15} more: git log --oneline {tag}..HEAD -- {rel}")
         if tag:
             print(f"   semver: cargo semver-checks -p {name} --all-features --baseline-rev {tag} "
                   "--release-type patch")
