@@ -345,6 +345,23 @@ impl PermissionPolicy for AskAlways {
 mod tests {
     use super::*;
 
+    /// Every domain the runtime names reads back from its name as itself, and a name it does not
+    /// have reads back as `Other`.
+    ///
+    /// note: the `match` is the point. A domain added to the enum stops it compiling until it is
+    /// added to the list, so its name cannot be written out and then read back as `Other`.
+    #[test]
+    fn a_domain_reads_back_from_its_name() {
+        let named = [Domain::Fs, Domain::Exec, Domain::Net];
+        let _every = |domain: Domain| match domain {
+            Domain::Fs | Domain::Exec | Domain::Net | Domain::Other(_) => (),
+        };
+        for domain in named {
+            assert_eq!(Domain::from(domain.to_string().as_str()), domain);
+        }
+        assert_eq!(Domain::from("context"), Domain::Other("context".to_owned()));
+    }
+
     /// `parse` reads `domain:op` and refuses every spelling that does not name exactly one
     /// operation in one domain.
     ///
