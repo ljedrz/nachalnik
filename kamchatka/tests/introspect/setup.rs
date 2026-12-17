@@ -382,6 +382,44 @@ async fn setup_model_names_the_turns_another_model_wrote() {
     );
 }
 
+/// With no compactor, the report says who refuses a context over the limit: this session, by
+/// default, and the provider only where the session sends such requests.
+#[tokio::test]
+async fn no_compactor_says_who_refuses_an_oversized_request() {
+    for (refuse, expected) in [
+        (true, "this session refuses to send"),
+        (false, "the provider refuses"),
+    ] {
+        let kernel = Kernel::new(Config {
+            refuse_oversized_requests: refuse,
+            ..Config::default()
+        });
+        let provider = Arc::new(ScriptedProvider::new(one_turn(vec![call(
+            "c1",
+            "setup",
+            json!({ "action": "policy" }),
+        )])));
+        kernel.set_provider(provider);
+        kernel.set_compactor(None);
+        let policy = Arc::new(Careful::new());
+        policy.set(&Subject::parse("setup"), Verdict::Allow);
+        kernel.set_policy(policy.clone());
+        let _anchor = introspect::install(
+            &kernel,
+            policy.clone(),
+            Limits::default(),
+            Default::default(),
+        );
+
+        kernel.push(ContextItem::user("how is the context kept?"));
+        kernel.turn().await.expect("the turn failed");
+
+        let said = answered(&kernel);
+        assert!(said.contains("there is no compactor"), "{said}");
+        assert!(said.contains(expected), "{refuse}: {said}");
+    }
+}
+
 /// Where nobody is here to answer, the report says an undecided call is refused rather than asked.
 ///
 /// note: a headless run answers every question `deny` by default. The report told the model that
