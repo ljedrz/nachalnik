@@ -387,19 +387,11 @@ impl<'a> Client<'a> {
         // first attach the conversation is already on screen, and asking for the projection again
         // would print the whole of it a second time above the records that carry on from it
         self.resuming = self.session.is_some();
-        let attach = match &self.session {
-            Some(session) => Command::Attach {
-                since: Some(self.last),
-                session: Some(session.clone()),
-                version: Some(protocol::VERSION),
-                relaying: None,
-            },
-            None => Command::Attach {
-                since: None,
-                session: None,
-                version: Some(protocol::VERSION),
-                relaying: None,
-            },
+        let attach = Command::Attach {
+            since: self.session.is_some().then_some(self.last),
+            session: self.session.clone(),
+            version: Some(protocol::VERSION),
+            relaying: None,
         };
         if self.say_to(&mut write, attach).await.is_err() {
             return Left::Dropped;
