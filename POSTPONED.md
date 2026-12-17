@@ -166,6 +166,13 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   replicates multiplies what each test costs and changes the instrumented experiments' budget.
   Choosing whether the handle should see what the scorer sees would settle it.
 
+- **`fs edit` needs only `fs:write`, and its answers say what a file holds.** An edit says whether
+  the file exists, whether it is too large or not text, and how many times the text to replace
+  occurs in it. Under `--auto-deny fs:read` with `--auto-allow fs:write`, a model can learn about a
+  file it may not read by guessing at its contents. It waits because declaring `fs:read` for `edit`
+  as well changes what every session is asked before an edit, and refusing `edit` where reading is
+  refused is a narrower rule with the same effect. Choosing one of the two would close it.
+
 - **A counter is not asked about the calls inside a turn kept as blocks, one by one.**
   `TokenCounter::count_message`, `count_item`, `uncounted_message` and `uncounted_item` hand a flat
   turn's calls to the counter as a name and a JSON value each, so a counter that abstains on JSON
