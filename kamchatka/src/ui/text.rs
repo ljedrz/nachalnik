@@ -375,14 +375,6 @@ pub(super) fn fitted(n: usize, width: usize) -> String {
 mod tests {
     use super::*;
 
-    /// A drawn row as the one string a terminal is handed.
-    fn drawn(line: &Line<'_>) -> String {
-        line.spans
-            .iter()
-            .map(|span| span.content.as_ref())
-            .collect()
-    }
-
     /// Eight characters and sixteen cells, cut at the cell.
     ///
     /// note: the box widths here are the ones a screen cannot be driven to. A pane is never two
@@ -505,7 +497,7 @@ mod tests {
         let rest = |line: &str| -> Vec<String> {
             refit(&Line::raw(line), 20)
                 .iter()
-                .map(|row| drawn(row).trim_end().to_owned())
+                .map(|row| row.to_string().trim_end().to_owned())
                 .skip(1)
                 .collect()
         };

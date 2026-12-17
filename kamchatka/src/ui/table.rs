@@ -21,7 +21,7 @@ pub(super) struct Table {
 }
 
 /// Which end of its column a cell sits at.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 pub(super) enum Align {
     /// The default, and where prose belongs.
     Left,

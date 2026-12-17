@@ -5,9 +5,8 @@
 //! as two wide breaks the run, because the cell after it is skipped. A cell counted as one and
 //! drawn as two does not, and from there to the end of the run everything is a column to the
 //! right of where it was put, until the right edge wraps it onto the next row's first column - the
-//! left border of the chat tab. A web search result with a bare `🌶` in it, which `unicode-width`
-//! counts as one and some terminals draw as an emoji, turned that border into a column of `5`s
-//! and chillies until the window was redrawn.
+//! left border of the chat tab. A bare `🌶`, which `unicode-width` counts as one and some terminals
+//! draw as an emoji, is such a cell.
 //!
 //! note: the widths themselves cannot be fixed from here. Which glyphs a terminal draws wide
 //! depends on the terminal, its version, its settings and its fonts, and nothing tells a program
