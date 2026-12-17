@@ -389,7 +389,14 @@ impl Kernel {
                 changed: diff.changed,
             },
         });
-        self.recounted(recounted, tokens_before, &context);
+        // the recount after the undo or redo itself, because that is the order they happened in:
+        // the items as checkpointed, then those items counted on the scale in force
+        if recounted {
+            self.emit(Event::ContextRecounted {
+                tokens_before,
+                tokens_after: context.tokens(),
+            });
+        }
         if answer_gone {
             self.transition(&mut machine, State::Idle);
         }
@@ -413,19 +420,6 @@ impl Kernel {
             tokens_before,
             tokens_after: context.tokens(),
         });
-    }
-
-    /// Announces the recount an undo or a redo made of what it brought back, if it moved a figure.
-    ///
-    /// note: after the undo or redo itself, because that is the order they happened in: the
-    /// items as checkpointed, then those items counted on the scale in force.
-    fn recounted(&self, recounted: bool, tokens_before: usize, context: &Context) {
-        if recounted {
-            self.emit(Event::ContextRecounted {
-                tokens_before,
-                tokens_after: context.tokens(),
-            });
-        }
     }
 
     /// Returns how much room the next request would take, and how much there is.
