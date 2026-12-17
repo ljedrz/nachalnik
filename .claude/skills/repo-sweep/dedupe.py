@@ -25,6 +25,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import candidates  # noqa: E402
 import read  # noqa: E402
 import status  # noqa: E402
 import sweeps  # noqa: E402
@@ -47,8 +48,7 @@ def tracked():
         tree = os.path.dirname(os.path.abspath(__file__))
     top = subprocess.run(["git", "-C", tree, "rev-parse", "--show-toplevel"],
                          capture_output=True, text=True).stdout.strip()
-    out = subprocess.run(["git", "-C", top, "ls-files"], capture_output=True, text=True).stdout
-    return out.split()
+    return candidates.tracked(top)
 
 
 def resolver(files):

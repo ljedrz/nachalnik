@@ -67,6 +67,8 @@ import subprocess
 import sys
 import time
 
+import sweeps
+
 OUT = os.environ.get("DRIVE_OUT") or os.environ.get("SWEEPS") \
     or os.path.join(os.environ.get("TMPDIR", "/tmp"), "sweeps")
 WAIT = float(os.environ.get("DRIVE_WAIT", 60))
@@ -99,8 +101,6 @@ IDLE = (
     "message before asks for now, with the tools, in this turn: do not describe what you will do, "
     "and do not end the turn until it is done."
 )
-# the stops after which there is nothing to continue: `/continue` refuses both
-ENDED = {"end_turn", "refusal"}
 # how kamchatka names the snapshot a session can be resumed from, as it leaves
 SNAPSHOT = re.compile(r"`kamchatka -r ([^`]+)` carries on")
 
@@ -209,7 +209,7 @@ class Session:
                         started = True
                     elif to.get("state") == "finished" and started:
                         stop = to.get("stop")
-                        return ("answer" if isinstance(stop, str) and stop in ENDED else "cut"), \
+                        return ("answer" if isinstance(stop, str) and stop in sweeps.ANSWERED else "cut"), \
                             answers
                     # note: only after a failure. A turn running tools passes through `idle` on
                     # its way from `executing` back to `requesting`
