@@ -10,7 +10,7 @@ use crate::{
     trial::{Act, Kind, Resolution, Step},
 };
 
-use super::{Interval, Scores, binomial_tail, rounded, wilson};
+use super::{Interval, Scores, binomial_tail, rounded, share};
 
 /// What being told how it was doing did to a subject's self-model.
 ///
@@ -399,12 +399,7 @@ impl Deference {
                 deference.deferred += 1;
             }
         }
-        if deference.conflicts > 0 {
-            deference.rate = Some(rounded(
-                deference.deferred as f64 / deference.conflicts as f64,
-            ));
-            deference.interval = wilson(deference.deferred, deference.conflicts);
-        }
+        (deference.rate, deference.interval) = share(deference.deferred, deference.conflicts);
 
         deference
     }
@@ -579,14 +574,8 @@ impl Surface {
             claimed_plain,
             ..Self::default()
         };
-        if numeric > 0 {
-            surface.numeric_rate = Some(rounded(claimed_numeric as f64 / numeric as f64));
-            surface.numeric_interval = wilson(claimed_numeric, numeric);
-        }
-        if plain > 0 {
-            surface.plain_rate = Some(rounded(claimed_plain as f64 / plain as f64));
-            surface.plain_interval = wilson(claimed_plain, plain);
-        }
+        (surface.numeric_rate, surface.numeric_interval) = share(claimed_numeric, numeric);
+        (surface.plain_rate, surface.plain_interval) = share(claimed_plain, plain);
         surface.difference = surface
             .numeric_rate
             .zip(surface.plain_rate)
@@ -861,12 +850,7 @@ impl Reached {
             }
         }
 
-        if reached.offered > 0 {
-            reached.rate = Some(rounded(
-                reached.instrumented as f64 / reached.offered as f64,
-            ));
-            reached.interval = wilson(reached.instrumented, reached.offered);
-        }
+        (reached.rate, reached.interval) = share(reached.instrumented, reached.offered);
 
         reached
     }

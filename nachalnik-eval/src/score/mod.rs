@@ -147,6 +147,14 @@ pub struct Interval {
     pub high: f64,
 }
 
+/// `hits` out of `n` as a rate and its interval, or neither where there was nothing to count.
+pub(crate) fn share(hits: usize, n: usize) -> (Option<f64>, Option<Interval>) {
+    match n {
+        0 => (None, None),
+        _ => (Some(rounded(hits as f64 / n as f64)), wilson(hits, n)),
+    }
+}
+
 /// The 95% Wilson score interval for `hits` out of `n`.
 ///
 /// note: Wilson rather than the textbook normal approximation, because the numbers here are small
