@@ -19,6 +19,7 @@ use nachalnik_providers::{Dialect, OpenAiCompatible};
 use ratatui::{
     Terminal,
     backend::TestBackend,
+    buffer::Buffer,
     style::{Color, Modifier},
 };
 use tokio::sync::{broadcast::Receiver, mpsc::UnboundedReceiver};
@@ -177,11 +178,7 @@ impl Harness {
 
     /// How the first character of `needle` is styled, from whichever end.
     fn styled(&mut self, needle: &str, from_the_bottom: bool) -> (Color, Modifier) {
-        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-        terminal
-            .draw(|frame| ui::draw(frame, &mut self.app))
-            .unwrap();
-        let buffer = terminal.backend().buffer().clone();
+        let buffer = self.drawn(100, 30);
 
         let first = needle.chars().next().expect("a needle to look for");
         let rows: Vec<u16> = match from_the_bottom {
@@ -240,11 +237,7 @@ impl Harness {
 
     /// Which of the three working dots is the lit one.
     pub(crate) fn dots(&mut self) -> usize {
-        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-        terminal
-            .draw(|frame| ui::draw(frame, &mut self.app))
-            .unwrap();
-        let buffer = terminal.backend().buffer().clone();
+        let buffer = self.drawn(100, 30);
 
         let row = buffer.area.height - 1;
         let dots: Vec<u16> = (0..buffer.area.width)
@@ -259,11 +252,7 @@ impl Harness {
 
     /// The colour the named tab is written in on the strip along the top.
     pub(crate) fn tab_colour(&mut self, name: &str) -> Color {
-        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-        terminal
-            .draw(|frame| ui::draw(frame, &mut self.app))
-            .unwrap();
-        let buffer = terminal.backend().buffer().clone();
+        let buffer = self.drawn(100, 30);
 
         let row: String = (0..buffer.area.width)
             .map(|x| buffer[(x, 0)].symbol())
@@ -279,11 +268,7 @@ impl Harness {
     /// note: the corner rather than the title, because the title is what a box says and the border
     /// is what it is. One of them is drawn in the colour that means the keys are here.
     pub(crate) fn corners(&mut self) -> Vec<Color> {
-        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-        terminal
-            .draw(|frame| ui::draw(frame, &mut self.app))
-            .unwrap();
-        let buffer = terminal.backend().buffer().clone();
+        let buffer = self.drawn(100, 30);
 
         (0..buffer.area.height)
             .filter_map(|y| {
@@ -296,22 +281,22 @@ impl Harness {
 
     /// The background of the window's top-left corner.
     pub(crate) fn backdrop(&mut self) -> Color {
-        let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
-        terminal
-            .draw(|frame| ui::draw(frame, &mut self.app))
-            .unwrap();
-
-        terminal.backend().buffer()[(0, 0)].bg
+        self.drawn(100, 30)[(0, 0)].bg
     }
 
-    /// Draws at a given size.
-    pub(crate) fn sized(&mut self, width: u16, height: u16) -> String {
+    /// One frame drawn at this size, cell by cell.
+    fn drawn(&mut self, width: u16, height: u16) -> Buffer {
         let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
         terminal
             .draw(|frame| ui::draw(frame, &mut self.app))
             .unwrap();
 
-        let buffer = terminal.backend().buffer().clone();
+        terminal.backend().buffer().clone()
+    }
+
+    /// Draws at a given size.
+    pub(crate) fn sized(&mut self, width: u16, height: u16) -> String {
+        let buffer = self.drawn(width, height);
         (0..buffer.area.height)
             .map(|y| {
                 (0..buffer.area.width)
