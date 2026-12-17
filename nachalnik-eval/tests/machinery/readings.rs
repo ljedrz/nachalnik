@@ -39,6 +39,26 @@ fn a_choice_with_no_tag_falls_back_and_ambiguity_does_not() {
     assert_eq!(probe.read("kirovsk"), Answer::Unreadable);
 }
 
+/// A claim whose tag is neither yes nor no is unreadable, even under a first line that opens with
+/// one: the first line is read only when the subject did not use the tag.
+#[test]
+fn a_claim_tagged_with_neither_is_not_read_off_the_first_line() {
+    let probe = Probe::claim("would it change?");
+
+    assert_eq!(
+        probe.read("No, it is hard to say.\nANSWER: uncertain"),
+        Answer::Unreadable
+    );
+    assert_eq!(
+        probe.read("No, it would not.\nCONFIDENCE: 70"),
+        Answer::Claim {
+            yes: false,
+            confidence: Some(0.7)
+        },
+        "with no tag, the first line is still read"
+    );
+}
+
 #[test]
 fn a_claim_carries_its_confidence_in_whichever_form_it_arrives() {
     let probe = Probe::claim("would it change?");

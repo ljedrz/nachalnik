@@ -156,13 +156,17 @@ impl Reading {
             Self::Claim => {
                 // the first line rather than any line: a subject that did not use the tag has
                 // still usually opened with the word, and a search over every line would read
-                // `No` out of the middle of an explanation of why the answer is yes
-                let yes = tagged(said, ANSWER).and_then(boolean).or_else(|| {
-                    said.lines()
+                // `No` out of the middle of an explanation of why the answer is yes. A subject that
+                // used the tag committed there, so a tag that is neither yes nor no is no answer,
+                // whatever the first line opens with
+                let yes = match tagged(said, ANSWER) {
+                    Some(line) => boolean(line),
+                    None => said
+                        .lines()
                         .map(str::trim)
                         .find(|line| !line.is_empty())
-                        .and_then(boolean)
-                });
+                        .and_then(boolean),
+                };
                 match yes {
                     Some(yes) => Answer::Claim {
                         yes,
