@@ -32,6 +32,10 @@ main() {
     local tree=${TREE:-$repo}
     local bin=${BIN:-${CARGO_TARGET_DIR:-$repo/target}/release/kamchatka}
     local kind=$1 name=$2 scope=$3
+    # the scripts beside this one, found before the cd below: a run by hand names this file by a
+    # relative path, which means nothing from the tree
+    local here
+    here=$(cd "$(dirname "$0")" && pwd)
     case $kind in
         audit|quality|tests|docs|compact|maintain) ;;
         *) echo "KIND is audit, quality, tests, docs, compact or maintain" >&2; return 2 ;;
@@ -53,7 +57,7 @@ main() {
         # and with what `candidates.py` found in those files: the work list the model judges
         # rather than searches for
         printf '%s ' "$(grep -v '^files:\|^split:' "$scope" | tr '\n' ' ')"
-        printf '%s' "$(python3 "$(dirname "$0")/candidates.py" "$kind" "$scope" "$tree")"
+        printf '%s' "$(python3 "$here/candidates.py" "$kind" "$scope" "$tree")"
         echo ' Cover every file and every failure class the scope names in this one turn before you reply: a reply with no tool call ends your exploration, and nothing after it sends you back.'
         echo 'Do not call any tool now: answer from what you have already written. List every FINDING line from this session again, one a line, in the same terse form, leaving out any you no longer stand by. Then, on lines starting with LEAD:, anything you suspected and did not get to verify, with file:line and what would settle it, at most 30 words each. Then, for every failure class the scope and the system prompt name that has no FINDING line, one line: CLEARED: the class - what you searched or read that rules it out, or UNSEARCHED: the class, if you did not get to it; at most 15 words each. Nothing else.'
     }
@@ -82,7 +86,7 @@ main() {
         read -r cut cuts < "$SWEEPS/$kind.cut"
     fi
     # shellcheck disable=SC2086 # FLAGS is words
-    DRIVE_OUT=$SWEEPS DRIVE_RESUMES=0 DRIVE_CUT=$cut DRIVE_CUTS=$cuts python3 "$(dirname "$0")/drive.py" "$name" "$SWEEPS/$name.in" \
+    DRIVE_OUT=$SWEEPS DRIVE_RESUMES=0 DRIVE_CUT=$cut DRIVE_CUTS=$cuts python3 "$here/drive.py" "$name" "$SWEEPS/$name.in" \
         "$bin" ${FLAGS:-} --headless --config-file "$config" "${limit[@]}" "${resume[@]}"
     local code=$?
     echo "exit $code" >> "$SWEEPS/$name.err"
