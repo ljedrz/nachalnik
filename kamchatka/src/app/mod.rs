@@ -1437,7 +1437,7 @@ impl App {
     pub fn notes(&self, said: usize) -> impl Iterator<Item = &Entry> {
         self.loose
             .iter()
-            .filter(|entry| matches!(entry.speaker, Speaker::Note | Speaker::Error))
+            .filter(|entry| entry.speaker.is_notice())
             .skip(said)
     }
 
@@ -1683,7 +1683,7 @@ impl App {
         self.greeting = false;
         self.aside.clear();
         self.loose
-            .retain(|entry| entry.open || !matches!(entry.speaker, Speaker::Note | Speaker::Error));
+            .retain(|entry| entry.open || !entry.speaker.is_notice());
         self.cleared += 1;
     }
 

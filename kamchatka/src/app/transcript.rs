@@ -44,6 +44,18 @@ pub enum Speaker {
     Error,
 }
 
+impl Speaker {
+    /// Whether a line by this speaker is one of the program's own, which `/cleanup` takes off the
+    /// chat and [`App::notes`] counts.
+    ///
+    /// note: one test for both, because the two must agree: a line `notes` counts and a clear
+    /// leaves would stay past the watermark a caller holds, and one a clear takes and `notes` does
+    /// not count would leave that watermark too far on.
+    pub(crate) fn is_notice(self) -> bool {
+        matches!(self, Speaker::Note | Speaker::Error)
+    }
+}
+
 /// One line of the chat that is not a context item.
 ///
 /// note: everything else on the chat *is* one, and is read off the context every frame by
