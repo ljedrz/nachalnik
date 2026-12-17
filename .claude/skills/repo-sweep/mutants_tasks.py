@@ -34,7 +34,7 @@ for o in outcomes:
     m = o["scenario"]["Mutant"]
     k = ledger.key(m, open(os.path.join(out, o["diff_path"])).read())
     entry = k and settled.get(ledger.ident(k))
-    if entry and not (retry and entry["verdict"] == "unsettled"):
+    if ledger.settles(entry, retry):
         skipped[entry["verdict"]] += 1
         continue
     missed[m["file"]].append((m["name"], o["diff_path"]))

@@ -68,6 +68,12 @@ def key(mutant, diff):
     }
 
 
+def settles(entry, retry_unsettled=False):
+    """Whether a ledger entry keeps its mutant out of a run: any verdict does, except `unsettled`
+    where the run gives those another try."""
+    return bool(entry) and (entry["verdict"] != "unsettled" or not retry_unsettled)
+
+
 def ident(k):
     return json.dumps(k, sort_keys=True, ensure_ascii=False)
 
@@ -115,7 +121,7 @@ def exclusions(args, retry_unsettled=False):
     for mutant in json.loads(listed):
         k = key(mutant, mutant["diff"])
         entry = k and settled.get(ident(k))
-        if entry and (entry["verdict"] != "unsettled" or not retry_unsettled):
+        if settles(entry, retry_unsettled):
             names.append(mutant["name"])
     found = [f"--exclude-re=^{re.escape(name)}$" for name in names]
     # note: listed again with the exclusions, because cargo-mutants 27 does not apply

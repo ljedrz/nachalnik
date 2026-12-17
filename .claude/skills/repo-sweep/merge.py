@@ -65,7 +65,7 @@ for src in srcs:
             seen.add(m["name"])
             every.append(m)
     # missed.txt and timeout.txt are written from the merged outcomes below, not from the union
-    for f in ("caught.txt", "unviable.txt", "previously_caught.txt"):
+    for f in SKIPS:
         p = os.path.join(s, f)
         if os.path.exists(p):
             lists.setdefault(f, []).extend(open(p).read().splitlines())
