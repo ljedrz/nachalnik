@@ -351,13 +351,11 @@ fn tools(kernel: &Kernel, limits: &Limits, policy: &Careful) -> String {
     out.push_str(match config.keep_truncated_output {
         true => {
             "The whole of anything cut is excluded beside what you were shown and can be \
-             restored. A tool that was taken away mid-session is not on this list.\n"
+             restored. "
         }
-        false => {
-            "What is cut is not kept: this session was told to forget it. A tool that was taken \
-             away mid-session is not on this list.\n"
-        }
+        false => "What is cut is not kept: this session was told to forget it. ",
     });
+    out.push_str("A tool that was taken away mid-session is not on this list.\n");
     out.push_str(&if_reachable(kernel, policy, "log:read", || {
         "`log` with `kinds: [\"tools.changed\"]` says when one went.\n".to_owned()
     }));
