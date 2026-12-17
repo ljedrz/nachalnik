@@ -5,6 +5,16 @@ All notable changes to this crate are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) - with the usual pre-1.0 caveat that a
 minor bump may break you.
 
+## [unreleased]
+
+### fixed
+
+- **A call given up on at its `answering_within` limit, or interrupted, returns even when its
+  server has stopped reading.** Telling the server to stop waits for the notice to be written, and
+  with the pipe to a server that reads nothing more full, that wait never ended, so the call was
+  held past the limit meant to end it. The notice now gets two seconds, and the call's error says
+  the server could not be told to stop.
+
 ## [0.13.0] - 2026-11-26
 
 ### changed
