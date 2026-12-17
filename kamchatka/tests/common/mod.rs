@@ -412,6 +412,20 @@ pub fn command() -> std::process::Command {
     command
 }
 
+/// The binary, standing in [`nowhere`], given a key and an address nothing answers on.
+///
+/// note: the session is set up, the request is built, and the send is what fails - which is the
+/// failure a piped run actually meets. It also keeps a test from reaching the endpoint of whoever
+/// runs the suite.
+pub fn no_model() -> std::process::Command {
+    let mut command = command();
+    command
+        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
+        .env("KAMCHATKA_API_KEY", "not-a-key");
+
+    command
+}
+
 /// Has this thread, and every process it starts, refused `landlock_create_ruleset` with `ENOSYS`,
 /// as a kernel built without Landlock refuses it, and every other system call let through. It is
 /// how a test sees what is said on a kernel with no Landlock while running on one that has it.

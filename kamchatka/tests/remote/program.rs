@@ -219,11 +219,9 @@ fn a_session_on_the_web_writes_every_session_out() {
     use std::io::{BufRead as _, Read as _, Write as _};
 
     let dir = crate::common::scratch("web-record");
-    let mut child = crate::common::command()
+    let mut child = crate::common::no_model()
         .args(["--web", "127.0.0.1:0"])
         .env("TMPDIR", &dir)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -498,13 +496,11 @@ fn the_web_page_relays_to_a_session_on_a_socket_file() {
 
     let dir = crate::common::scratch("web-on-a-socket");
     let socket = dir.join("session.sock");
-    let mut child = crate::common::command()
+    let mut child = crate::common::no_model()
         .arg("--no-record")
         .arg("--serve")
         .arg(format!("unix:{}", socket.display()))
         .args(["--web", "127.0.0.1:0"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
@@ -2499,10 +2495,8 @@ async fn a_ctrl_c_at_a_served_session_stops_the_turn_and_ends_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_ctrl_c_at_a_quiet_served_session_ends_it() {
     let dir = crate::common::scratch("ctrlc-quiet");
-    let mut host = crate::common::command()
+    let mut host = crate::common::no_model()
         .args(["--no-record", "-m", "nothing", "--serve", "unix:s.sock"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .current_dir(&dir)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
