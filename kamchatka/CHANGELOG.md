@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A fork made without a note no longer quotes it, whatever shape the call that wrote it came
+  in.** A `context note` call whose arguments arrived as JSON text inside `call` kept its content in
+  the copy, which was told it was without that note.
 - **A `/save` into a directory that wrote the records and not the session file keeps the
   records.** It said it had written them and then removed them along with the name it had claimed.
 - **`/compact` lists an item a pass names twice once, and counts its tokens once.** A compactor
