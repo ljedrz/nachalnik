@@ -13,7 +13,8 @@ without making those mistakes, and how to read what comes back.
 What the person gives: **an endpoint**, **keys** where it checks them, and **models** where the
 defaults won't do. A local server with a model that can call tools runs most of it and costs
 nothing; a hosted service works too. Ask what a run may cost before starting one that is not
-free; each suite's header says roughly how many requests it makes.
+free; the libraries' suites say in their headers roughly how many requests they make, and
+`kamchatka`'s is the largest.
 
 ## rules that do not bend
 
@@ -91,7 +92,9 @@ For each FAIL, in this order, and stop at the first that explains it:
    the test's `note:` usually says where that has been seen.
 2. **The model.** Small and free models fail tests that ask them to *do* something, and not the
    same ones each time. FLAKY is this. Run the test again on a second model
-   (`NACHALNIK_TEST_MODEL=<other> live.py nachalnik --only '^<name>$'`; a vendor's suite takes
+   (`NACHALNIK_TEST_MODEL=<other> python3 $SKILL/live.py nachalnik --only '^<name>$' --out
+   $TMPDIR/live/rerun` - without `--out` it writes over the full run's summary and that test's
+   log; a vendor's suite takes
    its `NACHALNIK_<VENDOR>_MODEL`).
 3. **The last release.** Run the same test on the crate's last tag (`git tag -l '<crate>-v*'`):
    ```sh
@@ -104,7 +107,9 @@ For each FAIL, in this order, and stop at the first that explains it:
    provider, `common::endpoint`'s socket, the conformance suite) so the fix has a test that does
    not need a key, and fix it as the repository's conventions say.
 
-Also read the SKIPs: a test that skipped because a variable was missing was not run. The ones that
+Also read the SKIPs: a test that skipped because a variable was missing was not run, and nor was
+one whose reason names a quota, a 429 or a model the endpoint does not have - a suite whose
+endpoint refuses every request skips every test and still exits 0. The ones that
 skip by design (`the whole answer arrived before a fragment could be seen` on a model that sends
 its answer in one piece, no thought summary from a *lite* model) say so, and running them needs
 another model rather than another variable.

@@ -237,7 +237,11 @@ def main():
         return default
 
     retry = int(option("--retry", 0))
-    tree = os.path.abspath(option("--tree", os.getcwd()))
+    # the workspace's root, wherever this is run from: a crate's directory is not a workspace,
+    # and every other suite would fail to build against its manifest
+    tree = os.path.abspath(option("--tree", None) or subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+        or os.getcwd())
     head = subprocess.run(["git", "-C", tree, "rev-parse", "--short", "HEAD"],
                           capture_output=True, text=True).stdout.strip() or "tree"
     out = os.path.abspath(option("--out", os.path.join(os.environ.get("TMPDIR", "/tmp"),
