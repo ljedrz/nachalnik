@@ -15,7 +15,7 @@ use sandlock_core::{
     policy_fn::{Permissions, PolicyFn, SyscallCategory, Verdict},
 };
 
-use super::{DEVICES, Network, SYSTEM, Sandbox, device, resolve};
+use super::{DEVICES, Network, SYSTEM, Sandbox, device, reach::lexical, resolve};
 
 /// How much of a [`Sandbox`] the kernel agreed to.
 ///
@@ -297,6 +297,15 @@ impl Sandbox {
         // one, as `/bin` needs, and a command that may write beside the path could swap it for a
         // link the next command's rule then led through. Judged by where the name is - its
         // directory resolved, and the name itself as it is - not by where a link at it leads
+        //
+        // note: and by the name as written as well. A path named inside a root through a link in
+        // that root resolves outside it, and a command that may write the root chooses where that
+        // link leads before the next command's rule follows it
+        let named: Vec<PathBuf> = std::iter::once(&self.workdir)
+            .chain(&self.readable)
+            .chain(&self.writable)
+            .map(|root| lexical(&self.workdir.join(root)))
+            .collect();
         let roots: Vec<PathBuf> = std::iter::once(&self.workdir)
             .chain(&self.readable)
             .chain(&self.writable)
@@ -307,7 +316,10 @@ impl Sandbox {
                 (Some(parent), Some(name)) => parent.join(name),
                 _ => path.clone(),
             };
-            if !roots.iter().any(|root| at.starts_with(root)) {
+            let written = lexical(&self.workdir.join(path));
+            if !roots.iter().any(|root| at.starts_with(root))
+                && !named.iter().any(|root| written.starts_with(root))
+            {
                 builder = builder.fs_read_if_exists(path);
             }
         }

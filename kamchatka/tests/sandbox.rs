@@ -3475,3 +3475,33 @@ fn a_shell_read_path_inside_a_root_by_a_link_is_not_granted_on_its_own() {
     );
     assert!(!ok && !said.contains("the secret"), "{said}");
 }
+
+/// A `shell-read` path named inside a writable root is that root's too, though a link in the root
+/// leads it out: the command may write the root, so it chooses where the link leads before the next
+/// command's rule follows it.
+///
+/// note: judged by its directory resolved, `work/out/secret.txt` with `out` a link to a directory
+/// outside was outside every root, and given a rule of its own that followed the link.
+#[test]
+fn a_shell_read_path_led_out_of_a_writable_root_by_a_link_is_not_granted() {
+    if !enforced() {
+        return;
+    }
+    let base = common::scratch("shell-read-led-out");
+    let work = base.join("work");
+    let outside = base.join("outside");
+    std::fs::create_dir_all(&work).expect("the working directory");
+    std::fs::create_dir_all(&outside).expect("a directory outside it");
+    std::fs::write(outside.join("secret.txt"), "the secret\n").expect("a file outside");
+    std::os::unix::fs::symlink(&outside, work.join("out")).expect("a link out of it");
+
+    let mut confined = sandbox(work.clone(), true, Network::Shut);
+    confined
+        .shell_readable
+        .push(work.join("out").join("secret.txt"));
+    let (ok, said) = run(
+        &confined,
+        &format!("cat {}", outside.join("secret.txt").display()),
+    );
+    assert!(!ok && !said.contains("the secret"), "{said}");
+}
