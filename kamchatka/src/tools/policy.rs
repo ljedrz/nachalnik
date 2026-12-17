@@ -927,8 +927,14 @@ impl Careful {
         match self.stance(&Subject::Capability(capability.clone())) {
             Verdict::Allow => true,
             Verdict::Deny => false,
-            Verdict::Ask => *self.unanswered.lock() != Some(Verdict::Deny),
+            Verdict::Ask => !self.unasked(Verdict::Ask),
         }
+    }
+
+    /// Whether `verdict` is a question nobody is here to answer, in a run whose `--on-ask` answers
+    /// every one `deny`, and so a refusal; see [`PermissionPolicy::evaluate`].
+    fn unasked(&self, verdict: Verdict) -> bool {
+        verdict == Verdict::Ask && *self.unanswered.lock() == Some(Verdict::Deny)
     }
 
     /// Records that a tool came from an MCP server, so calls to it are answerable as that server as
@@ -970,7 +976,7 @@ impl PermissionPolicy for Careful {
     /// asked and answered, because granting a command the network is more than a verdict.
     async fn evaluate(&self, request: &PermissionRequest) -> Verdict {
         let mut verdict = self.verdict(request);
-        let unasked = verdict == Verdict::Ask && *self.unanswered.lock() == Some(Verdict::Deny);
+        let unasked = self.unasked(verdict);
         if unasked {
             verdict = Verdict::Deny;
         }
