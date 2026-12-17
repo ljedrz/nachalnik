@@ -12,6 +12,10 @@
 
 #![cfg(feature = "openai")]
 
+mod common;
+
+use common::server;
+
 use std::sync::Arc;
 
 use nachalnik::{
@@ -24,32 +28,6 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
 };
-
-/// Answers one request with this body, as a stream.
-async fn server(body: &'static str) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
-    let address = listener.local_addr().expect("its own address");
-
-    tokio::spawn(async move {
-        let (mut socket, _) = listener.accept().await.expect("the request");
-        let mut discard = [0u8; 16384];
-        let _ = socket.read(&mut discard).await;
-        let _ = socket
-            .write_all(
-                format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\
-                     Content-Length: {}\r\n\r\n{body}",
-                    body.len()
-                )
-                .as_bytes(),
-            )
-            .await;
-        let _ = socket.flush().await;
-        let _ = socket.shutdown().await;
-    });
-
-    format!("http://{address}")
-}
 
 /// A provider in Responses mode, at this address.
 fn provider(at: String) -> Arc<OpenAiCompatible> {
