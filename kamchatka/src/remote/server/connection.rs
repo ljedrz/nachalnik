@@ -752,6 +752,54 @@ async fn flush<W: AsyncWrite + Unpin>(
 mod tests {
     use super::*;
 
+    /// A connection served over a pipe, attached, and answered with a voice of `capacity` lines
+    /// and the session's `busy`: the client's two halves, what the connection puts to the
+    /// session, and the voice.
+    async fn attached(
+        capacity: usize,
+        busy: bool,
+    ) -> (
+        tokio::io::WriteHalf<tokio::io::DuplexStream>,
+        protocol::Frames<BufReader<tokio::io::ReadHalf<tokio::io::DuplexStream>>>,
+        mpsc::UnboundedReceiver<FromClient>,
+        broadcast::Sender<Arc<Message>>,
+    ) {
+        let (theirs, ours) = tokio::io::duplex(64 * 1024);
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        let kernel = Kernel::new(nachalnik::Config::default());
+        tokio::spawn(serve(1, ours, kernel, asks, Arc::new(Notify::new())));
+
+        let (read, mut write) = tokio::io::split(theirs);
+        let frames = protocol::Frames::new(BufReader::new(read));
+        protocol::write(
+            &mut write,
+            &Command::Attach {
+                since: Some(0),
+                session: None,
+                version: None,
+                relaying: None,
+            },
+        )
+        .await
+        .expect("written");
+
+        let Some(FromClient::Asked { answer, .. }) = asked.recv().await else {
+            panic!("the attach was not put to the session");
+        };
+        let (voice, heard) = broadcast::channel(capacity);
+        let _ = answer.send(Answered {
+            message: Some(Message::Busy {
+                busy,
+                paused: false,
+            }),
+            voice: Some(Voice::new(heard, 0)),
+            spoken: 0,
+            standing: Vec::new(),
+        });
+
+        (write, frames, asked, voice)
+    }
+
     /// One of the program's own lines too long for a client to read is said to have been missed,
     /// rather than sent and refused, which closes the connection.
     #[tokio::test]
@@ -779,38 +827,7 @@ mod tests {
     /// the first time, rather than sent and refused, which closes the connection.
     #[tokio::test]
     async fn a_line_too_long_to_read_is_missed_when_said_again_after_a_lag() {
-        let (theirs, ours) = tokio::io::duplex(64 * 1024);
-        let (asks, mut asked) = mpsc::unbounded_channel();
-        let kernel = Kernel::new(nachalnik::Config::default());
-        tokio::spawn(serve(1, ours, kernel, asks, Arc::new(Notify::new())));
-
-        let (read, mut write) = tokio::io::split(theirs);
-        let mut frames = protocol::Frames::new(BufReader::new(read));
-        protocol::write(
-            &mut write,
-            &Command::Attach {
-                since: Some(0),
-                session: None,
-                version: None,
-                relaying: None,
-            },
-        )
-        .await
-        .expect("written");
-
-        let Some(FromClient::Asked { answer, .. }) = asked.recv().await else {
-            panic!("the attach was not put to the session");
-        };
-        let (voice, heard) = broadcast::channel(2);
-        let _ = answer.send(Answered {
-            message: Some(Message::Busy {
-                busy: false,
-                paused: false,
-            }),
-            voice: Some(Voice::new(heard, 0)),
-            spoken: 0,
-            standing: Vec::new(),
-        });
+        let (_write, mut frames, mut asked, voice) = attached(2, false).await;
         // more than the channel holds, before the connection has read any of it
         for n in 0..8 {
             let _ = voice.send(Arc::new(Message::Said {
@@ -847,37 +864,7 @@ mod tests {
     /// `busy: true` was the last word, and the client never left.
     #[tokio::test]
     async fn an_answer_goes_out_where_it_was_made_among_what_was_said() {
-        let (theirs, ours) = tokio::io::duplex(64 * 1024);
-        let (asks, mut asked) = mpsc::unbounded_channel();
-        let kernel = Kernel::new(nachalnik::Config::default());
-        tokio::spawn(serve(1, ours, kernel, asks, Arc::new(Notify::new())));
-
-        let (read, mut write) = tokio::io::split(theirs);
-        let mut frames = protocol::Frames::new(BufReader::new(read));
-        protocol::write(
-            &mut write,
-            &Command::Attach {
-                since: Some(0),
-                session: None,
-                version: None,
-                relaying: None,
-            },
-        )
-        .await
-        .expect("written");
-        let Some(FromClient::Asked { answer, .. }) = asked.recv().await else {
-            panic!("the attach was not put to the session");
-        };
-        let (voice, heard) = broadcast::channel(16);
-        let _ = answer.send(Answered {
-            message: Some(Message::Busy {
-                busy: true,
-                paused: false,
-            }),
-            voice: Some(Voice::new(heard, 0)),
-            spoken: 0,
-            standing: Vec::new(),
-        });
+        let (mut write, mut frames, mut asked, voice) = attached(16, true).await;
 
         // the `y` is with the session, and while it is, the session says the turn stopped at the
         // question, answers it by starting the turn again, and says that turn has ended - all
