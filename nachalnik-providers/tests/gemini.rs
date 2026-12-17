@@ -595,6 +595,18 @@ async fn what_the_model_takes_is_asked_of_the_address() {
     assert_eq!(provider.info().context_limit, Some(1_048_576));
 }
 
+/// A limit of nothing is a listing that did not know, and is not taken for a window of none.
+#[tokio::test]
+async fn a_listed_limit_of_nothing_is_no_limit() {
+    let provider = Gemini::new(
+        "gemini-test",
+        server(r#"{"name":"models/gemini-test","inputTokenLimit":0}"#).await,
+        "no key needed",
+    );
+    provider.probe().await;
+    assert_eq!(provider.info().context_limit, None);
+}
+
 // ------------------------------------------------------------------------------ the round trip
 
 #[tokio::test]

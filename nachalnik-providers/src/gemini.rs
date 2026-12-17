@@ -199,7 +199,8 @@ impl Gemini {
             return;
         };
 
-        if let Some(limit) = body["inputTokenLimit"].as_u64() {
+        // a limit of nothing is a listing that did not know, as the OpenAI dialect reads one
+        if let Some(limit) = body["inputTokenLimit"].as_u64().filter(|limit| *limit > 0) {
             self.context_limit
                 .lock()
                 .get_or_insert(crate::tokens(limit));
