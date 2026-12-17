@@ -68,6 +68,11 @@ def key(mutant, diff):
     }
 
 
+# the lists cargo-mutants keeps of what `--iterate` leaves out next time, which `merge.py` unions
+# and `tainted.py --strip` takes names out of
+SKIPS = ("caught.txt", "unviable.txt", "previously_caught.txt")
+
+
 def settles(entry, retry_unsettled=False):
     """Whether a ledger entry keeps its mutant out of a run: any verdict does, except `unsettled`
     where the run gives those another try."""

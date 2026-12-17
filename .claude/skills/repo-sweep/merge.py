@@ -26,7 +26,7 @@ import os
 import shutil
 import sys
 
-SKIPS = ("caught.txt", "unviable.txt", "previously_caught.txt")
+from ledger import SKIPS
 
 if sys.argv[1] == "--unify":
     srcs = sys.argv[2:]

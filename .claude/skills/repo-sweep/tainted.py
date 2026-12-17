@@ -25,6 +25,8 @@ import re
 import shutil
 import sys
 
+from ledger import SKIPS
+
 out = sys.argv[1]
 strip = "--strip" in sys.argv[2:]
 d = os.path.join(out, "mutants.out")
@@ -87,7 +89,7 @@ print(f"{len(tainted)} tainted, {len(untested)} untested, of {len(every)}", file
 
 if strip:
     drop = {n for _, n in tainted}
-    for f in ("caught.txt", "unviable.txt", "previously_caught.txt"):
+    for f in SKIPS:
         p = os.path.join(d, f)
         if not os.path.exists(p):
             continue
