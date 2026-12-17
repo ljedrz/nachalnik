@@ -412,6 +412,16 @@ pub fn command() -> std::process::Command {
     command
 }
 
+/// Every line of `text` read as a record, failing at the first that is not one, with that line.
+pub fn records(text: &str) -> Vec<nachalnik::Record> {
+    text.lines()
+        .map(|line| {
+            serde_json::from_str(line)
+                .unwrap_or_else(|e| panic!("a line is not a record ({e}): {line}"))
+        })
+        .collect()
+}
+
 /// The binary, standing in [`nowhere`], given a key and an address nothing answers on.
 ///
 /// note: the session is set up, the request is built, and the send is what fails - which is the

@@ -53,11 +53,7 @@ fn the_program_runs_headless_and_keeps_its_streams_apart() {
         !records.is_empty(),
         "the session was not written out at all"
     );
-    for line in records.lines() {
-        serde_json::from_str::<Record>(line).unwrap_or_else(|e| {
-            panic!("a line of the record stream is not a record ({e}): {line}")
-        });
-    }
+    common::records(&records);
 }
 
 /// A run told to be headless is not told which mode it chose, because it said so itself.
@@ -132,9 +128,8 @@ fn an_empty_message_on_the_command_line_is_nothing() {
     assert!(out.status.success(), "a blank message was sent: {said}");
 
     let records = String::from_utf8(out.stdout).expect("the records are text");
-    let names: Vec<String> = records
-        .lines()
-        .map(|line| serde_json::from_str::<Record>(line).expect("every line is a record"))
+    let names: Vec<String> = common::records(&records)
+        .into_iter()
         .map(|record| record.event.name().to_owned())
         .collect();
     assert!(!names.contains(&"model.requested".to_owned()), "{names:?}");
@@ -179,11 +174,7 @@ fn a_run_nobody_is_reading_still_says_which_mode_it_chose() {
         !records.is_empty(),
         "the session was not written out at all"
     );
-    for line in records.lines() {
-        serde_json::from_str::<Record>(line).unwrap_or_else(|e| {
-            panic!("a line of the record stream is not a record ({e}): {line}")
-        });
-    }
+    common::records(&records);
 }
 
 /// A resumed run still says how it is being driven.
@@ -1048,11 +1039,7 @@ async fn ctrl_c_stops_a_command_that_is_running_and_keeps_what_arrived() {
         &mut records,
     )
     .expect("the records are text");
-    let last = records
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
-        .next_back()
-        .expect("a record");
+    let last = common::records(&records).pop().expect("a record");
     assert_eq!(last.event.name(), "session.finished");
 }
 
@@ -2195,11 +2182,8 @@ fn a_run_that_fails_still_records_an_ending() {
         .map(|entry| entry.path())
         .find(|path| path.extension().is_some_and(|it| it == "jsonl"))
         .expect("a record was written");
-    let last = std::fs::read_to_string(&log)
-        .expect("readable")
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
-        .next_back()
+    let last = common::records(&std::fs::read_to_string(&log).expect("readable"))
+        .pop()
         .expect("a record");
     assert_eq!(last.event.name(), "session.finished");
 }
@@ -3031,17 +3015,17 @@ async fn an_endpoint_switch_that_keeps_the_name_is_in_the_record() {
     let said = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{said}");
 
-    let changed: Vec<(Option<String>, Option<String>)> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|line| serde_json::from_str::<nachalnik::Record>(line).ok())
-        .filter_map(|record| match record.event {
-            nachalnik::Event::ModelChanged { from, to } => Some((
-                from.and_then(|info| info.endpoint),
-                to.and_then(|info| info.endpoint),
-            )),
-            _ => None,
-        })
-        .collect();
+    let changed: Vec<(Option<String>, Option<String>)> =
+        common::records(&String::from_utf8_lossy(&out.stdout))
+            .into_iter()
+            .filter_map(|record| match record.event {
+                nachalnik::Event::ModelChanged { from, to } => Some((
+                    from.and_then(|info| info.endpoint),
+                    to.and_then(|info| info.endpoint),
+                )),
+                _ => None,
+            })
+            .collect();
     assert_eq!(
         changed.last(),
         Some(&(Some(first.clone()), Some(second.clone()))),

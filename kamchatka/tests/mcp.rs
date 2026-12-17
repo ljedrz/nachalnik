@@ -432,10 +432,8 @@ fn the_program_offers_a_spawned_servers_tools() {
 
     // and the log says so: `--mcp` is attached after the subscription, so installing the tools is
     // on the stream like everything else rather than a fact only the screen ever knew
-    let installed = String::from_utf8(out.stdout)
-        .expect("the records are text")
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
+    let installed = common::records(&String::from_utf8(out.stdout).expect("the records are text"))
+        .into_iter()
         .any(|record| {
             matches!(record.event,
             nachalnik::Event::ToolsChanged { tools } if tools.iter().any(|it| it == "py__add"))

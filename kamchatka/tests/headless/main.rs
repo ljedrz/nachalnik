@@ -52,10 +52,7 @@ impl Run {
     /// that it *is* the session log - so a test that searched it for a substring would pass on
     /// something no reader could load.
     fn log(&self) -> Vec<Record> {
-        self.records
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("every line is a record"))
-            .collect()
+        common::records(&self.records)
     }
 
     /// The names of the events it recorded, in order.
@@ -1740,11 +1737,7 @@ async fn a_record_kept_as_it_goes_holds_the_whole_log() {
     let written = kamchatka::wiring::record(&app).expect("finished");
     assert_eq!((written.log, written.state), (log.clone(), state.clone()));
 
-    let kept: Vec<Record> = std::fs::read_to_string(&log)
-        .expect("readable")
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("every line is a record"))
-        .collect();
+    let kept = common::records(&std::fs::read_to_string(&log).expect("readable"));
     let history = app.kernel.history();
     assert_eq!(kept.len(), history.len(), "{kept:?}");
     assert!(
