@@ -1821,11 +1821,8 @@ fn a_resume_numbers_nothing_again_that_the_log_past_the_snapshot_numbered() {
     );
     // the second record begins with the first session's, up to its snapshot and not the tail the
     // run past it wrote, and the resumed session numbers on from past that tail
-    let resumed: Vec<nachalnik::Record> = std::fs::read_to_string(dir.join("second.jsonl"))
-        .expect("saved")
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a record"))
-        .collect();
+    let resumed =
+        common::records(&std::fs::read_to_string(dir.join("second.jsonl")).expect("saved"));
     assert_eq!(
         resumed[0].seq, 1,
         "the session before the resume is in its record"
@@ -1861,13 +1858,8 @@ fn a_session_resumed_twice_saves_the_whole_of_it() {
     let (ok, said) = run_from(&dir, &["-r", "second.json"], "/save third.json\n");
     assert!(ok, "{said}");
 
-    let read = |name: &str| -> Vec<nachalnik::Record> {
-        std::fs::read_to_string(dir.join(name))
-            .expect("saved")
-            .lines()
-            .map(|line| serde_json::from_str(line).expect("a record"))
-            .collect()
-    };
+    let read =
+        |name: &str| common::records(&std::fs::read_to_string(dir.join(name)).expect("saved"));
     let (first, third) = (read("first.jsonl"), read("third.jsonl"));
     let seqs: Vec<u64> = third.iter().map(|record| record.seq).collect();
     assert_eq!(
