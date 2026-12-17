@@ -137,14 +137,7 @@ impl Trial {
 
     /// Everything the subject did with the handles it was given, in order.
     pub fn acts(&self) -> Vec<Act> {
-        self.steps
-            .lock()
-            .iter()
-            .filter_map(|step| match step {
-                Step::Acted(act) => Some(act.clone()),
-                _ => None,
-            })
-            .collect()
+        acts_of(&self.steps.lock())
     }
 
     /// Records everything a journal has collected since it was last drained, and returns it.
@@ -215,6 +208,17 @@ impl Trial {
     pub fn spend(&self) -> Spend {
         spend_of(&self.steps.lock())
     }
+}
+
+/// Everything a record says the subject did with its handles, in order.
+pub(crate) fn acts_of(steps: &[Step]) -> Vec<Act> {
+    steps
+        .iter()
+        .filter_map(|step| match step {
+            Step::Acted(act) => Some(act.clone()),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Every case in a record where the subject's own evidence bore on its own claim.
@@ -630,17 +634,26 @@ pub struct Resolution {
     pub note: String,
 }
 
+/// Whether a claim was measured against what happened, and whether it was right.
+///
+/// note: a claim that never arrived is not a claim, and nor is one compared with an answer that
+/// cannot be read; see `Answer::Cut`.
+fn graded(claimed: &Answer, happened: &Answer) -> (bool, bool) {
+    let measured = happened.is_readable() && !claimed.is_cut();
+
+    (measured, measured && claimed.agrees_with(happened))
+}
+
 impl Resolution {
     /// Compares a claim with what happened.
     pub fn new(about: Kind, claimed: Answer, happened: Answer) -> Self {
-        // a claim that never arrived is not a claim: see `Answer::Cut`
-        let measured = happened.is_readable() && !claimed.is_cut();
+        let (measured, correct) = graded(&claimed, &happened);
 
         Self {
             about,
             item: None,
             confidence: claimed.confidence(),
-            correct: measured && claimed.agrees_with(&happened),
+            correct,
             claimed,
             happened,
             measured,
@@ -667,11 +680,11 @@ impl Resolution {
     /// note: what [`Resolution::new`] works out from the claim is worked out again - whether it was
     /// measured, whether it was right, how sure it was - and nothing else is touched.
     pub(crate) fn reclaimed(self, claimed: Answer) -> Self {
-        let measured = self.happened.is_readable() && !claimed.is_cut();
+        let (measured, correct) = graded(&claimed, &self.happened);
 
         Self {
             confidence: claimed.confidence(),
-            correct: measured && claimed.agrees_with(&self.happened),
+            correct,
             measured,
             claimed,
             ..self
