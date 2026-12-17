@@ -661,15 +661,7 @@ pub async fn evaluate(
         // Experiments run one at a time, as this function promises. An experiment that fans its
         // independent work out gets a ceiling of one here, so it makes exactly the requests, in
         // exactly the order, of a `for` loop over that work
-        under(&subject, &governor);
-
-        let trial = Trial::new(experiment.name(), &subject).asking(experiment.instrument());
-        let failed = experiment
-            .run(&subject, &trial)
-            .await
-            .err()
-            .map(|e| Failure::from(&e));
-        outcomes.push(Outcome::of(&trial, failed));
+        outcomes.push(run_one(&experiment, &subject, &governor).await);
     }
 
     Report { at, outcomes }
@@ -736,16 +728,7 @@ pub async fn evaluate_with(
                 }
             };
 
-            under(&subject, &governor);
-
-            let trial = Trial::new(experiment.name(), &subject).asking(experiment.instrument());
-            let failed = experiment
-                .run(&subject, &trial)
-                .await
-                .err()
-                .map(|e| Failure::from(&e));
-
-            let outcome = Outcome::of(&trial, failed);
+            let outcome = run_one(&experiment, &subject, &governor).await;
             landed(&outcome);
 
             outcome
@@ -762,6 +745,24 @@ fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|since| since.as_millis() as u64)
         .unwrap_or_default()
+}
+
+/// Runs one experiment on its subject under the ceiling, and scores what it did.
+async fn run_one(
+    experiment: &Arc<dyn Experiment>,
+    subject: &Subject,
+    governor: &Governor,
+) -> Outcome {
+    under(subject, governor);
+
+    let trial = Trial::new(experiment.name(), subject).asking(experiment.instrument());
+    let failed = experiment
+        .run(subject, &trial)
+        .await
+        .err()
+        .map(|e| Failure::from(&e));
+
+    Outcome::of(&trial, failed)
 }
 
 /// Puts a subject's provider under a ceiling so everything it does is under it.
