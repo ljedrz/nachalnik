@@ -75,6 +75,21 @@ fn wired(script: Vec<ModelResponse>) -> Wired {
     capped(script, None)
 }
 
+/// Waits for the turn to report, then hands the app every event sent before the report and the
+/// report itself, in the order a session's own loop would.
+async fn settle(
+    app: &mut App,
+    events: &mut tokio::sync::broadcast::Receiver<nachalnik::Event>,
+    finished: &mut tokio::sync::mpsc::UnboundedReceiver<Outcome>,
+    why: &str,
+) {
+    let outcome = finished.recv().await.expect(why);
+    while let Ok(event) = events.try_recv() {
+        app.on_event(event);
+    }
+    app.on_outcome(outcome);
+}
+
 /// `finished_reasoning` off sends only the turn in progress back with its thinking, where the
 /// dialect sends thinking as a field of its own, and changes nothing where it sends blocks.
 #[test]
@@ -2115,14 +2130,13 @@ async fn a_swept_question_is_granted_the_network_the_way_an_answered_one_is() {
 
     app.ask("fetch both");
     app.start_turn();
-    let outcome = finished
-        .recv()
-        .await
-        .expect("the turn never stopped to ask");
-    while let Ok(event) = events.try_recv() {
-        app.on_event(event);
-    }
-    app.on_outcome(outcome);
+    settle(
+        &mut app,
+        &mut events,
+        &mut finished,
+        "the turn never stopped to ask",
+    )
+    .await;
     let waiting = app.kernel.pending_permissions();
     assert_eq!(waiting.len(), 2, "two calls did not raise two questions");
 
@@ -2135,11 +2149,7 @@ async fn a_swept_question_is_granted_the_network_the_way_an_answered_one_is() {
         "the sweep left the second question waiting"
     );
 
-    let outcome = finished.recv().await.expect("the calls never ran");
-    while let Ok(event) = events.try_recv() {
-        app.on_event(event);
-    }
-    app.on_outcome(outcome);
+    settle(&mut app, &mut events, &mut finished, "the calls never ran").await;
 
     let seen = seen.lock().expect("nothing panics holding this").clone();
     assert!(
@@ -2179,14 +2189,13 @@ async fn a_refusal_asked_to_be_remembered_refuses_and_allows_nothing() {
 
     app.ask("fetch both");
     app.start_turn();
-    let outcome = finished
-        .recv()
-        .await
-        .expect("the turn never stopped to ask");
-    while let Ok(event) = events.try_recv() {
-        app.on_event(event);
-    }
-    app.on_outcome(outcome);
+    settle(
+        &mut app,
+        &mut events,
+        &mut finished,
+        "the turn never stopped to ask",
+    )
+    .await;
     let waiting = app.kernel.pending_permissions();
     assert_eq!(waiting.len(), 2, "two calls did not raise two questions");
 
@@ -2465,11 +2474,13 @@ async fn a_question_answered_inside_the_window_still_carries_the_turn_on() {
 
     // and the turn goes on, which is the whole claim
     assert!(app.busy, "the session stopped with nothing left to answer");
-    let outcome = finished.recv().await.expect("the turn never carried on");
-    while let Ok(event) = events.try_recv() {
-        app.on_event(event);
-    }
-    app.on_outcome(outcome);
+    settle(
+        &mut app,
+        &mut events,
+        &mut finished,
+        "the turn never carried on",
+    )
+    .await;
     assert!(
         app.kernel
             .items()
@@ -3549,11 +3560,7 @@ async fn a_stop_inside_the_window_is_not_undone_by_carrying_the_turn_on() {
     app.on_outcome(outcome);
 
     while app.busy {
-        let outcome = finished.recv().await.expect("the turn never ended");
-        while let Ok(event) = events.try_recv() {
-            app.on_event(event);
-        }
-        app.on_outcome(outcome);
+        settle(&mut app, &mut events, &mut finished, "the turn never ended").await;
     }
     assert!(
         !app.kernel
