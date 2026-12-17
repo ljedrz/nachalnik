@@ -730,10 +730,17 @@ fn rules(kernel: &Kernel, policy: &Careful) -> String {
                 " `log` with `kinds: [\"context.compacted\"]` is every pass it has made.".to_owned()
             }),
         ),
-        None => "\nthere is no compactor: nothing in your context will be elided or excluded on \
-                 its own, and a context that outgrows the limit is a request the provider \
-                 refuses.\n"
-            .to_owned(),
+        // note: by who refuses it. With `refuse_oversized_requests`, the default, a request over
+        // the limit is never sent, so naming the provider sends the model looking for an error
+        // from an endpoint that was never asked
+        None => format!(
+            "\nthere is no compactor: nothing in your context will be elided or excluded on its \
+             own, and a context that outgrows the limit is a request {}.\n",
+            match kernel.config().refuse_oversized_requests {
+                true => "this session refuses to send",
+                false => "the provider refuses",
+            }
+        ),
     });
 
     out.push_str(&format!(

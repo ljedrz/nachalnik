@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`setup policy` with no compactor says the session refuses an oversized request, as it does by
+  default.** It said the provider refuses it, though such a request is never sent unless
+  `--send-oversized-requests` is given.
 - **`setup permissions` says an undecided call is refused where nobody is here to answer.** Under
   `--on-ask deny`, which a headless run defaults to, it still told the model that `ask` is not a
   refusal and that somebody would be asked.
