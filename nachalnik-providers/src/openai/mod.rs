@@ -947,44 +947,61 @@ mod tests {
         let keeping = asked.clone();
 
         tokio::spawn(async move {
-            use tokio::io::{AsyncReadExt, AsyncWriteExt};
             while let Ok((mut socket, _)) = listener.accept().await {
-                // to the blank line, so a head that arrived in two reads is not a path cut short
-                let mut head = Vec::new();
-                let mut chunk = [0u8; 4096];
-                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
-                    match socket.read(&mut chunk).await {
-                        Ok(0) | Err(_) => break,
-                        Ok(n) => head.extend_from_slice(&chunk[..n]),
-                    }
-                }
-                let head = String::from_utf8_lossy(&head);
-                let path = head.split_whitespace().nth(1).unwrap_or_default();
+                let path = asked_path(&mut socket).await;
                 let body = routes
                     .iter()
-                    .find(|(route, _)| *route == path)
+                    .find(|(route, _)| *route == path.as_str())
                     .map_or("{}", |(_, body)| *body);
                 // kept before the answer goes out, so a client that has been answered has been
                 // recorded
-                keeping.lock().push(path.to_owned());
-                // note: `Connection: close` because every connection is closed after one answer.
-                // Otherwise the client pools the connection, and a request sent on it before the
-                // close is read fails at once, so the probe comes back with nothing
-                let _ = socket
-                    .write_all(
-                        format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
-                             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                            body.len()
-                        )
-                        .as_bytes(),
-                    )
-                    .await;
-                let _ = socket.shutdown().await;
+                keeping.lock().push(path);
+                answer_and_close(&mut socket, body).await;
             }
         });
 
         (format!("http://{at}"), asked)
+    }
+
+    /// The path a request asks for, read to the blank line, so a head that arrived in two reads is
+    /// not a path cut short.
+    async fn asked_path(socket: &mut tokio::net::TcpStream) -> String {
+        use tokio::io::AsyncReadExt;
+
+        let mut head = Vec::new();
+        let mut chunk = [0u8; 4096];
+        while !head.windows(4).any(|window| window == b"\r\n\r\n") {
+            match socket.read(&mut chunk).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => head.extend_from_slice(&chunk[..n]),
+            }
+        }
+        String::from_utf8_lossy(&head)
+            .split_whitespace()
+            .nth(1)
+            .unwrap_or_default()
+            .to_owned()
+    }
+
+    /// Answers with this JSON body and closes the connection.
+    ///
+    /// note: `Connection: close` because every connection is closed after one answer. Otherwise
+    /// the client pools the connection, and a request sent on it before the close is read fails at
+    /// once, so the probe comes back with nothing.
+    async fn answer_and_close(socket: &mut tokio::net::TcpStream, body: &str) {
+        use tokio::io::AsyncWriteExt;
+
+        let _ = socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
+                     Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .as_bytes(),
+            )
+            .await;
+        let _ = socket.shutdown().await;
     }
 
     /// [`watching`], for a test that only wants the answers.
@@ -1153,21 +1170,8 @@ mod tests {
         let warming = loaded.clone();
         tokio::spawn(async move {
             use std::sync::atomic::Ordering;
-            use tokio::io::{AsyncReadExt, AsyncWriteExt};
             while let Ok((mut socket, _)) = listener.accept().await {
-                let mut head = Vec::new();
-                let mut chunk = [0u8; 4096];
-                while !head.windows(4).any(|window| window == b"\r\n\r\n") {
-                    match socket.read(&mut chunk).await {
-                        Ok(0) | Err(_) => break,
-                        Ok(n) => head.extend_from_slice(&chunk[..n]),
-                    }
-                }
-                let path = String::from_utf8_lossy(&head)
-                    .split_whitespace()
-                    .nth(1)
-                    .unwrap_or_default()
-                    .to_owned();
+                let path = asked_path(&mut socket).await;
 
                 let body = match path.as_str() {
                     "/v1/models" => r#"{"data":[{"id":"m"}]}"#,
@@ -1187,18 +1191,7 @@ mod tests {
                     _ => "{}",
                 };
 
-                // `Connection: close`, as `watching` says, for the same reason
-                let _ = socket
-                    .write_all(
-                        format!(
-                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\
-                             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                            body.len()
-                        )
-                        .as_bytes(),
-                    )
-                    .await;
-                let _ = socket.shutdown().await;
+                answer_and_close(&mut socket, body).await;
             }
         });
 
