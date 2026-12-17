@@ -234,6 +234,11 @@ pub(super) fn split_to_fit(word: &str, width: usize) -> Vec<String> {
 /// note: reflowing every line would turn an indented block into a paragraph, so a line that already
 /// fits is left alone. A line that has to be broken keeps its own indentation on the pieces, so a
 /// list stays a list.
+///
+/// note: the floor of 12 columns, like the 8 in `refit` and `gutter`, keeps a pane squeezed
+/// narrower than a word from breaking text into a column of single letters; what passes the pane's
+/// edge is cut off when drawn. Each came in with the first version of its function, with no reason
+/// given for the two differing, and no test depends on them differing.
 pub(super) fn wrapped(text: &str, width: usize, prefix: &str) -> Vec<String> {
     let head = columns(prefix);
     let width = width.max(head + 12);
