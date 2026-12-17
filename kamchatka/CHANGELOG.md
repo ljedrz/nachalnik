@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **The `log` tool says when a replaced text is cut short on its line, however little was cut.**
+  It compared the text with the whole line, prefix included, so a text a few dozen bytes longer than
+  what the line showed, or a short one with more lines under it, went without the note.
 - **The `context` tool's `revise` reports the size before and after on one scale.** The figure
   before was the one stored when the item arrived, and a calibrating counter re-scales between
   recounts, so a revision of the same length could be reported as doubling it.
