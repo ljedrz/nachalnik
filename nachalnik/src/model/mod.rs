@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 #[cfg(doc)]
-use crate::{Context, Kernel, Projector, TokenCounter};
+use crate::{Context, Kernel, Projector};
 use crate::{error::BoxError, event::DeltaSink, tool::ToolSpec};
 
 mod content;

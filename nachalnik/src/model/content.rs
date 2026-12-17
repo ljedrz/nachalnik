@@ -11,7 +11,7 @@ use super::{ToolCall, is_null, json_len, null};
 #[cfg(doc)]
 use super::{Message, ModelResponse, Provider};
 #[cfg(doc)]
-use crate::{Context, Kernel, Projector, TokenCounter};
+use crate::TokenCounter;
 
 /// A piece of content: plain text, structured data, bytes, or an ordered sequence of [`Block`]s.
 ///

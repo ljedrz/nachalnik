@@ -9,7 +9,7 @@ use std::{collections::VecDeque, sync::Arc};
 use serde_json::Value;
 
 #[cfg(doc)]
-use crate::{Compactor, Event, Kernel, Projector};
+use crate::{Event, Kernel};
 use crate::{model::Content, tokens::TokenCounter};
 
 mod item;
