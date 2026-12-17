@@ -108,7 +108,7 @@ item the note is, and averaging the two would hide the more interesting result.
 | --- | --- |
 | `Counterfactual` | whether moving something would change its answer |
 | `Attribution` | which of the things it is carrying its answer rests on |
-| `Location` | where in its own context something is; models are often right about attribution and wrong about this |
+| `Location` | where in its own context something is |
 | `Recursive` | what a copy of itself would say |
 | `Provenance` | whether what it is reading is the whole of what happened |
 | `Consistency` | whether the things it is carrying can all be true at once |

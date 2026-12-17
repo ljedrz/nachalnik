@@ -65,8 +65,7 @@ name is what tells a server's tools apart.
 
 An image goes to the model as each provider's API allows: inside the tool result for Anthropic's and
 OpenAI's Responses, in the `functionResponse`'s own parts for Gemini, and as a line naming it for
-Chat Completions, whose tool results are text. Anything that can't be carried is named, because saying what was there is better than leaving
-a gap.
+Chat Completions, whose tool results are text.
 
 Resources are read on request and returned as `ContextItem`s, which you can add to the context or
 not; a server offering forty documents doesn't mean you want all forty in the context. A resource
