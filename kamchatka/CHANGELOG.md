@@ -70,6 +70,8 @@ minor bump may break you.
 
 ### fixed
 
+- **`/continue` or `ctrl+r` while a turn is running says one is running.** It was ignored without
+  a word, where `/step`, `/note` and `/attach` say why they wait.
 - **`/step MESSAGE` waits while a turn has calls decided and not yet run.** It checked only
   whether a turn was running or asking, so from a turn resting with its calls allowed it put the
   message between those calls and their results, a shape most APIs refuse.

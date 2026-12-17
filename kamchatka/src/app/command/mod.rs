@@ -220,7 +220,16 @@ impl App {
 
     /// Runs the rest of the turn unless there is nothing to answer: `/continue`, and `ctrl+r` where
     /// there are keys to press.
+    ///
+    /// note: a turn already running is said, as `/step` says one. Left to `launch`, which returns
+    /// at once while busy, it was ignored without a word.
     pub(super) fn carry_on(&mut self) {
+        if self.busy {
+            return self.say(
+                Speaker::Note,
+                "a turn is already running; `/continue` carries on one that has stopped",
+            );
+        }
         match self.nothing_to_answer() {
             Some(why) => self.say(Speaker::Note, why),
             None => self.start_turn(),

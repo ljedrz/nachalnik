@@ -472,6 +472,25 @@ async fn ctrl_r_carries_on_a_paused_turn_from_any_tab() {
     );
 }
 
+/// `/continue` typed into a running turn says that one is running rather than nothing at all.
+#[tokio::test]
+async fn continue_in_a_running_turn_says_so() {
+    let mut harness = Harness::new([ModelResponse::text("still going")]);
+
+    harness.send("the first question").await;
+    harness.app.busy = true;
+    harness.send("/continue").await;
+
+    assert!(
+        harness
+            .app
+            .loose
+            .iter()
+            .any(|entry| entry.text.contains("a turn is already running")),
+        "it was ignored without a word"
+    );
+}
+
 /// `/step` with a message, typed into a running turn, puts nothing into the context.
 ///
 /// note: the text was pushed before `start_step` had said whether it could step at all, so it
