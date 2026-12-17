@@ -833,7 +833,7 @@ impl Grep {
         let over = self
             .0
             .limits
-            .of("fs:read")
+            .of(&nachalnik::Capability::fs("read").to_string())
             .is_some_and(|limit| answer.len() > limit);
         let answer = match over && !files_only && !found.by_file.is_empty() {
             true => instead(&found, &pattern, &asked, answer.len()),
