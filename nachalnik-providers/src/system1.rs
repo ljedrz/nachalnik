@@ -151,7 +151,7 @@ const ROUTE: &str = "systemone";
 /// Whether an address is Cloudflare's Workers AI REST API, which serves System One models under
 /// their own names rather than at `/systemone`. Takes a whole URL.
 ///
-/// note: by the authority and the start of the path, as [`crate::is_openrouter`] is by the
+/// note: by the authority and the path's `ai/run` segments, as [`crate::is_openrouter`] is by the
 /// authority: `api.cloudflare.com` serves much that is not Workers AI, and only an address under an
 /// account's `/ai/run` takes a question.
 pub fn is_workers_ai(address: &str) -> bool {
@@ -159,7 +159,12 @@ pub fn is_workers_ai(address: &str) -> bool {
     let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
     let host = crate::host_of(authority);
 
-    host.eq_ignore_ascii_case("api.cloudflare.com") && path.contains("/ai/run")
+    // by whole segments, so that a path naming `ai/runners` is not taken for one naming `ai/run`
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    let segments: Vec<&str> = path.split('/').collect();
+
+    host.eq_ignore_ascii_case("api.cloudflare.com")
+        && segments.windows(2).any(|pair| pair == ["ai", "run"])
 }
 
 /// Returns the last part of the model name, as Workers AI's body wants it: `clef` from
@@ -1280,6 +1285,8 @@ mod tests {
             "http://127.0.0.1:8000/v1",
             // the rest of Cloudflare's API, which no question goes to
             "https://api.cloudflare.com/client/v4/zones",
+            // and a path that only starts the same
+            "https://api.cloudflare.com/client/v4/accounts/abc/ai/runners",
             // and a host that only borrows the name
             "https://api.cloudflare.com.example.com/client/v4/accounts/abc/ai/run",
             "https://example.com/api.cloudflare.com/ai/run",
