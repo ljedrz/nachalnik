@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`--confine-and-run` says so when it could not stop what the command left running.** A failed
+  shutdown was dropped without a word, though the run promises that what a command leaves running
+  is stopped when it ends.
 - **A `--shell-read` path named inside a session's root through a link that leads out of it is not
   given a rule of its own.** The rule follows links, and a command that may write the root could
   point the link anywhere before the next command's rule followed it. Name such a path where it
