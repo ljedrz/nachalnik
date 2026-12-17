@@ -168,6 +168,13 @@ impl fmt::Display for Network {
     }
 }
 
+/// How a path outside every root is described to the model, alone or beside others refused for
+/// other reasons.
+const OUTSIDE: &str = "outside what this session reaches";
+
+/// How a path held for reading is described to the model, alone or beside others.
+const READ_ONLY: &str = "where this session may read and not write";
+
 impl Sandbox {
     /// The confinement a command should run under, given what the policy currently answers.
     ///
@@ -478,7 +485,7 @@ impl Sandbox {
             // without its execute bit is refused by its own mode there, and the error does not
             // say which of the two it was
             (false, _) if read_only.len() == named.len() => Some(format!(
-                "[{} {} where this session may read and not write, so if the permission error \
+                "[{} {} {READ_ONLY}, so if the permission error \
                  below is a write, it is the confinement rather than the file's own \
                  permissions. This command runs with {runs}. Say what you need to write there \
                  and ask for it to be opened up.]",
@@ -486,7 +493,7 @@ impl Sandbox {
                 are(&read_only),
             )),
             (false, _) if outside.len() == named.len() => Some(format!(
-                "[{} {} outside what this session reaches, so the permission error below is \
+                "[{} {} {OUTSIDE}, so the permission error below is \
                  the confinement rather than the file's own permissions. This command runs with \
                  {runs}. Work inside the working directory, or say what you need the path for \
                  and ask for it to be opened up.]",
@@ -507,13 +514,8 @@ impl Sandbox {
                     }
                 };
                 let said = [
-                    (outside, "is", "are", "outside what this session reaches"),
-                    (
-                        read_only,
-                        "is",
-                        "are",
-                        "where this session may read and not write",
-                    ),
+                    (outside, "is", "are", OUTSIDE),
+                    (read_only, "is", "are", READ_ONLY),
                     (
                         sockets,
                         "is a socket",
