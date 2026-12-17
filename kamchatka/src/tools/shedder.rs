@@ -119,9 +119,8 @@ impl Shedder {
         // written for both: what happened, why, and what to do about it.
         //
         // note: one reason for every item in a pass, so it has to be true of all of them. Both say
-        // the model read what they stand in for, and no pass takes anything else. A model reading a
-        // marker that said only "compacted" decided it had never seen the files it had just
-        // summarised, and withdrew its summaries.
+        // the model read what they stand in for, and no pass takes anything else; the module note
+        // says why that matters.
         //
         // note: the one about room asks for the part rather than the whole, because a model told
         // only that it may read something again reads a file too big for the context, again and
@@ -324,16 +323,15 @@ impl Shedder {
                     // what it is sending now, which for anything elided is the line standing in for
                     // it - this pass's marker for what this pass elided, and the item's own note for
                     // what was elided before, which may be a few words somebody wrote rather than
-                    // a sentence of this file's. Priced at this pass's marker, three of those read
-                    // as a hundred and fifty tokens freed, and a drop of short lines that freed
-                    // almost nothing passed for one worth its summary and grew the request
+                    // a sentence of this file's. Priced at this pass's marker, a drop of short
+                    // lines that frees almost nothing passes for one worth its summary and grows
+                    // the request
                     //
                     // note: and for what this pass elides, the smaller of the marker and the item.
                     // `used` took off what the elision frees, which for a picture priced at
-                    // nothing is nothing - so its marker was never counted in, and crediting the
-                    // marker when the picture went with its exchange was a saving the request
-                    // never had. Three screenshots passed a drop of two short questions for one
-                    // worth its summary, and the request grew by the summary
+                    // nothing is nothing - so its marker is never counted in, and crediting the
+                    // marker when the picture goes with its exchange is a saving the request never
+                    // has
                     let sending = match (item.state.is_elided(), routine.contains(&item.id)) {
                         (_, true) => marker.min(item.tokens),
                         (true, false) => {
@@ -629,10 +627,9 @@ fn summary(items: &[Arc<ContextItem>], dropped: usize) -> String {
 /// that overhead as a bigger ratio. Anything carrying a picture is left out for the reason it is
 /// everywhere else in this file: the counter prices a blob at nothing.
 ///
-/// note: not the tool results alone, which this once read. A conversation that has mostly talked
-/// has none, so the scale fell back to `1.0` under a counter reading forty percent high, and the
-/// summary a drop leaves was priced at the plain estimate: an exchange worth twice that went for a
-/// sentence that cost more than half of it.
+/// note: not the tool results alone. A conversation that has mostly talked has none, so the scale
+/// would fall back to `1.0` under a counter that may read well off, and the summary a drop leaves
+/// would be priced at the plain estimate.
 ///
 /// note: not the budget. Its `context_tokens` is what the *projection* costs, which carries every
 /// label and bracket the projector adds and cannot be divided by a byte count this does not have.

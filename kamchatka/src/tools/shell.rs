@@ -246,9 +246,7 @@ pub struct Shell {
     /// The variables a command is not handed, by name or by a prefix followed by `*`; see
     /// [`env_exclude`] for the ones it is not handed unless somebody says otherwise.
     ///
-    /// note: an address with a password in it is not handed over whatever this says. It is a key
-    /// written into an address, and a list somebody shortened to hand a command the keys would not
-    /// have been written with it in mind.
+    /// note: an address with a password in it is not handed over whatever this says; see `scrubbed`.
     pub env_exclude: Vec<String>,
 }
 
