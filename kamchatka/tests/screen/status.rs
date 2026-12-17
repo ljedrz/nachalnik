@@ -50,6 +50,41 @@ async fn the_budget_puts_the_estimate_beside_what_was_really_charged() {
     );
 }
 
+/// `/budget` names the provider's figure the anchored one starts from, even after an answer that
+/// reported no usage.
+///
+/// note: the figure came from the anchor, which such an answer leaves alone, and the number named
+/// beside it from the last answer's usage, which it empties, so the line read "the provider's own
+/// 0" under a figure built on thousands.
+#[tokio::test]
+async fn the_budget_names_the_figure_it_is_anchored_on() {
+    let mut harness = Harness::new([
+        ModelResponse {
+            usage: Some(Usage {
+                input_tokens: Some(4_321),
+                ..Default::default()
+            }),
+            ..ModelResponse::tool_calls(vec![call("c1", "peek", json!({}))])
+        },
+        ModelResponse::text("done"),
+    ]);
+    harness.app.kernel.add_tool(Arc::new(
+        ConstTool::new("peek", "the answer").with_capabilities([Capability::fs("read")]),
+    ));
+    harness.app.policy.set(
+        &kamchatka::tools::Subject::Capability(Capability::fs("read")),
+        nachalnik::Verdict::Allow,
+    );
+
+    harness.send("look").await;
+    harness.settle().await;
+    harness.send("/budget").await;
+
+    let screen = harness.flat();
+    assert!(screen.contains("anchored on the last response"), "{screen}");
+    assert!(screen.contains("the provider's own 4,321"), "{screen}");
+}
+
 /// A picture the counter cannot price is a floor under the estimate, and not under the anchored
 /// figure once a request carrying it has been answered.
 ///
