@@ -688,7 +688,20 @@ fn in_wire_order(
     // nothing is dropped to achieve an order. A result whose call is in the request was placed by
     // that call above; one that got here another way keeps its place at the end, which
     // `Projection::included` relies on
-    order.extend((0..built.len()).filter(|at| !placed[*at]));
+    //
+    // note: what is left is a second result for a call another result already answers, which only
+    // a projector that does not repair orphans keeps. It is moved to the end, and said, as every
+    // other move here is
+    for at in (0..built.len()).filter(|at| !placed[*at]) {
+        if at + 1 != built.len() {
+            reordered.push(format!(
+                "moved item {} to the end of the request: the call it answers already has a \
+                 result behind it",
+                built[at].0
+            ));
+        }
+        order.push(at);
+    }
 
     // taken rather than cloned: a projection is built for every budget and every preview, and an
     // order is a permutation - each message is wanted exactly once, somewhere else

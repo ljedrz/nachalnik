@@ -276,6 +276,46 @@ fn a_result_nothing_asks_for_keeps_the_place_it_had() {
     assert!(projection.reordered.is_empty(), "nothing had to move");
 }
 
+/// A second result for a call already answered, kept because the repair is off, is said to have
+/// moved when it goes to the end of the request.
+///
+/// note: every other move the projector makes is in `reordered`, and this one was not, so the
+/// request went out with a result past turns it came before and nothing said so.
+#[test]
+fn a_second_result_moved_to_the_end_is_said_to_have_moved() {
+    let call = nachalnik::ToolCall::new("c1", "grep", serde_json::json!({}));
+    let items: Vec<Arc<ContextItem>> = [
+        ContextItem::user("look"),
+        ContextItem::assistant("", vec![call.clone()]),
+        ContextItem::tool_result("c1".into(), "grep", "first", false),
+        ContextItem::tool_result("c1".into(), "grep", "second", false),
+        ContextItem::user("and?"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, mut item)| {
+        item.id = nachalnik::ContextId(index as u64 + 1);
+        Arc::new(item)
+    })
+    .collect();
+
+    let projection = nachalnik::LinearProjector {
+        repair_orphans: false,
+        ..Default::default()
+    }
+    .project(&items);
+
+    assert_eq!(projection.included.last(), Some(&nachalnik::ContextId(4)));
+    assert!(
+        projection
+            .reordered
+            .iter()
+            .any(|line| line.contains("moved item 4 to the end")),
+        "{:?}",
+        projection.reordered
+    );
+}
+
 #[test]
 fn a_request_does_not_copy_the_context_to_build_itself() {
     let kernel = kernel();

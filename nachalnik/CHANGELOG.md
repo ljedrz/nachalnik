@@ -34,6 +34,12 @@ minor bump may break you.
   differently. A model in a loop used to get the same sentence every time until the turn's request
   ceiling ended it. The count is read from the context, so it holds across a resume and an undo.
 
+### fixed
+
+- **A second result for a call already answered is said to have moved when `LinearProjector`
+  sends it at the end of the request.** With `repair_orphans` off such a result is kept, and it went
+  past the turns it came before with nothing in `Projection::reordered` saying so.
+
 ## [0.12.0] - 2026-11-26
 
 ### breaking
