@@ -59,7 +59,6 @@ pub struct Setup {
     reach: Reach,
     /// The records of the session this one was resumed from, for who wrote the turns it inherited.
     earlier: Earlier,
-    policy: Arc<Careful>,
     limits: Limits,
     ops: Vec<Op>,
     schema: Arc<Value>,
@@ -67,18 +66,11 @@ pub struct Setup {
 
 impl Setup {
     /// Builds one; see [`super::build`], which is the only caller.
-    pub(super) fn new(
-        reach: Reach,
-        policy: Arc<Careful>,
-        limits: Limits,
-        layout: Layout,
-        earlier: Earlier,
-    ) -> Self {
+    pub(super) fn new(reach: Reach, limits: Limits, layout: Layout, earlier: Earlier) -> Self {
         let ops = ops();
         Self {
             reach,
             earlier,
-            policy,
             limits,
             schema: Arc::new(schema(&ops, layout)),
             ops,
@@ -138,9 +130,13 @@ impl Tool for Setup {
         let args = inner(&call.args).map_err(|misread| misread.said(Layout::of(&self.schema)))?;
         match action(&args)? {
             "model" => Ok(ToolOutput::new(model(&kernel, &self.earlier))),
-            "tools" => Ok(ToolOutput::new(tools(&kernel, &self.limits, &self.policy))),
-            "permissions" => Ok(ToolOutput::new(permissions(&kernel, &self.policy))),
-            "policy" => Ok(ToolOutput::new(rules(&kernel, &self.policy))),
+            "tools" => Ok(ToolOutput::new(tools(
+                &kernel,
+                &self.limits,
+                self.reach.policy(),
+            ))),
+            "permissions" => Ok(ToolOutput::new(permissions(&kernel, self.reach.policy()))),
+            "policy" => Ok(ToolOutput::new(rules(&kernel, self.reach.policy()))),
             other => Ok(ToolOutput::error(unknown(other, &actions(&self.ops)))),
         }
     }

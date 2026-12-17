@@ -90,7 +90,7 @@ pub fn build(
     layout: Layout,
 ) -> (Installed, Vec<Arc<dyn nachalnik::Tool>>) {
     let anchor = Arc::new(kernel.clone());
-    let reach = Reach(Arc::downgrade(&anchor), policy.clone());
+    let reach = Reach(Arc::downgrade(&anchor), policy);
     let forked = Arc::new(AtomicU64::new(0));
     let history = History::default();
     let earlier = Earlier::default();
@@ -114,7 +114,7 @@ pub fn build(
             earlier.clone(),
             layout,
         )),
-        Arc::new(Setup::new(reach, policy, limits, layout, earlier.clone())),
+        Arc::new(Setup::new(reach, limits, layout, earlier.clone())),
     ];
 
     let installed = Installed {
