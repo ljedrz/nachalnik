@@ -165,6 +165,61 @@ async fn an_item_that_is_not_going_into_the_request_says_why_where_it_is_listed(
     );
 }
 
+/// The header's columns stand over the rows' columns, with the kind column and without it.
+///
+/// note: the header and the rows are formatted apart, and each is a run of bare widths that has to
+/// add up to the other's. A width changed on one side alone would leave every figure under the
+/// wrong heading, and nothing else would notice.
+#[tokio::test]
+async fn the_context_headings_stand_over_their_columns_at_any_width() {
+    let mut harness = Harness::new([]);
+    harness.app.kernel.push(ContextItem::file("a.rs", "one"));
+    harness.app.kernel.push(ContextItem::user("what is this?"));
+    harness.send("/exclude files").await;
+    harness.tab(Tab::Context);
+
+    // wide enough for the kind column, and narrow enough to drop it
+    for width in [120, 80] {
+        let screen = harness.sized(width, 30);
+        let row_of = |needle: &str| -> Vec<char> {
+            screen
+                .lines()
+                .find(|line| line.contains(needle))
+                .unwrap_or_else(|| panic!("no row with `{needle}`: {screen}"))
+                .chars()
+                .collect()
+        };
+        let head = row_of("sending");
+        let at = |needle: &str| {
+            let line: String = head.iter().collect();
+            line[..line.find(needle).expect("in the header")]
+                .chars()
+                .count()
+        };
+        let sending = at("sending") + "sending".len();
+        let held = at("held") + "held".len();
+        let says = at("what it says");
+
+        let going = row_of("what is this?");
+        let out = row_of("a.rs");
+        for (row, figure) in [(&going, sending), (&out, held)] {
+            let line: String = row.iter().collect();
+            assert!(
+                row[figure - 1].is_ascii_digit(),
+                "a figure ends under its heading: {line}"
+            );
+            assert_eq!(row[figure], ' ', "and goes no further: {line}");
+        }
+        let tail = |row: &[char]| row[says..].iter().collect::<String>();
+        assert!(
+            tail(&going).starts_with("what is this?"),
+            "{}",
+            tail(&going)
+        );
+        assert!(tail(&out).starts_with("excluded"), "{}", tail(&out));
+    }
+}
+
 /// The tab's footer says how much of the context the model is *not* being shown.
 ///
 /// note: counted by what the request carries rather than by what it does not, because the row
