@@ -462,6 +462,31 @@ async fn what_is_said_is_handed_on_once() {
     );
 }
 
+/// A call that opens empty and is done whole, with no fragment of its arguments between, hands its
+/// arguments on once, as a message's text is.
+#[tokio::test]
+async fn a_call_done_whole_hands_its_arguments_on() {
+    const CALLED: &str = concat!(
+        "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{",
+        "\"type\":\"function_call\",\"call_id\":\"call_1\",\"name\":\"read\",",
+        "\"arguments\":\"\"}}\n\n",
+        "data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{",
+        "\"type\":\"function_call\",\"call_id\":\"call_1\",\"name\":\"read\",",
+        "\"arguments\":\"{\\\"path\\\":\\\"notes.md\\\"}\"}}\n\n",
+        "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",",
+        "\"output\":[],\"error\":null}}\n\n",
+    );
+
+    let (_, deltas) = shown(CALLED).await;
+    assert_eq!(
+        deltas,
+        [Delta::ToolArgs {
+            call: ToolCallId::from("call_1"),
+            fragment: "{\"path\":\"notes.md\"}".to_owned()
+        }]
+    );
+}
+
 /// An item that opens empty and is done whole, with no fragment between, is read whole and handed
 /// on once: the thinking, the text, and a refusal.
 #[tokio::test]
