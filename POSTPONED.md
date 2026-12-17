@@ -9,6 +9,15 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
 
 ---
 
+- **Public items that nothing in the workspace calls.** Each is part of a published crate's API,
+  so removing one is a breaking change, and keeping one keeps it to maintain and test. It waits on
+  deciding, for each, whether code outside the workspace is meant to use it; the next breaking
+  release of its crate is when one can go.
+  - `nachalnik_eval::Permits::unlimited`
+  - `nachalnik_eval::Trial::faceds`
+  - `kamchatka::endpoint::responses::connect`
+  - `kamchatka::endpoint::connect_with`, whose only caller is `endpoint::connect`
+
 - **The names a served session refuses a command by are bare strings at both ends.** A
   refusal says which command it answers in `about`, as `"attach"`, `"version"` or `"projection"`,
   and the `--connect` client (`remote/client.rs`) and the web page's server (`web/mod.rs`) each
