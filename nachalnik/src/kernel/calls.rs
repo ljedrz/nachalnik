@@ -174,7 +174,6 @@ impl Kernel {
         to
     }
 
-    /// Answers a call that is not run with `said`, as an error joining the turn's checkpoint.
     /// How many of the model's answers just before the one asking for `call` asked for the same
     /// tool with the same unreadable arguments, `written`, counting back until one did not.
     ///
@@ -198,6 +197,7 @@ impl Kernel {
             .count()
     }
 
+    /// Answers a call that is not run with `said`, as an error joining the turn's checkpoint.
     fn refuse(&self, call: &ToolCall, tool: Option<&dyn Tool>, said: String, turn: &mut Batch) {
         self.record_tool_result(call, tool, ToolOutput::error(said), None, None, turn);
     }
