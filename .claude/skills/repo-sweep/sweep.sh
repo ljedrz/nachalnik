@@ -55,7 +55,7 @@ main() {
         printf '%s ' "$(grep -v '^files:\|^split:' "$scope" | tr '\n' ' ')"
         printf '%s' "$(python3 "$(dirname "$0")/candidates.py" "$kind" "$scope" "$tree")"
         echo ' Cover every file and every failure class the scope names in this one turn before you reply: a reply with no tool call ends your exploration, and nothing after it sends you back.'
-        echo 'Now list every FINDING line from this session again, one a line, in the same terse form, leaving out any you no longer stand by. Then, on lines starting with LEAD:, anything you suspected and did not get to verify, with file:line and what would settle it, at most 30 words each. Then, for every failure class the scope and the system prompt name that has no FINDING line, one line: CLEARED: the class - what you searched or read that rules it out, or UNSEARCHED: the class, if you did not get to it; at most 15 words each. Nothing else.'
+        echo 'Do not call any tool now: answer from what you have already written. List every FINDING line from this session again, one a line, in the same terse form, leaving out any you no longer stand by. Then, on lines starting with LEAD:, anything you suspected and did not get to verify, with file:line and what would settle it, at most 30 words each. Then, for every failure class the scope and the system prompt name that has no FINDING line, one line: CLEARED: the class - what you searched or read that rules it out, or UNSEARCHED: the class, if you did not get to it; at most 15 words each. Nothing else.'
     }
     local resume=()
     {

@@ -16,10 +16,14 @@ A listing can say more than an endpoint serves. Before taking a 400 for the wind
 for a larger request that went through: one 400 after a sweep's largest request so far once looked
 like the edge, and another sweep's next request was larger still and answered.
 
---send-reasoning sets kamchatka's `send-reasoning`, for an endpoint that answers a sweep's second
-request with a 400 asking for an earlier assistant message's `reasoning_content`: it then gets
-each turn's thinking back with it. Try the 400 by hand first, since most endpoints reject the
-field instead.
+--send-reasoning sets kamchatka's `send-reasoning`, so that each turn's thinking goes back with it.
+Two kinds of model need it. One whose endpoint answers a sweep's second request with a 400 asking
+for an earlier assistant message's `reasoning_content`. And one that calls tools with its
+conclusions in its thinking and no reply text, as Qwen does: without its thinking it keeps only
+what a reply says, a cut takes the tool results, and a sweep cut part-way has nothing to report -
+one ended 157 requests with no finding. Check the endpoint takes the field first (a request whose
+history has an assistant message with `reasoning`, asked what that reasoning said), since most
+reject it.
 """
 
 import json

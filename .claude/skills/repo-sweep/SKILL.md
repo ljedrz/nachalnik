@@ -57,6 +57,12 @@ cargo build --release -p kamchatka        # run.py copies it, once, for the whol
   parameter and not already at its highest by default, put it in `$SWEEPS/params.txt`, one
   `KEY JSON` per line (for example `reasoning {"effort":"high"}`); `sweep.sh` sends each as
   `/params` before the prompt. A null `reasoning_tokens` in usage does not mean no reasoning.
+- **A model that writes nothing between tool calls loses what it verified at every cut.** The
+  `FINDING:` lines are a sweep's record only if the model writes them as replies; one that keeps
+  its conclusions in its thinking, as Qwen does, has nothing left once a cut takes the tool
+  results, and one such sweep ended 157 requests with nothing to report. After the first sweeps
+  end, `read.py NAME` shows whether replies before the last have any text. If not, configure with
+  `--send-reasoning` where the endpoint takes the thinking back (see `configure.py`).
 - **Another endpoint** is `KAMCHATKA_BASE_URL` set to its base (`https://host/v1`, without
   `/chat/completions`). Check it answers before starting anything: a key that lists models can
   still be refused completions (`Insufficient balance` on a free tier not yet enabled).
