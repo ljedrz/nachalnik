@@ -150,6 +150,15 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   preregistered, and changing what counts in it is the study's decision. Leaving unreadable claims
   out of both the numerator and the denominator, with the count shown, would close it.
 
+- **The feedback experiment tells a subject that copies "did not answer readably" when they did.**
+  `report` reads `Change::shown`, which is `None` both for copies with no readable answer and for a
+  move no larger than the control's own disagreement. The second is told as the first, so at
+  `-r 2` or more a subject can be told something false about what happened. It waits because the
+  told line is part of the instrument: a new line changes the feedback experiment's material, and
+  `script.rs` asks for `VERSION` to be bumped with any change, which moves every fingerprint. A
+  fourth line for a move inside the noise, chosen when `Change::moved` is `Some(true)` and `shown`
+  is `None`, would close it, together with the bump.
+
 - **A counter is not asked about the calls inside a turn kept as blocks, one by one.**
   `TokenCounter::count_message`, `count_item`, `uncounted_message` and `uncounted_item` hand a flat
   turn's calls to the counter as a name and a JSON value each, so a counter that abstains on JSON
