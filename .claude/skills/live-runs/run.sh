@@ -19,14 +19,16 @@ source "$LIVE/key.env"
 name=$1 feed=$(realpath "$2"); shift 2
 out=$LIVE/out/$name rec=$LIVE/rec/$name
 mkdir -p "$LIVE/out" "$LIVE/ws"; rm -rf "$rec" "$out".*; mkdir -p "$rec/kamchatka"
+# a run that cannot start still writes its .code, which is what a waiter waits on
+fail() { echo "run: $1" > "$out.err"; echo 2 > "$out.code"; exit 2; }
 if [ -z "${WS:-}" ]; then
-  WS=$LIVE/ws/$name; rm -rf "$WS"; cp -a "$LIVE/fix/${FIX:-proj}" "$WS" || exit 1
+  WS=$LIVE/ws/$name; rm -rf "$WS"; cp -a "$LIVE/fix/${FIX:-proj}" "$WS" || fail "no fixture ${FIX:-proj} to copy"
 fi
 [ -n "${LIMIT:-}" ] && export KAMCHATKA_CONTEXT_LIMIT=$LIMIT
 export TMPDIR=$rec
 # a session that could not reach its workspace would work, with its write access, wherever this
 # was started - the repository, most likely
-cd "$WS" || exit 1
+cd "$WS" || fail "no workspace at $WS"
 fed() {
   LIVE=$LIVE WS=$WS python3 - "$feed" <<'PY'
 import os, sys

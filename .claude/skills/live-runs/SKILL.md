@@ -81,7 +81,8 @@ The feeds cover more than that list: `ls $SKILL/feeds`. The other drivers:
   for length, two megabytes of answer, a non-streamed body, gzip, forty calls at once, malformed or
   unknown or duplicated calls, an HTML 502.
 - `proxy.py PORT $LIVE/out/raw` with `BASE=http://127.0.0.1:PORT/v1` on a run - every byte the real
-  endpoint sent, for `rawcheck.py`.
+  endpoint sent, for `rawcheck.py`. It relays to OpenRouter only, whatever the run's endpoint was:
+  in front of any other, it would send that endpoint's key to openrouter.ai.
 
 `status.sh` is one line a run. Finished means a `.code` file.
 
@@ -89,7 +90,7 @@ The feeds cover more than that list: `ls $SKILL/feeds`. The other drivers:
 
 For each run, in this order:
 
-1. **The exit status against RUNNING.md's table**, and `NAME.check`: anything but "nothing that
+1. **The exit status against `kamchatka/RUNNING.md`'s table**, and `NAME.check`: anything but "nothing that
    does not add up" is a record that does not hold together.
 2. **The program's own lines**: `grep '^·' NAME.err`. These are the sentences a person reads; look
    for one that is wrong, that vouches for something that did not happen, or that is missing.

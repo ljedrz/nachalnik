@@ -6,6 +6,7 @@ REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SKILL=$REPO/.claude/skills/live-runs
 LIVE=${LIVE:-$REPO/target/agents/live}
 PORT=${PORT:-18765}
+mkdir -p "$LIVE/out"
 curl -s -m 2 "http://127.0.0.1:$PORT/v1/models" > /dev/null \
   || { nohup python3 "$SKILL/fakeapi.py" "$PORT" > "$LIVE/out/fakeapi.log" 2>&1 & sleep 1; }
 modes=("$@")
