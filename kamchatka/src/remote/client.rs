@@ -455,8 +455,12 @@ impl<'a> Client<'a> {
                         if mangled {
                             let _ = self.tell(&crate::headless::not_text(&line));
                         }
+                        // note: a refused write is read past, as the other two branches read past
+                        // one; see `Client::unwritable`. A line piped in as the session finishes
+                        // meets its closed socket, and the ending is already waiting to be read
                         match self.line(&mut write, line.trim()).await {
                             Ok(()) => None,
+                            Err(_) if self.unwritable => None,
                             Err(_) => Some(Left::Dropped),
                         }
                     }

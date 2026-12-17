@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A `--connect` line piped in as the session finishes reads the ending rather than reconnecting
+  for a minute.** The write met the finished session's closed socket and was taken for a dropped
+  connection, as resumes and answers no longer were.
 - **`setup policy` with no compactor says the session refuses an oversized request, as it does by
   default.** It said the provider refuses it, though such a request is never sent unless
   `--send-oversized-requests` is given.
