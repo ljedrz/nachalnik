@@ -510,10 +510,11 @@ impl Reach {
     }
 
     /// Whether `resolved` is beneath a directory `doing` may happen in.
+    ///
+    /// note: asked of [`Reach::root`], so that what a call is judged by and where it is then
+    /// opened from are one test and cannot disagree.
     fn within(&self, resolved: &Path, doing: Access) -> bool {
-        self.roots(doing)
-            .filter_map(|allowed| self.unlinked(allowed))
-            .any(|allowed| resolved.starts_with(allowed))
+        self.root(resolved, doing).is_ok()
     }
 
     /// The allowed directory `path` is under, as `open` and `replace` start from it.
