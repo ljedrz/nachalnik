@@ -403,8 +403,14 @@ impl Reach {
         let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
             return self.overwrite(path, content);
         };
-        if self.confined && self.root(path, Access::Writing)?.is_file() {
-            return self.overwrite(path, content);
+        // note: the root is this file whether or not it is there yet. Asked whether the root is a
+        // file, one not made yet is not, and the write went on to make a new file in a directory
+        // the root was taken for
+        if self.confined {
+            let root = self.root(path, Access::Writing)?;
+            if root.is_file() || root == path {
+                return self.overwrite(path, content);
+            }
         }
         if was
             .as_ref()
@@ -757,8 +763,9 @@ fn opened_beneath(
     // a file allowed on its own - `--sandbox-read notes.txt` - has nothing beneath it to hold an
     // open to, and opening it as a directory refused a file `Reach::allows` had just allowed. The
     // directory it is in is held instead and its name is the one step taken from there: the
-    // place a kernel without `openat2` opens it from as well
-    let root = match root.is_file() {
+    // place a kernel without `openat2` opens it from as well. One not made yet is the same file:
+    // the root is the very path, and it is not a directory
+    let root = match root.is_file() || (root == path && !root.is_dir()) {
         true => root.parent().unwrap_or(root),
         false => root,
     };

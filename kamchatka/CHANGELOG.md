@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A file allowed on its own with `--sandbox-write` can be written before it exists.** `fs write`
+  to it failed with "No such file or directory": a file not made yet was taken for a directory to
+  make a new file in, and then opened as one.
 - **The session record's directory is refused when a directory it really lies in is open to others,
   not only one it is named under.** A `TMPDIR` that was a link into a tree where another user can
   rename things passed the check, and the record could be moved out from under the session.

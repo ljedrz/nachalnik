@@ -752,6 +752,34 @@ fn a_file_allowed_on_its_own_can_be_opened() {
     );
 }
 
+/// A file allowed on its own that does not exist yet is written, as one that does is.
+///
+/// note: whether the root was a file decided between writing in place and renaming a new file over
+/// it, and a file not made yet is not one, so the write took the rename and opened the file it was
+/// given as a directory to make the new one in.
+#[test]
+fn a_file_allowed_on_its_own_is_written_before_it_exists() {
+    let work = common::scratch("alone-new-work");
+    let outside = common::scratch("alone-new-outside");
+    let allowed = outside.join("notes.txt");
+    let _ = std::fs::remove_file(&allowed);
+    let reach = Reach {
+        workdir: work,
+        writable: vec![allowed.clone()],
+        readable: Vec::new(),
+        shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
+        confined: true,
+    };
+
+    let resolved = reach
+        .allows(&allowed.to_string_lossy(), Access::Writing)
+        .expect("it was allowed");
+    reach
+        .replace(&resolved, b"first words")
+        .expect("it is written, since it was allowed read-write");
+    assert_eq!(std::fs::read_to_string(&allowed).unwrap(), "first words");
+}
+
 /// A chain of links longer than the resolver follows is refused, not taken for a file to be made.
 ///
 /// note: dangling all the way, because that is the chain the bound is reached on: a chain that
