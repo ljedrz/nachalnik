@@ -214,13 +214,13 @@ impl App {
     /// note: the size is measured against the limit the endpoint published, and where it published
     /// none, against the context the refusal was for: no smaller than that, the next request is
     /// refused as well. Without it every line after the refusal was sent and refused in turn.
+    ///
+    /// note: a limit of `0` is no limit, as the kernel reads it: it is what an endpoint that does
+    /// not know says, and taken literally every request after one refusal would be too large.
     pub fn oversized(&self) -> bool {
         self.oversized.is_some_and(|refused| {
             let budget = self.kernel.budget();
-            match budget.limit {
-                Some(limit) => budget.used() > limit,
-                None => budget.used() >= refused,
-            }
+            still_too_large(budget.used(), budget.limit, refused)
         })
     }
 
@@ -255,5 +255,31 @@ impl App {
         if self.overspent {
             self.interrupt();
         }
+    }
+}
+
+/// Whether a request of `used` tokens would be refused again after one of `refused` was: over the
+/// limit where there is one, and otherwise no smaller than the refused one.
+fn still_too_large(used: usize, limit: Option<usize>, refused: usize) -> bool {
+    match limit.filter(|limit| *limit != 0) {
+        Some(limit) => used > limit,
+        None => used >= refused,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::still_too_large;
+
+    /// After a refusal, a request is too large again by the limit where the endpoint gave one, by
+    /// the refused size where it gave none, and a limit of `0` is none.
+    #[test]
+    fn a_limit_of_nothing_does_not_hold_every_request_back() {
+        assert!(still_too_large(1_001, Some(1_000), 5_000));
+        assert!(!still_too_large(999, Some(1_000), 5_000));
+        assert!(still_too_large(5_000, None, 5_000));
+        assert!(!still_too_large(4_999, None, 5_000));
+        assert!(!still_too_large(4_999, Some(0), 5_000));
+        assert!(still_too_large(5_000, Some(0), 5_000));
     }
 }

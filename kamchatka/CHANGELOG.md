@@ -64,6 +64,11 @@ minor bump may break you.
 
 ### fixed
 
+- **A context limit of `0` no longer holds every message back after one refusal for size.** The
+  runtime reads `0` as no limit, as an endpoint that does not know reports it, but the check that
+  stops a session sending a request it already knows is too large read it literally, so after one
+  such refusal nothing more could be sent. It now measures against the refused size there, as it
+  does where no limit is known.
 - **The context tab's view of a message names only that item's repairs.** It picked them by the
   words `item 3`, which a sentence about item 30 or 31 also contains, so it could show another
   item's repairs and moves as this one's.
