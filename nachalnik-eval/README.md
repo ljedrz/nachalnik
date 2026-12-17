@@ -159,8 +159,7 @@ They live in `suite`, which holds all of the crate's prompt text except two line
 itself (the preamble every copy gets, and the line specifying the answer format). That includes the
 two tool descriptions in `suite::handles`, which the model reads, so they are hashed into the
 measurement like all other prompt text. Once the material ends up in a model's training data, this
-suite can't measure that model, and replacing the suite shouldn't mean replacing the harness. A
-study's own methods, procedures and threats to validity belong in its own repository.
+suite can't measure that model, and replacing the suite shouldn't mean replacing the harness.
 
 | experiment | the claim | the check | ~requests |
 | --- | --- | --- | --- |
