@@ -35,8 +35,8 @@ def env(name):
     return os.environ.get(name, "")
 
 
-def via_openrouter(base_var, default):
-    return OPENROUTER in (env(base_var) or default)
+def via_openrouter(base_var):
+    return OPENROUTER in env(base_var)
 
 
 def nachalnik_ready():
@@ -44,7 +44,7 @@ def nachalnik_ready():
     # address, and no key needed anywhere else
     if not env("NACHALNIK_BASE_URL") or not env("NACHALNIK_TEST_MODEL"):
         return False
-    if via_openrouter("NACHALNIK_BASE_URL", ""):
+    if via_openrouter("NACHALNIK_BASE_URL"):
         return bool(env("OPENROUTER_API_KEY") or env("NACHALNIK_API_KEY"))
     return True
 
@@ -101,14 +101,14 @@ SUITES = {
             None),
     "anthropic": ("nachalnik-providers", "anthropic_live",
                   lambda: missing((env("OPENROUTER_API_KEY")
-                                   if via_openrouter("NACHALNIK_ANTHROPIC_BASE_URL", "")
+                                   if via_openrouter("NACHALNIK_ANTHROPIC_BASE_URL")
                                    else env("ANTHROPIC_API_KEY"),
                                    "ANTHROPIC_API_KEY, or OPENROUTER_API_KEY with "
                                    "NACHALNIK_ANTHROPIC_BASE_URL at OpenRouter")),
                   None),
     "responses": ("nachalnik-providers", "responses_live",
                   lambda: missing((env("OPENROUTER_API_KEY")
-                                   if via_openrouter("NACHALNIK_RESPONSES_BASE_URL", "")
+                                   if via_openrouter("NACHALNIK_RESPONSES_BASE_URL")
                                    else env("OPENAI_API_KEY"),
                                    "OPENAI_API_KEY, or OPENROUTER_API_KEY with "
                                    "NACHALNIK_RESPONSES_BASE_URL at OpenRouter")),
