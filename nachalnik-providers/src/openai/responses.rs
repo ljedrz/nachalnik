@@ -411,8 +411,12 @@ impl Streamed {
                     }
                     // note: use the finished item's arguments where present, not the fragments.
                     // They are the same text when nothing went wrong; the item's are the server's
-                    // account when something did
+                    // account when something did. Where no fragment came, they are handed on now,
+                    // as a message's text is, or the screen shows a call with no arguments
                     if !whole.is_empty() {
+                        if arguments.is_empty() {
+                            deltas.tool_args(ToolCallId(call_id.clone()), whole.as_str());
+                        }
                         *arguments = whole;
                     }
                 }

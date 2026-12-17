@@ -23,6 +23,9 @@ minor bump may break you.
   `OpenAiCompatible` already did. The batch submission and its polls sent a bearer token of nothing.
 - **A Gemini listing that gives `inputTokenLimit` as `0` sets no context limit.** It became a
   window of nothing, where the same `0` in an OpenAI-compatible listing is already read as no limit.
+- **A Responses API call whose arguments arrive only with the finished item is shown with them.**
+  With no argument fragments streamed before it, the arguments were recorded but never handed on, so
+  the screen showed a call with none.
 
 ## [0.12.0] - 2026-11-26
 
