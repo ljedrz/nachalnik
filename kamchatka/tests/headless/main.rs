@@ -987,6 +987,59 @@ async fn a_step_with_a_message_in_ready_waits_for_the_calls() {
     );
 }
 
+/// A pass naming one item in both of its lists, or twice in one, is said as one item, with its
+/// tokens counted once, as it is taken.
+///
+/// note: `apply_compaction` moves such an item once, removal winning, but the list said before
+/// it showed a row for each naming and summed its tokens for each.
+#[tokio::test]
+async fn a_pass_naming_an_item_twice_is_said_as_taking_it_once() {
+    use nachalnik::{Budget, CompactionPlan, Compactor, ContextId};
+
+    struct Twice(ContextId);
+
+    #[nachalnik::async_trait]
+    impl Compactor for Twice {
+        fn should_compact(&self, _budget: &Budget) -> bool {
+            false
+        }
+
+        async fn plan(
+            &self,
+            _items: &[std::sync::Arc<ContextItem>],
+            _budget: &Budget,
+        ) -> Option<CompactionPlan> {
+            Some(CompactionPlan {
+                remove: vec![self.0, self.0],
+                elide: vec![self.0],
+                summary: None,
+                reason: "named twice".to_owned(),
+            })
+        }
+    }
+
+    let run = run("/compact\n", vec![], |app| {
+        app.kernel.push(ContextItem::user("an old question"));
+        let id = app.kernel.items().last().expect("pushed").id;
+        app.kernel.push(ContextItem::user("and a newer one"));
+        app.kernel.set_compactor(Some(Arc::new(Twice(id))));
+    })
+    .await;
+
+    assert!(run.prose.contains("would take 1 item(s)"), "{}", run.prose);
+    assert_eq!(
+        run.prose.matches("] exclude, out of the request").count(),
+        1,
+        "one row for the item: {}",
+        run.prose
+    );
+    assert!(
+        !run.prose.contains("] elide, leaving a marker"),
+        "removal wins: {}",
+        run.prose
+    );
+}
+
 /// One line answers the caller that sent it, without a transcript to read back.
 ///
 /// note: this is the half `Headless` no longer has to scrape. Every assertion here used to be a

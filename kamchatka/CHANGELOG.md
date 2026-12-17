@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`/compact` lists an item a pass names twice once, and counts its tokens once.** A compactor
+  naming an item in both of its lists, or twice in one, had it listed and counted for each naming,
+  while the pass takes it once, removal winning.
 - **`/budget` names the provider's figure its anchored line is built on.** After an answer that
   reported no usage it said "the provider's own 0" beside a figure built on thousands, reading the
   last answer's usage rather than the anchor's.
