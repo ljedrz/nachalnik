@@ -70,7 +70,7 @@ def resolve(spec: list[str], all_files: list[str]) -> list[str]:
 def read(tree: str, path: str) -> list[str]:
     try:
         with open(os.path.join(tree, path), encoding="utf-8") as f:
-            return f.read().split("\n")
+            return f.read().splitlines()
     except (UnicodeDecodeError, OSError):
         return []
 
@@ -81,7 +81,8 @@ def capped(items: list[str], sep: str = "; ") -> str:
 
 
 def sizes(tree, files):
-    return capped([f"{f} {len(read(tree, f))}" for f in files], ", ")
+    # every file, uncapped: the first message asks the model to cover each one
+    return ", ".join(f"{f} {len(read(tree, f))}" for f in files)
 
 
 def postponed(tree, files, all_files):
@@ -131,6 +132,11 @@ def class_hits(kind, tree, files):
             out.append(f"({letter}) no pattern: read for it")
             continue
         rx = re.compile(pat)
+        searched = [f for f in files if f.endswith((".rs", ".py", ".sh"))]
+        if not searched:
+            # nothing the pattern reads is in the scope, so its silence clears nothing
+            out.append(f"({letter}) not searched: the scope names no code file")
+            continue
         hits = collections.OrderedDict()
         for f in files:
             if not f.endswith((".rs", ".py", ".sh")):
@@ -365,10 +371,11 @@ def dangling(tree, files, all_files):
             continue
         for n, line in enumerate(read(tree, f), 1):
             for tok in re.findall(r"`([^`\s]{3,60})`", line):
-                t = tok.strip("()[]{}.,;:")
+                # a path's leading dot is its own (`.github/...`); only what prose puts after it goes
+                t = tok.strip("()[]{}").rstrip(".,;:")
                 if "*" in t:
                     continue
-                if "/" in t and re.search(r"\.\w+$", t):
+                if re.search(r"\.(rs|md|py|sh|toml|yml|yaml|json|txt|html)$", t):
                     if not any(x == t or x.endswith("/" + t) for x in names):
                         out.append(f"`{tok}` {f}:{n} (no such file)")
                     continue
@@ -416,7 +423,9 @@ def run(kind, scope, tree):
             parts.append(f"TEST HELPERS of one name in several files: {capped(helpers)}.")
     if kind == "maintain":
         big = sorted(((len(read(tree, f)), f) for f in files), reverse=True)
-        parts.append("LARGEST FILES: " + ", ".join(f"{f} {n}" for n, f in big[:8] if n > 600) + ".")
+        large = [f"{f} {n}" for n, f in big[:8] if n > 600]
+        if large:
+            parts.append("LARGEST FILES: " + ", ".join(large) + ".")
         lf = long_functions(tree, files)
         if lf:
             parts.append(f"LONGEST FUNCTIONS (120 lines and over): {capped(lf)}.")
@@ -495,6 +504,20 @@ def check(tree):
                 if not resolve([item.lstrip("!")], all_files):
                     print(f"{path}: {item} names nothing tracked")
                     bad += 1
+    # not a failure: two scopes of one kind may share a file they look in for different classes,
+    # but each pair is listed so that a person decides it rather than nobody
+    for kind in sorted(os.listdir(os.path.join(HERE, "scopes"))):
+        if kind == "friction":
+            continue
+        owners = collections.defaultdict(list)
+        for n in sorted(os.listdir(os.path.join(HERE, "scopes", kind))):
+            first = open(os.path.join(HERE, "scopes", kind, n)).readline()
+            if first.startswith("files:"):
+                for f in resolve(first.split()[1:], all_files):
+                    owners[f].append(n[:-4])
+        shared = collections.Counter(tuple(o) for o in owners.values() if len(o) > 1)
+        for scopes, count in sorted(shared.items()):
+            print(f"shared in {kind}: {count} files by {', '.join(scopes)}")
     return bad
 
 
