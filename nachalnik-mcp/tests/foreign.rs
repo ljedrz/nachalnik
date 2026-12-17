@@ -297,6 +297,32 @@ async fn a_server_that_dies_before_the_handshake_says_why() {
     );
 }
 
+/// A progress bar redrawn with `\r` is what a terminal shows of it, its last frame, so the reason a
+/// server gives after one is kept.
+///
+/// note: the frames ran into the line after them, and a line is kept to its first thousand bytes,
+/// so the reason was cut off behind them.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_reason_after_a_progress_bar_is_kept() {
+    let mut command = Command::new("sh");
+    command.arg("-c").arg(
+        "i=0; while [ $i -lt 300 ]; do printf 'fetching %d%%\\r' $i >&2; i=$((i+1)); done; \
+             printf 'error: no such package\\r\\n' >&2; exit 1",
+    );
+
+    let e = match Server::spawn("installing", command).await {
+        Ok(_) => panic!("nothing answered the handshake"),
+        Err(e) => e,
+    };
+    let refused = e.to_string();
+    assert!(refused.contains("error: no such package"), "{refused}");
+    assert!(
+        !refused.contains("fetching 1%"),
+        "the frames written over are not: {refused}"
+    );
+}
+
 /// What a server writes to standard error without ending a line is kept to a line's worth.
 ///
 /// note: the tail kept a bounded number of lines and no bound on one, so a server writing without

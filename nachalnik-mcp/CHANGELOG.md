@@ -14,6 +14,10 @@ minor bump may break you.
   with the pipe to a server that reads nothing more full, that wait never ended, so the call was
   held past the limit meant to end it. The notice now gets two seconds, and the call's error says
   the server could not be told to stop.
+- **The reason a spawned server gives after a progress bar redrawn with `\r` reaches the error.**
+  The frames ran into the line after them, and a line of standard error is kept to its first
+  thousand bytes, so the reason was cut off behind them. A `\r` now starts the line again, as a
+  terminal shows it.
 
 ## [0.13.0] - 2026-11-26
 
