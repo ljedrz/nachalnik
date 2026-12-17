@@ -130,9 +130,8 @@ pub(super) fn look(
 /// How many rows one `look` lists, with a selector or without one.
 ///
 /// note: a cap, as `glob` has one, because the listing grows with the session and nothing else
-/// bounds it. A model that called `look` with 362 items in its context was handed 13,115 tokens of
-/// rows, of which an output limit let it see 8,471, and the next request grew by the same. The
-/// header still counts and prices every item, so a capped listing is true about the whole context
+/// bounds it: a long session's listing can outrun the output limit, and every request after it
+/// carries it again. The header still counts and prices every item, so a capped listing is true about the whole context
 /// and short only of the rows.
 ///
 /// note: the most recent rather than the first, as `log` shows its most recent records. The items
@@ -254,13 +253,11 @@ fn floor(items: &[Arc<ContextItem>]) -> &'static str {
 /// number the decision turns on - what giving this class up would free - and the context's total is
 /// on the line beside it to read them against. The rest of the accounting is `budget`'s.
 ///
-/// note: the context's total and not the request's, which this line once gave. The two figures are
-/// sums over the matched items, and the request's total is a sum over every item plus the tool
-/// definitions, which have no row in the table under it, so a header that put one beside the other
-/// read as "this class is 1,531 of a 6,107 request, and 4,576 is somewhere else in it". A model
-/// budgeting against it concluded that the tool definitions were a quarter of a context it cannot
-/// act on and that the four results it could give up were a quarter of what was costing it, both
-/// wrong in the direction that makes giving things up look futile. The definitions are named on the
+/// note: the context's total and not the request's. The two figures are sums over the matched
+/// items, and the request's total is a sum over every item plus the tool definitions, which have no
+/// row in the table under it. Beside the request's total, a model budgeting against the line reads
+/// the definitions as part of a context it cannot act on, and what it could give up as a smaller
+/// share than it is, which makes giving things up look futile. The definitions are named on the
 /// request's own line below.
 ///
 /// note: the items a change would refuse are marked here rather than left to be discovered by the

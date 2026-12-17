@@ -546,10 +546,10 @@ impl Query {
         //
         // note: clamped, and said where the figure is. A log is the one thing here that grows
         // without a call asking it to - a session's own record is append-only and grows for as long
-        // as the run does - so `take: 999999` on a real log was once the whole of it in one answer,
-        // which the compactor then elided on the way in: a session that read its own log in bulk
-        // could not read it again to find out why, because the record of the read was in what the
-        // read had replaced with a marker
+        // as the run does - so an unclamped `take` can be the whole of it in one answer, which the
+        // compactor then elides on the way in: a session that read its own log in bulk could not
+        // read it again to find out why, because the record of the read is in what the read had
+        // replaced with a marker
         let capped = self.take.map(|take| take.min(super::TAKE));
         let shown = match capped {
             Some(take) => take.min(read.matched.len()),
