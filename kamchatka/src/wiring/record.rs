@@ -478,18 +478,25 @@ pub(crate) fn unclaimed(stem: &Path) -> Result<(PathBuf, PathBuf, std::fs::File)
 mod tests {
     use super::*;
 
+    /// An empty directory of this name under the system's temporary directory.
+    ///
+    /// note: not `tests/common`'s `scratch`, which builds under `CARGO_TARGET_TMPDIR`; cargo hands
+    /// that to integration tests, not unit tests. One fixed name, emptied on entry, so nothing
+    /// accumulates.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a directory to work in");
+        dir
+    }
+
     /// A session writes beside a record rather than over it, however it came by the same name.
     ///
     /// note: `-r` is printed at the end of every run, and a resumed session keeps the name of the
     /// session it resumed, so every resume would otherwise write over the log it had just read.
     #[test]
     fn a_record_never_writes_over_one_that_is_already_there() {
-        // note: not `tests/common`'s `scratch`, which builds under `CARGO_TARGET_TMPDIR`; cargo
-        // hands that to integration tests, not unit tests. One fixed name, emptied on entry, so
-        // nothing accumulates
-        let dir = std::env::temp_dir().join("kamchatka-unclaimed");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a directory to work in");
+        let dir = scratch("kamchatka-unclaimed");
         let stem = dir.join("2026-09-15T13-34-29Z");
 
         let (log, state, _) = unclaimed(&stem).expect("nothing is there yet");
@@ -522,9 +529,7 @@ mod tests {
     /// snapshot leaves, and one that had never been written at all must not get its name back.
     #[test]
     fn a_log_left_without_its_snapshot_is_a_name_that_is_taken() {
-        let dir = std::env::temp_dir().join("kamchatka-unclaimed-alone");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a directory to work in");
+        let dir = scratch("kamchatka-unclaimed-alone");
         let stem = dir.join("2026-09-16T08-00-00Z");
         std::fs::write(dir.join("2026-09-16T08-00-00Z.jsonl"), "one").expect("written");
 
@@ -545,9 +550,7 @@ mod tests {
     /// in or a full disk is the reason there is no record.
     #[test]
     fn a_name_that_cannot_be_written_at_all_is_said_as_it_is() {
-        let dir = std::env::temp_dir().join("kamchatka-unclaimed-nowhere");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a directory to work in");
+        let dir = scratch("kamchatka-unclaimed-nowhere");
         std::fs::write(dir.join("afile"), "not a directory").expect("written");
 
         let refused = unclaimed(&dir.join("afile").join("session")).expect_err("nowhere to write");
@@ -660,9 +663,7 @@ mod tests {
     /// wherever it pointed.
     #[test]
     fn a_link_at_the_snapshots_name_is_not_written_through() {
-        let dir = std::env::temp_dir().join("kamchatka-unclaimed-link");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("a directory to work in");
+        let dir = scratch("kamchatka-unclaimed-link");
         let stem = dir.join("2026-09-22T12-00-00Z");
         std::os::unix::fs::symlink(dir.join("nowhere"), dir.join("2026-09-22T12-00-00Z.json"))
             .expect("a link");

@@ -1168,16 +1168,20 @@ mod tests {
         assert!(ended(&kernel), "a record after the end undid it");
     }
 
+    /// A setup that records nothing, builds no tools and does not compact.
+    fn quiet() -> Setup {
+        Setup {
+            record: false,
+            tools: Some(Vec::new()),
+            compact: None,
+            ..Default::default()
+        }
+    }
+
     /// A session wired the way the tests here wire one: no tools, so nothing is built and
     /// nothing is asked of the sandbox, and a provider that reaches nothing.
     fn wired(setup: Setup) -> Wired {
-        setup
-            .wire(Arc::new(nachalnik_providers::OpenAiCompatible::new(
-                "scripted",
-                "http://127.0.0.1:1",
-                "",
-            )))
-            .expect("the wiring failed")
+        setup.wire(provider()).expect("the wiring failed")
     }
 
     /// A tool the settings leave off the starting list is never offered, not offered and then
@@ -1240,13 +1244,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kamchatka-carried-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("a directory");
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).expect("private");
-        let first = wired(Setup {
-            record: false,
-            tools: Some(Vec::new()),
-            compact: None,
-            ..Default::default()
-        })
-        .app;
+        let first = wired(quiet()).app;
         first.kernel.push(ContextItem::user("before the restart"));
         let state = dir.join("first.json");
         first
@@ -1255,10 +1253,7 @@ mod tests {
 
         let mut resumed = wired(Setup {
             resume: Some(first.kernel.snapshot()),
-            record: false,
-            tools: Some(Vec::new()),
-            compact: None,
-            ..Default::default()
+            ..quiet()
         })
         .app;
         resumed.recall(&state);
@@ -1301,10 +1296,7 @@ mod tests {
         let app = wired(Setup {
             system: Some("be brief".to_owned()),
             files: vec![file.display().to_string()],
-            record: false,
-            tools: Some(Vec::new()),
-            compact: None,
-            ..Default::default()
+            ..quiet()
         })
         .app;
         let _ = std::fs::remove_file(&file);
@@ -1328,10 +1320,7 @@ mod tests {
     fn a_restart_starts_a_session_rather_than_carrying_the_last_one_on() {
         let base = Setup {
             resume: Some(said_something()),
-            record: false,
-            tools: Some(Vec::new()),
-            compact: None,
-            ..Default::default()
+            ..quiet()
         };
         let old = wired(base.clone()).app;
         let (fresh, _) = base.relaunch(&old, provider()).expect("a fresh session");
@@ -1362,10 +1351,7 @@ mod tests {
     fn the_session_a_restart_starts_is_not_the_one_it_replaced() {
         let base = Setup {
             session_name: Some("before-the-restart".to_owned()),
-            record: false,
-            tools: Some(Vec::new()),
-            compact: None,
-            ..Default::default()
+            ..quiet()
         };
         let old = wired(base.clone()).app;
         let (fresh, _) = base.relaunch(&old, provider()).expect("a fresh session");
