@@ -108,8 +108,8 @@ pub async fn attach_within(
             clashes.into_iter().partition(|id| taken.contains(id));
         if !elsewhere.is_empty() {
             return Err(format!(
-                "`{line}` offers {} under a name another server's tools already have; give each \
-                 server its own with `name=command`",
+                "`{line}` offers {} under a name another tool already has; give each server its \
+                 own with `name=command`",
                 elsewhere.join(", ")
             ));
         }

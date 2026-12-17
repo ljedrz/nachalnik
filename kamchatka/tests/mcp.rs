@@ -517,7 +517,7 @@ async fn a_server_whose_tools_would_displace_another_is_refused() {
     assert!(
         refused
             .as_ref()
-            .is_err_and(|why| why.contains("py__add") && why.contains("already have")),
+            .is_err_and(|why| why.contains("py__add") && why.contains("another tool already has")),
         "{refused:?}"
     );
     assert_eq!(wired.app.kernel.tool_ids(), ["py__add"]);
