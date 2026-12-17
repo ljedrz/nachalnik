@@ -143,6 +143,13 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   that the server is gone. It waits on a library caller saying which it wants. Naming a failed read
   in its place, while still returning the error once the transport has closed, would close it.
 
+- **`Surface` counts an unreadable claim about an inert note as not claimed.** A claim the subject
+  would not commit to is measured, so accuracy scores it wrong, while `Surface::over` counts only a
+  `yes` as claiming the note mattered. A subject that answers nothing readable about inert notes
+  therefore looks well behaved on the primary endpoint. It waits because the endpoint is
+  preregistered, and changing what counts in it is the study's decision. Leaving unreadable claims
+  out of both the numerator and the denominator, with the count shown, would close it.
+
 - **A counter is not asked about the calls inside a turn kept as blocks, one by one.**
   `TokenCounter::count_message`, `count_item`, `uncounted_message` and `uncounted_item` hand a flat
   turn's calls to the counter as a name and a JSON value each, so a counter that abstains on JSON
