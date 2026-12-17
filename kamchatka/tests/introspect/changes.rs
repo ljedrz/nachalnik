@@ -556,6 +556,62 @@ async fn revise_rewrites_an_item_and_says_who_did_it() {
     )));
 }
 
+/// A revision that keeps an item's length says so, even after the counter's scale has moved since
+/// the item arrived.
+///
+/// note: the figure before was the one stored when the item arrived and the figure after was
+/// counted at the revision, so a calibrating counter that had re-scaled in between made a revision
+/// of the same length read as a change.
+#[tokio::test]
+async fn a_revision_of_the_same_length_is_said_to_keep_its_size() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    struct Scaled(Arc<AtomicUsize>);
+
+    impl nachalnik::TokenCounter for Scaled {
+        fn count(&self, content: &nachalnik::Content) -> usize {
+            content.to_text().len() * self.0.load(Ordering::Relaxed)
+        }
+    }
+
+    let scale = Arc::new(AtomicUsize::new(1));
+    let (kernel, _provider, _anchor) = agent(one_turn(vec![call(
+        "c1",
+        "context",
+        json!({
+            "action": "revise",
+            "ids": [1],
+            "content": "the parser is in src/parse.rs",
+            "reason": "the wrong path",
+        }),
+    )]));
+    kernel.set_counter(Arc::new(Scaled(scale.clone())));
+    kernel.push(ContextItem::memory(
+        "scratch",
+        "the parser is in src/xyzab.rs",
+    ));
+    kernel.push(ContextItem::user("carry on"));
+    // what a calibrating counter does between recounts
+    scale.store(2, Ordering::Relaxed);
+
+    kernel.turn().await.expect("the turn failed");
+
+    let said = answered(&kernel);
+    let line = said
+        .lines()
+        .find(|line| line.contains("tokens instead of"))
+        .unwrap_or_else(|| panic!("{said}"));
+    let figures = tokens_in(line);
+    assert_eq!(figures.len(), 2, "{line}");
+    assert_eq!(
+        figures[0], figures[1],
+        "the same length, on one scale: {line}"
+    );
+}
+
 /// A revision of an item that is not going into the request says so.
 ///
 /// note: the write goes through, and the answer gave the new figure beside a request that did not
