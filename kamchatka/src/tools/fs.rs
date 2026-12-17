@@ -293,7 +293,13 @@ impl Tool for Fs {
             "glob" => self.glob.invoke(args, output).await,
             "grep" => self.grep.invoke(args, output).await,
             "write" => self.write.invoke(args, output).await,
-            _ => self.edit.invoke(args, output).await,
+            "edit" => self.edit.invoke(args, output).await,
+            // an operation in the table with no arm here, which `checked` lets through: said, not
+            // run as some other operation
+            other => Ok(ToolOutput::error(format!(
+                "`{other}` is not something `fs` does; it does {}.",
+                actions(&self.ops).join(", ")
+            ))),
         }
     }
 }
