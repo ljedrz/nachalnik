@@ -156,10 +156,7 @@ impl Reach {
     ///
     /// note: the sentence says the same path will be refused again, because a refusal that does not
     /// close the retry invites a retry and the same path comes straight back. It names no path but
-    /// the one it was handed. Every concrete path in a refusal is read as a path to try, because a
-    /// refusal is read under pressure to try something else: offered `./~`, a model refused
-    /// `~/notes.txt` reads `./~`. That spelling lives in `PATH_ARG` instead, which is read while
-    /// choosing.
+    /// the one it was handed; the `./~` spelling is in `PATH_ARG`, whose note says why.
     pub fn allows(&self, path: &str, doing: Access) -> Result<PathBuf, String> {
         self.judged(path, doing, true, true, None)
     }
