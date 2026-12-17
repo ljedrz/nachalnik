@@ -581,6 +581,73 @@ fn a_refusal_names_what_was_opened_up() {
     );
 }
 
+/// Under a refused `fs:write`, a write to a path opened for reading is not sent to write in the
+/// working directory instead.
+///
+/// note: the working directory is read-only too in such a session, as the refusal of any other path
+/// says, so pointing the model there sends it to a second refusal.
+#[tokio::test]
+async fn a_read_only_path_under_a_refused_write_sends_nowhere_else() {
+    use kamchatka::{sandbox::Reach, tools::Subject};
+    use nachalnik::{Capability, OutputSink, Verdict, test::call};
+
+    let dir = common::workdir("read-only-nowhere")
+        .canonicalize()
+        .expect("it exists");
+    let opened = PathBuf::from("/usr/share");
+    let policy = Arc::new(Careful::new());
+    policy.set(&Subject::Capability(Capability::fs("write")), Verdict::Deny);
+    let tools = kamchatka::tools::builtin(
+        Shell {
+            workdir: dir.clone(),
+            writable: Vec::new(),
+            readable: vec![opened.clone()],
+            shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
+            devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
+            policy: policy.clone(),
+            confined: false,
+            limits: Limits::default(),
+            stragglers: Default::default(),
+            layout: kamchatka::tools::Layout::Wrapped,
+            env_exclude: kamchatka::tools::env_exclude(),
+        },
+        Reach {
+            workdir: dir.clone(),
+            writable: Vec::new(),
+            readable: vec![opened.clone()],
+            shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
+            confined: true,
+        },
+        Limits::default(),
+    );
+    let fs = tools
+        .iter()
+        .find(|it| it.spec().id == "fs")
+        .expect("`fs` is one of them");
+
+    let refused = fs
+        .invoke(
+            &call(
+                "c1",
+                "fs",
+                serde_json::json!({
+                    "action": "write", "path": "/usr/share/nothing-here.txt", "content": "x",
+                }),
+            ),
+            OutputSink::disconnected(),
+        )
+        .await
+        .expect("the tool answers")
+        .content
+        .to_text()
+        .into_owned();
+    assert!(refused.contains("opened for reading only"), "{refused}");
+    assert!(
+        !refused.contains("may write in"),
+        "it named somewhere to write in a session that writes nowhere: {refused}"
+    );
+}
+
 /// Under a refused `fs:write` the refusal calls the reach read-only, in the words the confinement
 /// uses for the same session.
 ///

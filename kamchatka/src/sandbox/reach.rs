@@ -265,13 +265,23 @@ impl Reach {
                         .filter_map(|allowed| self.unlinked(allowed))
                         .any(|allowed| resolved.starts_with(allowed)) =>
             {
-                Err(format!(
-                    "{}: opened for reading only, so it cannot be changed. This session may write \
-                     in {} - write there instead, or ask for this path to be opened up for \
-                     writing and say what you need it for.",
-                    path.display(),
-                    self.writable()
-                ))
+                // under a refused `fs:write` there is nowhere to send the model instead, and naming
+                // the working directory as writable would contradict every other refusal it reads
+                Err(match writing {
+                    true => format!(
+                        "{}: opened for reading only, so it cannot be changed. This session may \
+                         write in {} - write there instead, or ask for this path to be opened up \
+                         for writing and say what you need it for.",
+                        path.display(),
+                        self.writable()
+                    ),
+                    false => format!(
+                        "{}: opened for reading only, so it cannot be changed, and writing is \
+                         refused in this session. Ask for this path to be opened up for writing \
+                         and say what you need it for.",
+                        path.display()
+                    ),
+                })
             }
             // note: the `shell-read` paths are in the shell's reach, read-only, and not in this
             // reach. A model sent to ask for one to be opened asks for a file it could already
