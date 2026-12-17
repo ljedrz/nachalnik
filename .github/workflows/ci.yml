@@ -41,8 +41,8 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-features --all-targets --locked -- -D warnings
       # and again without the screen, because some lints only fire there, and the test job's
-      # `check` and `test` runs only warn. `recalled` reached a release that way: a field only used
-      # behind `tui`, so it was dead code without the screen, which `--all-features` can't see.
+      # `check` and `test` runs only warn. A field used only behind `tui` is dead code without the
+      # screen, which `--all-features` can't see.
       # These are `kamchatka`'s two builds without a screen: the plain one, and the one the README
       # suggests for embedding
       - name: clippy, no screen
@@ -116,8 +116,8 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # note: nextest rather than `cargo test`, which runs one test binary at a time. Nextest runs
-      # them all in parallel: on four cores the suite takes 35 seconds instead of 116. The `ci`
-      # profile is in `.config/nextest.toml`
+      # them all in parallel, which takes a fraction of the time. The `ci` profile is in
+      # `.config/nextest.toml`
       - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
         with:
           tool: nextest

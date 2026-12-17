@@ -8,8 +8,8 @@
 #
 # `Sandbox::argv` builds the arguments `--confine-and-run` takes, which the sandbox tests run the
 # program with. If it is empty or a single empty argument, each of those tests starts a whole
-# session instead of confining one command. When sessions still ran their commands this way, that
-# grew to 14601 processes in a few minutes; it stays excluded rather than finding out again.
+# session instead of confining one command, which starts more of them without end; it stays
+# excluded.
 exclude_re = [
     'replace Stragglers::call_of -> Option<usize> with Some',
     'replace == with != in Stragglers::call_of',
