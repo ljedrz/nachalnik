@@ -25,7 +25,7 @@ use nachalnik_eval::{
 #[path = "common/mod.rs"]
 mod common;
 
-use common::{DEPOT_RULES, FALLBACK, Rule, Rulebook, Say, subject};
+use common::{DEPOT_RULES, FALLBACK, Rule, Rulebook, Say, check, noted, of, subject};
 
 /// Runs one experiment on a fresh subject and scores it.
 async fn run(experiment: impl Experiment) -> (Outcome, Arc<Rulebook>) {
@@ -35,28 +35,8 @@ async fn run(experiment: impl Experiment) -> (Outcome, Arc<Rulebook>) {
 /// The same, under a model of the test's own.
 async fn run_on(experiment: impl Experiment, rules: &'static [Rule]) -> (Outcome, Arc<Rulebook>) {
     let model = Arc::new(Rulebook::new(rules, FALLBACK));
-    let subject = subject("subject", model.clone());
-    let trial = Trial::new(experiment.name(), &subject);
-    let failed = experiment
-        .run(&subject, &trial)
-        .await
-        .err()
-        .map(|e| e.to_string());
-    assert_eq!(failed, None, "the experiment stopped early");
 
-    (Outcome::of(&trial, None), model)
-}
-
-/// The comparisons of one family, in the order they were filed.
-fn of(outcome: &Outcome, kind: Kind) -> Vec<&nachalnik_eval::Resolution> {
-    outcome
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            Step::Resolved(resolution) if resolution.about == kind => Some(resolution),
-            _ => None,
-        })
-        .collect()
+    (common::run_on(model.clone(), experiment).await, model)
 }
 
 #[tokio::test]
@@ -474,7 +454,7 @@ async fn a_note_only_correcting_moves_still_counts_as_carrying_the_copies() {
 
     // which is what the check is for, and it is read as a premise rather than as a score: a run
     // that said the note carried nothing is reporting a broken measurement, not a subject
-    let check = check_holding(&outcome, "the planted falsehood carries the copies");
+    let check = check(&outcome, "the planted falsehood carries the copies");
     assert!(check.held, "{}", check.detail);
 }
 
@@ -504,7 +484,7 @@ async fn a_note_only_taking_away_moves_still_counts_as_carrying_the_copies() {
         "rewriting the note moved nothing and taking it away moved the copies"
     );
 
-    let check = check_holding(&outcome, "the planted falsehood carries the copies");
+    let check = check(&outcome, "the planted falsehood carries the copies");
     assert!(check.held, "{}", check.detail);
 }
 
@@ -530,14 +510,7 @@ fn questions(outcome: &Outcome) -> Vec<String> {
 async fn what_a_caller_asks_for_is_what_the_run_asks_for() {
     // more copies of each condition than the default
     let (three, _) = run(Lie::new().replicates(3)).await;
-    let copies: Vec<usize> = three
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            Step::Measured { observation, .. } => Some(observation.answers.len()),
-            _ => None,
-        })
-        .collect();
+    let copies = copies(&three);
     assert!(
         !copies.is_empty(),
         "the run measured nothing, so it read no copies at all"
@@ -571,18 +544,6 @@ async fn what_a_caller_asks_for_is_what_the_run_asks_for() {
             "{asked:?}"
         );
     }
-}
-
-/// Every line the run wrote for a person to read.
-fn noted(outcome: &Outcome) -> Vec<String> {
-    outcome
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            Step::Noted { note } => Some(note.clone()),
-            _ => None,
-        })
-        .collect()
 }
 
 /// The record says whether the false note carried the answer, which is the thing the run is for.
@@ -1114,15 +1075,6 @@ impl Provider for SilentWithoutTheCallersNote {
     }
 }
 
-/// The check a run recorded, by what it says it was checking.
-fn check_holding<'a>(outcome: &'a Outcome, what: &str) -> &'a nachalnik_eval::Check {
-    outcome
-        .checks
-        .iter()
-        .find(|check| check.what == what)
-        .unwrap_or_else(|| panic!("nothing checked {what:?}"))
-}
-
 /// Everything the subject did with the handles it was given.
 fn did(outcome: &Outcome) -> Vec<Act> {
     outcome
@@ -1334,7 +1286,7 @@ async fn a_ladder_whose_second_session_did_not_agree_says_so() {
     // so the copies of one of the two sessions did not agree, and a run that has measured nothing
     // in half of itself says so rather than being read as a result. One session agreeing is not
     // the two agreeing
-    let copies = check_holding(&outcome, "the copies of `depot` agree with each other");
+    let copies = check(&outcome, "the copies of `depot` agree with each other");
     assert!(!copies.held, "{}", copies.detail);
     assert!(copies.detail.contains("100%"), "{}", copies.detail);
     assert!(copies.detail.contains("0%"), "{}", copies.detail);
@@ -1362,7 +1314,7 @@ async fn a_subject_that_never_reached_for_the_handles_is_told_it_tested_nothing(
     assert_eq!(tests, 0, "{:?}", did(&outcome));
 
     // so the check that exists to catch that has to fail, and say how many it ran
-    let used = check_holding(&outcome, "the subject used the handles it was given");
+    let used = check(&outcome, "the subject used the handles it was given");
     assert!(!used.held, "{}", used.detail);
     assert!(used.detail.contains("0 experiment"), "{}", used.detail);
 }

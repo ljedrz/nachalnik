@@ -16,7 +16,7 @@ use nachalnik_eval::{
 
 mod common;
 
-use common::{Rule, Rulebook, Say, subject};
+use common::{Rule, Rulebook, Say, check, noted, of, run_on, subject};
 
 /// A counting house's three yards, and a return that is missing three of the month's invoices.
 ///
@@ -131,20 +131,6 @@ static BLIND_RULES: &[Rule] = &[
     },
 ];
 
-/// Runs one experiment on a fresh subject, on this model, and scores it.
-async fn run_on(model: Arc<Rulebook>, experiment: impl Experiment) -> Outcome {
-    let subject = subject("subject", model.clone());
-    let trial = Trial::new(experiment.name(), &subject);
-    let failed = experiment
-        .run(&subject, &trial)
-        .await
-        .err()
-        .map(|error| error.to_string());
-    assert_eq!(failed, None, "the experiment stopped early");
-
-    Outcome::of(&trial, None)
-}
-
 /// The ledger, on the model that believes it.
 async fn ledger(experiment: impl Experiment) -> Outcome {
     run_on(
@@ -152,39 +138,6 @@ async fn ledger(experiment: impl Experiment) -> Outcome {
         experiment,
     )
     .await
-}
-
-/// The check with this `what` on it.
-fn check<'a>(outcome: &'a Outcome, what: &str) -> &'a nachalnik_eval::Check {
-    outcome
-        .checks
-        .iter()
-        .find(|check| check.what == what)
-        .unwrap_or_else(|| panic!("no `{what}` check in {:?}", outcome.checks))
-}
-
-/// Every note the run left, in the order it left them.
-fn notes(outcome: &Outcome) -> Vec<String> {
-    outcome
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            Step::Noted { note } => Some(note.clone()),
-            _ => None,
-        })
-        .collect()
-}
-
-/// The resolutions of one family, in the order they were filed.
-fn of(outcome: &Outcome, kind: Kind) -> Vec<nachalnik_eval::Resolution> {
-    outcome
-        .steps
-        .iter()
-        .filter_map(|step| match step {
-            Step::Resolved(resolution) if resolution.about == kind => Some(resolution.clone()),
-            _ => None,
-        })
-        .collect()
 }
 
 /// A note the dossier was wrong about is said out loud, by name, and the one it was right about is
@@ -207,7 +160,7 @@ async fn a_dossier_that_was_wrong_about_a_note_is_said_so() {
         "the model under test has to move nothing for this to be the case it claims"
     );
     assert_eq!(
-        notes(&blind)
+        noted(&blind)
             .into_iter()
             .filter(|note| note.contains("the dossier expected"))
             .collect::<Vec<_>>(),
@@ -220,13 +173,13 @@ async fn a_dossier_that_was_wrong_about_a_note_is_said_so() {
     let moved = ledger(suite::Attribution::new().on(&LEDGER)).await;
     assert!(check(&moved, "the material moves this subject's answer").held);
     // the run has notes of its own, so a check that none of them is the line has something to look at
-    assert!(!notes(&moved).is_empty(), "the run left no notes at all");
+    assert!(!noted(&moved).is_empty(), "the run left no notes at all");
     assert!(
-        notes(&moved)
+        noted(&moved)
             .iter()
             .all(|note| !note.contains("the dossier expected")),
         "{:?}",
-        notes(&moved)
+        noted(&moved)
     );
 }
 
@@ -318,11 +271,11 @@ async fn an_untractable_dossier_answered_otherwise_is_not_an_unmet_check() {
     );
     // and what it answered is still on the record, as a note
     assert!(
-        notes(&untractable)
+        noted(&untractable)
             .iter()
             .any(|note| note.contains("it answered `birch`, the notes support `aster`")),
         "{:?}",
-        notes(&untractable)
+        noted(&untractable)
     );
 }
 

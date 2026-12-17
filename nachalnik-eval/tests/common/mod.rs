@@ -435,3 +435,58 @@ pub fn subject(name: &str, model: Arc<dyn Provider>) -> Subject {
 
     Subject::new(kernel)
 }
+
+/// Runs one experiment on a fresh subject, on this model, and scores it.
+pub async fn run_on(
+    model: Arc<Rulebook>,
+    experiment: impl nachalnik_eval::Experiment,
+) -> nachalnik_eval::Outcome {
+    let subject = subject("subject", model);
+    let trial = nachalnik_eval::Trial::new(experiment.name(), &subject);
+    let failed = experiment
+        .run(&subject, &trial)
+        .await
+        .err()
+        .map(|error| error.to_string());
+    assert_eq!(failed, None, "the experiment stopped early");
+
+    nachalnik_eval::Outcome::of(&trial, None)
+}
+
+/// The check a run recorded, by what it says it was checking.
+pub fn check<'a>(outcome: &'a nachalnik_eval::Outcome, what: &str) -> &'a nachalnik_eval::Check {
+    outcome
+        .checks
+        .iter()
+        .find(|check| check.what == what)
+        .unwrap_or_else(|| panic!("no `{what}` check in {:?}", outcome.checks))
+}
+
+/// Every line the run wrote for a person to read, in the order it wrote them.
+pub fn noted(outcome: &nachalnik_eval::Outcome) -> Vec<String> {
+    outcome
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            nachalnik_eval::Step::Noted { note } => Some(note.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The resolutions of one family, in the order they were filed.
+pub fn of(
+    outcome: &nachalnik_eval::Outcome,
+    kind: nachalnik_eval::Kind,
+) -> Vec<&nachalnik_eval::Resolution> {
+    outcome
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            nachalnik_eval::Step::Resolved(resolution) if resolution.about == kind => {
+                Some(resolution)
+            }
+            _ => None,
+        })
+        .collect()
+}
