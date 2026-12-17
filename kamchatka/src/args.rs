@@ -609,7 +609,7 @@ impl Args {
         if args.model.is_none()
             && let Some(path) = &args.resume
         {
-            args.model = last_model(std::path::Path::new(path));
+            args.model = crate::app::last_model(std::path::Path::new(path));
         }
 
         Ok(Given {
@@ -733,7 +733,7 @@ impl Args {
                 )
                 .with_context(|| format!("{path} is not a session"))?;
                 let mut snapshot = snapshot;
-                past_the_snapshot(&mut snapshot, std::path::Path::new(path));
+                crate::app::past_the_snapshot(&mut snapshot, std::path::Path::new(path));
                 // refused rather than repaired. The runtime would renumber or reserve its way
                 // around most of these, and a session carried on from a record that had to be
                 // changed to be read no longer has a record that says what happened
@@ -1014,71 +1014,6 @@ fn reasoning(word: &str) -> std::result::Result<config::SendReasoning, String> {
     }
 }
 
-/// Moves a snapshot's numbering past everything the log beside it numbered after the snapshot was
-/// taken.
-///
-/// note: the snapshot is rewritten when a turn begins and when the session rests, and the log is
-/// appended to as each event happens, so a run killed in the middle of a turn leaves a log that
-/// runs past its snapshot. Carried on as it stands, the snapshot would make the next session number
-/// records, items, calls and permissions again from where it was taken, and two files of one
-/// session would say different things under one identifier. `-r` already reads this log for
-/// `App::recall`; one that is missing or cut off mid-line costs what it cannot say.
-fn past_the_snapshot(snapshot: &mut nachalnik::Snapshot, path: &std::path::Path) {
-    use nachalnik::{Event, Record};
-
-    let Ok(log) = std::fs::read_to_string(path.with_extension("jsonl")) else {
-        return;
-    };
-    let taken = snapshot.last_seq;
-    let past = log
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
-        .filter(|record| record.seq > taken);
-    for record in past {
-        snapshot.last_seq = snapshot.last_seq.max(record.seq);
-        let permission = match record.event {
-            Event::ContextAdded { id, .. } => {
-                snapshot.next_item = snapshot.next_item.max(id.0.saturating_add(1));
-                None
-            }
-            // note: every event that names a call, not only the one that runs it. A call to a tool
-            // nobody has, or with arguments that did not parse, is answered without being requested,
-            // and its identifier is spoken for all the same
-            Event::ToolRequested { call, .. }
-            | Event::ToolCallRepaired { call, .. }
-            | Event::ToolUnknown { call, .. }
-            | Event::ToolUnparsed { call, .. } => {
-                snapshot.used_calls.push(call);
-                None
-            }
-            Event::ModelFinished { tool_calls, .. } => {
-                snapshot.used_calls.extend(tool_calls);
-                None
-            }
-            Event::PermissionRequested { request } => Some(request.id),
-            Event::PermissionDecided { id, .. } => Some(id),
-            _ => None,
-        };
-        if let Some(id) = permission {
-            snapshot.next_permission = snapshot.next_permission.max(id.0.saturating_add(1));
-        }
-    }
-    snapshot.used_calls.sort();
-    snapshot.used_calls.dedup();
-}
-
-/// The model the record beside a snapshot says the session was last talking to.
-///
-/// note: this is the last `model.changed` or `model.requested` in the record, whichever came later,
-/// so a `/model` switch the session made is the one it carries on with. A log that runs past the
-/// snapshot, as a killed run leaves, is read to its end like everything else here. A switch to no
-/// model is `None`, and so is a record that is missing or names none.
-fn last_model(path: &std::path::Path) -> Option<String> {
-    last_talked_to(path)
-        .map(|info| info.model)
-        .filter(|model| !model.is_empty())
-}
-
 /// How many seconds a call to an MCP server's tool waits unless `--mcp-timeout-seconds` says
 /// otherwise.
 const MCP_TIMEOUT: u64 = 600;
@@ -1111,35 +1046,7 @@ fn these(servers: &[String]) -> String {
 /// sender's choosing would post the reader's key there. So a session resumed somewhere other than
 /// where it was is told so, and `/endpoint` is the person deciding to go back.
 pub fn last_endpoint(path: &std::path::Path) -> Option<String> {
-    last_talked_to(path).and_then(|info| info.endpoint)
-}
-
-/// The last thing the record beside a snapshot says about the model the session was talking to.
-fn last_talked_to(path: &std::path::Path) -> Option<nachalnik::ModelInfo> {
-    use nachalnik::Record;
-
-    let log = std::fs::read_to_string(path.with_extension("jsonl")).ok()?;
-    let records: Vec<Record> = log
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
-        .collect();
-
-    talked_to(&records)
-}
-
-/// The last thing a log says about the model its session was talking to.
-pub(crate) fn talked_to(records: &[nachalnik::Record]) -> Option<nachalnik::ModelInfo> {
-    use nachalnik::Event;
-
-    records
-        .iter()
-        .filter_map(|record| match &record.event {
-            Event::ModelChanged { to, .. } => Some(to.clone()),
-            Event::ModelRequested { model, .. } => Some(Some(model.clone())),
-            _ => None,
-        })
-        .next_back()
-        .flatten()
+    crate::app::last_talked_to(path).and_then(|info| info.endpoint)
 }
 
 /// Whether the settings file found underfoot may be read, asked of the terminal, and a refusal

@@ -88,7 +88,7 @@ impl Fork {
 
     /// What the fork's log last says about the model it was talking to, where it names one.
     fn talked_to(&self) -> Option<ModelInfo> {
-        crate::args::talked_to(&self.log).filter(|info| !info.model.is_empty())
+        crate::app::talked_to(&self.log).filter(|info| !info.model.is_empty())
     }
 
     /// Whether the fork's log says item `id` once said `content`, before something overwrote it.

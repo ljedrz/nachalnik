@@ -537,3 +537,96 @@ pub(crate) fn stem(path: &str) -> &str {
         stem => stem,
     }
 }
+
+/// Moves a snapshot's numbering past everything the log beside it numbered after the snapshot was
+/// taken.
+///
+/// note: the snapshot is rewritten when a turn begins and when the session rests, and the log is
+/// appended to as each event happens, so a run killed in the middle of a turn leaves a log that
+/// runs past its snapshot. Carried on as it stands, the snapshot would make the next session number
+/// records, items, calls and permissions again from where it was taken, and two files of one
+/// session would say different things under one identifier. `-r` already reads this log for
+/// `App::recall`; one that is missing or cut off mid-line costs what it cannot say.
+pub(crate) fn past_the_snapshot(snapshot: &mut nachalnik::Snapshot, path: &std::path::Path) {
+    use nachalnik::{Event, Record};
+
+    let Ok(log) = std::fs::read_to_string(path.with_extension("jsonl")) else {
+        return;
+    };
+    let taken = snapshot.last_seq;
+    let past = log
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
+        .filter(|record| record.seq > taken);
+    for record in past {
+        snapshot.last_seq = snapshot.last_seq.max(record.seq);
+        let permission = match record.event {
+            Event::ContextAdded { id, .. } => {
+                snapshot.next_item = snapshot.next_item.max(id.0.saturating_add(1));
+                None
+            }
+            // note: every event that names a call, not only the one that runs it. A call to a tool
+            // nobody has, or with arguments that did not parse, is answered without being requested,
+            // and its identifier is spoken for all the same
+            Event::ToolRequested { call, .. }
+            | Event::ToolCallRepaired { call, .. }
+            | Event::ToolUnknown { call, .. }
+            | Event::ToolUnparsed { call, .. } => {
+                snapshot.used_calls.push(call);
+                None
+            }
+            Event::ModelFinished { tool_calls, .. } => {
+                snapshot.used_calls.extend(tool_calls);
+                None
+            }
+            Event::PermissionRequested { request } => Some(request.id),
+            Event::PermissionDecided { id, .. } => Some(id),
+            _ => None,
+        };
+        if let Some(id) = permission {
+            snapshot.next_permission = snapshot.next_permission.max(id.0.saturating_add(1));
+        }
+    }
+    snapshot.used_calls.sort();
+    snapshot.used_calls.dedup();
+}
+
+/// The model the record beside a snapshot says the session was last talking to.
+///
+/// note: this is the last `model.changed` or `model.requested` in the record, whichever came later,
+/// so a `/model` switch the session made is the one it carries on with. A log that runs past the
+/// snapshot, as a killed run leaves, is read to its end like everything else here. A switch to no
+/// model is `None`, and so is a record that is missing or names none.
+pub(crate) fn last_model(path: &std::path::Path) -> Option<String> {
+    last_talked_to(path)
+        .map(|info| info.model)
+        .filter(|model| !model.is_empty())
+}
+
+/// The last thing the record beside a snapshot says about the model the session was talking to.
+pub(crate) fn last_talked_to(path: &std::path::Path) -> Option<nachalnik::ModelInfo> {
+    use nachalnik::Record;
+
+    let log = std::fs::read_to_string(path.with_extension("jsonl")).ok()?;
+    let records: Vec<Record> = log
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Record>(line).ok())
+        .collect();
+
+    talked_to(&records)
+}
+
+/// The last thing a log says about the model its session was talking to.
+pub(crate) fn talked_to(records: &[nachalnik::Record]) -> Option<nachalnik::ModelInfo> {
+    use nachalnik::Event;
+
+    records
+        .iter()
+        .filter_map(|record| match &record.event {
+            Event::ModelChanged { to, .. } => Some(to.clone()),
+            Event::ModelRequested { model, .. } => Some(Some(model.clone())),
+            _ => None,
+        })
+        .next_back()
+        .flatten()
+}

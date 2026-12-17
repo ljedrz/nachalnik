@@ -52,7 +52,7 @@ mod keys;
 pub(crate) mod text;
 pub mod when;
 
-pub(crate) use session::{beside, stem};
+pub(crate) use session::{beside, last_model, last_talked_to, past_the_snapshot, stem, talked_to};
 
 use text::{one_line, plural};
 // only the key that prints a request without a command: `/request` imports its own
