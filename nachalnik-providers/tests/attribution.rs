@@ -202,6 +202,29 @@ async fn no_key_is_no_authorization_header() {
     assert!(!heard.contains("authorization"), "{heard}");
 }
 
+/// The same for a batch: no key is no `Authorization` on the submission either.
+///
+/// note: the Batch API path set its header itself, and sent a bearer token of nothing.
+#[tokio::test]
+async fn no_key_is_no_authorization_header_on_a_batch() {
+    let heard = overheard(|address| {
+        install_crypto();
+        let client = reqwest::Client::builder()
+            .resolve("openrouter.ai", address)
+            .build()
+            .expect("a client that resolves one name itself");
+        OpenAiCompatible::new(
+            "m:batch",
+            format!("http://openrouter.ai:{}/api/v1", address.port()),
+            "",
+        )
+        .with_client(client)
+    })
+    .await;
+    assert!(heard.contains("/batches"), "the batch path: {heard}");
+    assert!(!heard.contains("authorization"), "{heard}");
+}
+
 /// And a provider with one sends it, so the test above is about the empty key and not the header.
 #[tokio::test]
 async fn a_key_is_sent_as_a_bearer_token() {

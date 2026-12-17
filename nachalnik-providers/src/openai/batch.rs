@@ -22,7 +22,10 @@ use super::{
     OpenAiCompatible,
     wire::{Streamed, completion, not_a_completion, whole},
 };
-use crate::waiting::{Asking, Sent, backed_off, interrupted, sent};
+use crate::{
+    Keyed,
+    waiting::{Asking, Sent, backed_off, interrupted, sent},
+};
 
 /// What the one request is called inside its batch.
 const ONE: &str = "request";
@@ -103,7 +106,7 @@ impl OpenAiCompatible {
             self.attributed(
                 self.client
                     .post(format!("{endpoint}/batches"))
-                    .bearer_auth(&self.api_key),
+                    .bearer(&self.api_key),
             )
             .json(body)
         };
@@ -162,7 +165,7 @@ impl OpenAiCompatible {
                 self.attributed(
                     self.client
                         .get(format!("{endpoint}/batches/{id}"))
-                        .bearer_auth(&self.api_key),
+                        .bearer(&self.api_key),
                 )
             };
             batch = match sent(

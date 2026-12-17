@@ -19,6 +19,8 @@ minor bump may break you.
   first event was an error dropped the header and was sent again after the usual doubling, while
   the same refusal as a whole body waited as asked, or was reported at once when asked to wait
   longer than a provider sits through.
+- **A `:batch` model with no key sends no `Authorization` header**, as every other request from
+  `OpenAiCompatible` already did. The batch submission and its polls sent a bearer token of nothing.
 
 ## [0.12.0] - 2026-11-26
 
