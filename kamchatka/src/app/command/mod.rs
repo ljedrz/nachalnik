@@ -41,7 +41,7 @@ impl App {
     /// waited its turn in the queue, and is not held behind what is still in it.
     pub(super) async fn submitted(&mut self, line: &str, released: bool) -> Reply {
         let (from, pages) = (self.loose.len(), self.previews);
-        let stopping = line.trim() == "/stop";
+        let stopping = line.trim_end() == "/stop";
         // a command still out at the endpoint finishes before this line is read, so nothing acts on
         // a session part-way through changing model, or on a list nobody has been shown yet. Held
         // rather than waited for, so the loop goes on; see `App::in_flight` and `App::release`.
@@ -494,8 +494,12 @@ impl App {
 
 /// Whether `line` switches the model or the endpoint: `/model` or `/endpoint` with something after
 /// it. Bare, each only says what is in use.
+///
+/// note: a line is a command only where it starts with `/`, as [`App::submit`] reads it, so a space
+/// before the `/` makes this a message here too.
 pub(super) fn switches(line: &str) -> bool {
-    let (command, rest) = line.trim().split_once(' ').unwrap_or((line.trim(), ""));
+    let line = line.trim_end();
+    let (command, rest) = line.split_once(' ').unwrap_or((line, ""));
     matches!(command, "/model" | "/endpoint") && !rest.trim().is_empty()
 }
 

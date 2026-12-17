@@ -64,6 +64,11 @@ minor bump may break you.
 
 ### fixed
 
+- **A line from a served session's client with a space before its `/` is no longer held as a
+  switch.** `/model` or `/endpoint` sent that way during a turn was said to switch when the turn
+  ended, and then went to the model as a message, since only a line starting with `/` is a
+  command. It now waits for the turn as a message does. ` /stop` likewise no longer cuts in front
+  of a command still out at the endpoint.
 - **A sandbox that would not start is said at startup**, with the reason, on a kernel that has
   Landlock. The shell then ran unconfined with only the permissions tab saying so, which a headless
   run never draws. `sandbox::weaker_or_missing` is what is said.

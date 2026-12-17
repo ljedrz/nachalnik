@@ -2015,6 +2015,35 @@ async fn stopping_while_a_switch_settles_says_the_switch_is_out() {
     assert_eq!(harness.app.provider.model(), "something-else");
 }
 
+/// A line that only looks like a switch, with a space before its `/`, is a message, and waits for
+/// the turn as a message does rather than being said to switch when the turn ends.
+///
+/// note: only a line that starts with `/` is a command, so a held line answered "this switches"
+/// would go to the model as words once the turn was over, and nothing would switch.
+#[tokio::test]
+async fn a_line_with_a_space_before_its_slash_is_not_held_as_a_switch() {
+    let mut harness = Harness::new([
+        ModelResponse::text("the first answer"),
+        ModelResponse::text("the second answer"),
+    ]);
+
+    harness.send("go").await;
+    assert!(harness.app.busy, "the turn is running");
+    // as a client of a served session hands it in: the terminal's own prompt trims what it sends
+    harness.app.submit(" /model something-else").await;
+    harness.app.release().await;
+
+    let screen = harness.flat();
+    assert!(
+        !screen.contains("this switches when the turn ends"),
+        "{screen}"
+    );
+    assert!(
+        screen.contains("this goes in when the turn stops"),
+        "{screen}"
+    );
+}
+
 /// A switch typed into a running turn waits for the end of it, and what is typed after the switch
 /// waits behind it.
 ///
