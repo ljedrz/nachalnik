@@ -278,10 +278,7 @@ where
                     // superseded by that item. The terminal drops it as `Entry::transient`;
                     // `--connect` prints answers from fragments alone, so a late one is printed
                     // late
-                    flush(kernel, &mut last, write).await?;
-                    if event.is_progress() && !progress_recorded {
-                        progress(write, last, event).await?;
-                    }
+                    heard(kernel, &mut last, write, event, progress_recorded).await?;
                 }
                 // note: the numbered records are not what this is about - `flush` reads them out
                 // of the log, which nothing drains, so no record is ever lost here. What went
@@ -290,8 +287,7 @@ where
                 // said rather than recorded. So the client is told what it missed and not sent
                 // after the records for it
                 Err(broadcast::error::RecvError::Lagged(frames)) => {
-                    flush(kernel, &mut last, write).await?;
-                    protocol::write(write, &Message::Missed { frames }).await?;
+                    missed(kernel, &mut last, write, frames).await?;
                 }
                 Err(broadcast::error::RecvError::Closed) => return Ok(()),
             },
@@ -579,15 +575,9 @@ async fn caught_up<W: AsyncWrite + Unpin>(
 ) -> Result<(), String> {
     loop {
         match events.try_recv() {
-            Ok(event) => {
-                flush(kernel, last, write).await?;
-                if event.is_progress() && !progress_recorded {
-                    progress(write, *last, event).await?;
-                }
-            }
+            Ok(event) => heard(kernel, last, write, event, progress_recorded).await?,
             Err(broadcast::error::TryRecvError::Lagged(frames)) => {
-                flush(kernel, last, write).await?;
-                protocol::write(write, &Message::Missed { frames }).await?;
+                missed(kernel, last, write, frames).await?
             }
             // nothing waiting, or the session has ended and the log is the last word either way
             Err(_) => return flush(kernel, last, write).await,
@@ -652,6 +642,35 @@ async fn restated<W: AsyncWrite + Unpin>(
     }
 
     Ok(())
+}
+
+/// Passes on one event from the broadcast: the records up to it first, then the event itself if it
+/// is a fragment this client is not already sent from the log.
+async fn heard<W: AsyncWrite + Unpin>(
+    kernel: &Kernel,
+    last: &mut u64,
+    write: &mut W,
+    event: Event,
+    progress_recorded: bool,
+) -> Result<(), String> {
+    flush(kernel, last, write).await?;
+    if event.is_progress() && !progress_recorded {
+        progress(write, *last, event).await?;
+    }
+
+    Ok(())
+}
+
+/// Tells a client that fell behind the broadcast what it missed, after the records, which nothing
+/// drains and so are never missed.
+async fn missed<W: AsyncWrite + Unpin>(
+    kernel: &Kernel,
+    last: &mut u64,
+    write: &mut W,
+    frames: u64,
+) -> Result<(), String> {
+    flush(kernel, last, write).await?;
+    protocol::write(write, &Message::Missed { frames }).await
 }
 
 /// Writes a fragment, or counts it as missed where it is too long for a frame.
