@@ -615,17 +615,25 @@ async fn session(given: Given) -> Result<Option<headless::Stop>> {
     // note: each one is named before it is started, because an unbounded handshake is otherwise a
     // run that says nothing while it waits - and a server named by a file found underfoot is a
     // program somebody may not know they asked for
+    //
+    // note: a server that will not start ends the session through `finish`, as any other ending
+    // does. Recording has started, and returning from here left its log claimed with no end and
+    // no snapshot beside it
     #[cfg(feature = "mcp")]
     let servers = {
         for spec in &args.mcp {
             let _ = writeln!(std::io::stderr(), "· starting the MCP server `{spec}`");
         }
-        starting(ends, "starting the MCP servers", async {
+        let started = starting(ends, "starting the MCP servers", async {
             kamchatka::mcp::attach_within(&app.kernel, &app.policy, &args.mcp, args.mcp_within())
                 .await
                 .map_err(|e| anyhow::anyhow!("{e}"))
         })
-        .await?
+        .await;
+        match started {
+            Ok(servers) => servers,
+            Err(e) => return finish(&app, base.record, unattended, Err(e)),
+        }
     };
 
     // note: one reader for the whole run rather than one per session, because of `/restart` in a

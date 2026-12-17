@@ -70,6 +70,8 @@ minor bump may break you.
 
 ### fixed
 
+- **A run whose MCP server will not start writes its session down, ended.** The refusal returned
+  before the run finished, leaving the claimed record with no `session.finished` and no snapshot.
 - **`--confine-and-run` says so when it could not stop what the command left running.** A failed
   shutdown was dropped without a word, though the run promises that what a command leaves running
   is stopped when it ends.

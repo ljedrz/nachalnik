@@ -552,6 +552,51 @@ async fn a_name_taken_and_offered_twice_is_named_once() {
     assert!(!why.contains("py__add, py__add"), "{why}");
 }
 
+/// A run whose server will not start still writes its session down, ended, as any run that stops
+/// does.
+///
+/// note: recording starts before the servers do, and the refusal returned straight out of the
+/// run, so the log it had claimed stayed with no `session.finished` and no snapshot beside it.
+#[test]
+fn a_run_whose_server_will_not_start_still_records_its_ending() {
+    let dir = common::scratch("mcp-gone-recorded");
+    let out = common::no_model()
+        .args([
+            "--headless",
+            "-m",
+            "nothing",
+            "--mcp",
+            "gone=/nowhere/server",
+            "hello",
+        ])
+        .env("TMPDIR", &dir)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("the binary under test is built");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success(), "{said}");
+    assert!(said.contains("could not be started"), "{said}");
+
+    let kept = dir.join("kamchatka");
+    let logs: Vec<_> = std::fs::read_dir(&kept)
+        .unwrap_or_else(|e| panic!("no record directory ({e}): {said}"))
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|it| it == "jsonl"))
+        .collect();
+    assert_eq!(logs.len(), 1, "{logs:?}");
+    let records = common::records(&std::fs::read_to_string(&logs[0]).expect("readable"));
+    assert_eq!(
+        records.last().map(|record| record.event.name()),
+        Some("session.finished"),
+        "{said}"
+    );
+    assert!(
+        logs[0].with_extension("json").exists(),
+        "and a snapshot beside it"
+    );
+}
+
 /// A server offering one name twice is refused as that, a program that is not there as one that
 /// could not be started, and one that runs without speaking MCP as a handshake it never answered -
 /// neither as the fault it is not.
