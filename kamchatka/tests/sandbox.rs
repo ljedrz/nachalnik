@@ -1450,7 +1450,7 @@ fn two_paths_go_in_as_one_flag() {
         return;
     }
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args([
             "-m",
             "nothing-serves-this",
@@ -1460,8 +1460,6 @@ fn two_paths_go_in_as_one_flag() {
             "--sandbox-read",
             "/usr/lib,/usr/bin",
         ])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -1502,12 +1500,10 @@ fn a_root_named_through_a_link_is_opened_where_it_points() {
     std::fs::create_dir_all(&real).expect("a directory");
     std::os::unix::fs::symlink(&real, &named).expect("a link to it");
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["-m", "nothing-serves-this", "--no-record", "--sandbox-read"])
         .arg(&named)
         .current_dir(common::scratch("root-through-link-work"))
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())

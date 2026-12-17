@@ -25,12 +25,8 @@ use crate::{common, priced, run_with, wired};
 /// which is the auto-detection doing its job, and the announcement is on stderr where it belongs.
 #[test]
 fn the_program_runs_headless_and_keeps_its_streams_apart() {
-    let out = common::command()
+    let out = common::no_model()
         .args(["-m", "nothing-serves-this", "--no-record", "hello"])
-        // an address nothing answers on: the session is set up, the request is built, and the
-        // send is what fails - which is the failure a piped run actually meets
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .output()
         .expect("the binary under test is built");
@@ -73,10 +69,8 @@ fn the_program_runs_headless_and_keeps_its_streams_apart() {
 /// headless told the script itself.
 #[test]
 fn a_run_that_asked_to_be_headless_is_not_told_which_mode_it_chose() {
-    let out = common::command()
+    let out = common::no_model()
         .args(["--headless", "--no-record"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .output()
         .expect("the binary under test is built");
@@ -98,10 +92,8 @@ fn a_run_that_asked_to_be_headless_is_not_told_which_mode_it_chose() {
 #[cfg(feature = "tui")]
 #[test]
 fn a_headless_run_says_the_line_driver_and_not_the_terminals_keys() {
-    let out = common::command()
+    let out = common::no_model()
         .args(["--headless", "--no-record"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .output()
         .expect("the binary under test is built");
@@ -129,11 +121,9 @@ fn a_headless_run_says_the_line_driver_and_not_the_terminals_keys() {
 /// record says so.
 #[test]
 fn an_empty_message_on_the_command_line_is_nothing() {
-    let out = common::command()
+    let out = common::no_model()
         // the shape a script has when the variable it interpolates is unset or all spaces
         .args(["-m", "nothing-serves-this", "--no-record", " ", "  "])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .output()
         .expect("the binary under test is built");
@@ -167,10 +157,8 @@ fn an_empty_message_on_the_command_line_is_nothing() {
 /// record stream left on stdout is what a reader of a piped run is promised.
 #[test]
 fn a_run_nobody_is_reading_still_says_which_mode_it_chose() {
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["-m", "nothing-serves-this", "--no-record", "hello"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -221,11 +209,9 @@ fn a_resumed_headless_run_says_both_what_it_picked_up_and_how_it_is_driven() {
     )
     .expect("written");
 
-    let out = common::command()
+    let out = common::no_model()
         .args(["--headless", "--no-record", "-r"])
         .arg(&path)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .output()
         .expect("the binary under test is built");
@@ -252,10 +238,8 @@ fn ctrl_c_stops_a_headless_run_rather_than_killing_it() {
 
     // stdin is a pipe this test holds open and never writes to, which is a run waiting for
     // somebody who has not typed anything yet - the state `ctrl+c` is for
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["--headless", "--no-record", "-m", "nothing-serves-this"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -342,10 +326,8 @@ fn a_termination_signal_says_it_ended_the_run() {
     for what in ["an idle run", "a run with a turn in flight"] {
         // a pipe this test holds open, which is a run waiting for somebody who has not typed
         // anything yet - the state a signal is most often the only thing to end
-        let mut child = common::command()
+        let mut child = common::no_model()
             .args(["--headless", "--no-record", "-m", "nothing-serves-this"])
-            .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-            .env("KAMCHATKA_API_KEY", "not-a-key")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
@@ -481,11 +463,9 @@ fn a_resumed_run_says_the_parameters_it_came_back_with() {
         )
         .expect("written");
 
-        let out = common::command()
+        let out = common::no_model()
             .args(["--headless", "--no-record", "-r"])
             .arg(&path)
-            .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-            .env("KAMCHATKA_API_KEY", "not-a-key")
             .stdin(std::process::Stdio::null())
             .output()
             .expect("the binary under test is built");
@@ -544,11 +524,9 @@ fn a_resumed_run_says_the_spend_is_this_runs() {
     )
     .expect("written");
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["--headless", "--no-record", "-r"])
         .arg(&path)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
@@ -910,12 +888,10 @@ async fn a_run_with_no_sandbox_signals_whatever_it_can_reach() {
         .spawn()
         .expect("a process outside the session");
 
-    let ran = common::command()
+    let ran = common::no_model()
         .args(["--headless", "--no-record", "--no-sandbox", "-m", "nothing"])
         .arg(format!("--mcp=probe={} {}", probe.display(), outside.id()))
         .current_dir(&dir)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::null())
         .output()
         .expect("the binary under test is built");
@@ -2193,10 +2169,8 @@ fn a_run_that_fails_still_records_an_ending() {
     use std::io::Write as _;
 
     let dir = common::scratch("failed-record");
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["--headless", "-m", "nothing"])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .env("TMPDIR", &dir)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::null())
@@ -2307,7 +2281,7 @@ fn a_screenless_build_at_a_terminal_is_a_headless_run() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_deadline_ends_the_program_itself() {
     // stdin is a pipe this test holds and never writes to, so nothing but the deadline can end it
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args([
             "--headless",
             "--no-record",
@@ -2316,8 +2290,6 @@ async fn the_deadline_ends_the_program_itself() {
             "--max-run-seconds",
             "1",
         ])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -2423,7 +2395,7 @@ async fn the_patience_given_is_how_long_a_silent_answer_is_waited_on() {
 async fn a_run_stopped_after_a_failed_turn_leaves_with_the_stop() {
     use std::io::Write as _;
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args([
             "--headless",
             "--no-record",
@@ -2432,8 +2404,6 @@ async fn a_run_stopped_after_a_failed_turn_leaves_with_the_stop() {
             "--max-run-seconds",
             "3",
         ])
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -2583,11 +2553,9 @@ fn an_error_that_is_not_a_deadlines_leaves_with_a_failure() {
 fn a_restart_goes_back_to_the_model_the_flags_named() {
     let dir = common::scratch("reflag");
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["--headless", "-m", "flagged-model"])
         .env("TMPDIR", &dir)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -2624,11 +2592,9 @@ fn a_restart_goes_back_to_the_model_the_flags_named() {
 fn a_restart_goes_back_to_the_address_the_flags_named() {
     let dir = common::scratch("reflag-address");
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["--headless", "-m", "flagged-model"])
         .env("TMPDIR", &dir)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -2679,14 +2645,12 @@ fn a_restart_goes_back_to_the_address_the_flags_named() {
 fn restart_writes_the_session_out_and_starts_another() {
     let dir = common::scratch("restart");
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         // note: no `-m`, so a message is put in the context and nothing is sent. What this is
         // about is which session a line lands in, and a turn against an endpoint that is not there
         // would be the run failing about something else
         .args(["--headless"])
         .env("TMPDIR", &dir)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -2796,11 +2760,9 @@ fn a_record_directory_that_is_a_link_is_refused_in_words() {
     };
     let before = mode(&elsewhere);
 
-    let mut child = common::command()
+    let mut child = common::no_model()
         .args(["--headless"])
         .env("TMPDIR", &dir)
-        .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-        .env("KAMCHATKA_API_KEY", "not-a-key")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -3189,12 +3151,10 @@ fn the_sandbox_gap_is_said_unless_the_run_asked_for_no_sandbox() {
     use std::os::unix::process::CommandExt as _;
 
     let run = |extra: &[&str]| {
-        let mut command = common::command();
+        let mut command = common::no_model();
         command
             .args(["-m", "nothing", "--no-record", "hello"])
             .args(extra)
-            .env("KAMCHATKA_BASE_URL", "http://127.0.0.1:1/v1")
-            .env("KAMCHATKA_API_KEY", "not-a-key")
             .stdin(std::process::Stdio::null());
         // SAFETY: `without_landlock` makes two `prctl` calls and allocates nothing
         unsafe { command.pre_exec(common::without_landlock) };
