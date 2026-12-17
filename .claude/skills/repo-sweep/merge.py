@@ -64,7 +64,8 @@ for src in srcs:
         if m["name"] not in seen:
             seen.add(m["name"])
             every.append(m)
-    for f in ("caught.txt", "unviable.txt", "previously_caught.txt", "missed.txt", "timeout.txt"):
+    # missed.txt and timeout.txt are written from the merged outcomes below, not from the union
+    for f in ("caught.txt", "unviable.txt", "previously_caught.txt"):
         p = os.path.join(s, f)
         if os.path.exists(p):
             lists.setdefault(f, []).extend(open(p).read().splitlines())
