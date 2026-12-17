@@ -395,36 +395,19 @@ async fn round(panel: &Arc<Vec<Panelist>>, sequential: bool) -> Vec<Duration> {
         started.elapsed()
     }
 
-    if sequential {
-        let mut times = Vec::with_capacity(panel.len());
-        for index in 0..panel.len() {
-            times.push(one(panel, index).await);
-        }
-
-        return times;
-    }
-
-    // one task per panelist: the kernels share nothing, so there is nothing to coordinate. This is
-    // the *example* spawning tasks, not the kernel - a kernel spawns none unless
-    // `Config::parallel_tool_calls` says so
-    let mut running = tokio::task::JoinSet::new();
-    let mut spawned = HashMap::new();
-    for index in 0..panel.len() {
+    // note: a panicked task is this round's failure for its panelist rather than a round it is
+    // missing, or its later answers would be printed under the wrong round
+    let results = common::each(panel.len(), sequential, |index| {
         let panel = panel.clone();
-        let task = running.spawn(async move { one(&panel, index).await });
-        spawned.insert(task.id(), index);
-    }
-
-    // note: every task is waited for. A panicked task is this round's failure for its panelist
-    // rather than a round it is missing. Stopping at the first would drop the set and abort
-    // everybody still speaking, and a panelist a round short has its later answers printed under
-    // the wrong round
+        async move { one(&panel, index).await }
+    })
+    .await;
     let mut times = vec![Duration::ZERO; panel.len()];
-    while let Some(joined) = running.join_next_with_id().await {
-        match joined {
-            Ok((id, elapsed)) => times[spawned[&id]] = elapsed,
-            Err(e) => panel[spawned[&e.id()]].rounds.lock().push(Turn {
-                trouble: Some(e.to_string()),
+    for (index, result) in results.into_iter().enumerate() {
+        match result {
+            Ok(elapsed) => times[index] = elapsed,
+            Err(panicked) => panel[index].rounds.lock().push(Turn {
+                trouble: Some(panicked),
                 ..Turn::default()
             }),
         }

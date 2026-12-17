@@ -27,7 +27,6 @@
 //! comparing different things.
 
 use std::{
-    collections::HashMap,
     env,
     io::{Write, stdin, stdout},
     sync::Arc,
@@ -218,55 +217,18 @@ async fn ask(contenders: &[Contender], sequential: bool) -> Vec<Answer> {
         }
     }
 
-    if sequential {
-        let mut answers = Vec::with_capacity(contenders.len());
-        for contender in contenders {
-            answers.push(one(contender.kernel.clone()).await);
-        }
-
-        return answers;
-    }
-
-    // One task per kernel: the kernels share nothing, so there is nothing to coordinate. The
-    // example spawns the tasks, not the kernel; a kernel spawns none unless
-    // `Config::parallel_tool_calls` says so.
-    let mut running = tokio::task::JoinSet::new();
-    let mut spawned = HashMap::new();
-    for (index, contender) in contenders.iter().enumerate() {
-        let kernel = contender.kernel.clone();
-        let task = running.spawn(async move { (index, one(kernel).await) });
-        spawned.insert(task.id(), index);
-    }
-
-    // every task is waited for. Stopping at a panic would drop the set and abort the remaining
-    // tasks, which would then be reported as not finished; a task that panicked is reported with
-    // what it said
-    let mut answers: HashMap<usize, Answer> = HashMap::new();
-    while let Some(joined) = running.join_next().await {
-        match joined {
-            Ok((index, answer)) => {
-                answers.insert(index, answer);
-            }
-            Err(e) => {
-                answers.insert(
-                    spawned[&e.id()],
-                    Answer {
-                        elapsed: Duration::ZERO,
-                        outcome: Err(e.to_string()),
-                    },
-                );
-            }
-        }
-    }
-
-    (0..contenders.len())
-        .map(|index| {
-            answers.remove(&index).unwrap_or(Answer {
-                elapsed: Duration::ZERO,
-                outcome: Err("the task did not finish".to_owned()),
-            })
+    common::each(contenders.len(), sequential, |index| {
+        one(contenders[index].kernel.clone())
+    })
+    .await
+    .into_iter()
+    .map(|answered| {
+        answered.unwrap_or_else(|panicked| Answer {
+            elapsed: Duration::ZERO,
+            outcome: Err(panicked),
         })
-        .collect()
+    })
+    .collect()
 }
 
 /// Prints the table, then the answers in full.

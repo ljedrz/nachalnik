@@ -3,8 +3,8 @@
 //! note: The provider they talk through is `nachalnik-providers`, a published crate, and the
 //! environment it is built from comes from `nachalnik-utils`, which is never published and exists
 //! so that this crate's own scaffolding is written once; the part of it the examples call is
-//! re-exported below. What is left here is presentation and the files `--save` writes, which are
-//! the examples' own business.
+//! re-exported below. What is left here is presentation, the files `--save` writes and running a
+//! piece of work per kernel, which are the examples' own business.
 //!
 //! It is pulled in with `#[path = "common/mod.rs"] mod common;`, because a directory under
 //! `examples/` with no `main.rs` is not built as an example of its own.
@@ -125,4 +125,45 @@ pub fn save<'a>(
     }
 
     Ok(())
+}
+
+/// Runs `work` for each of `count` kernels, one at a time or as a task each, and gives back what
+/// each returned in order, or what its task said when it panicked.
+///
+/// note: one task per kernel because the kernels share nothing, so there is nothing to coordinate.
+/// It is the example spawning tasks, not the kernel: a kernel spawns none unless
+/// `Config::parallel_tool_calls` says so. Every task is waited for, since stopping at a panic would
+/// drop the set and abort the tasks still running.
+pub async fn each<T, F, Fut>(count: usize, sequential: bool, work: F) -> Vec<Result<T, String>>
+where
+    F: Fn(usize) -> Fut,
+    Fut: std::future::Future<Output = T> + Send + 'static,
+    T: Send + 'static,
+{
+    if sequential {
+        let mut done = Vec::with_capacity(count);
+        for index in 0..count {
+            done.push(Ok(work(index).await));
+        }
+
+        return done;
+    }
+
+    let mut running = tokio::task::JoinSet::new();
+    let mut spawned = std::collections::HashMap::new();
+    for index in 0..count {
+        let task = running.spawn(work(index));
+        spawned.insert(task.id(), index);
+    }
+    let mut done: Vec<Option<Result<T, String>>> = (0..count).map(|_| None).collect();
+    while let Some(joined) = running.join_next_with_id().await {
+        match joined {
+            Ok((id, value)) => done[spawned[&id]] = Some(Ok(value)),
+            Err(e) => done[spawned[&e.id()]] = Some(Err(e.to_string())),
+        }
+    }
+
+    done.into_iter()
+        .map(|it| it.unwrap_or_else(|| Err("the task did not finish".to_owned())))
+        .collect()
 }
