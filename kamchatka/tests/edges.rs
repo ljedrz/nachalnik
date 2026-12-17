@@ -121,18 +121,23 @@ fn draw(app: &mut App, width: u16, height: u16) {
         .expect("a frame");
 }
 
-#[test]
-fn every_tab_draws_at_every_size() {
-    let mut app = app();
-
+/// Every tab, at every size from one cell to 60 by 20.
+fn every_size(app: &mut App) {
     for tab in Tab::ALL {
         app.show(tab);
         for width in 1..=60u16 {
             for height in 1..=20u16 {
-                draw(&mut app, width, height);
+                draw(app, width, height);
             }
         }
     }
+}
+
+#[test]
+fn every_tab_draws_at_every_size() {
+    let mut app = app();
+
+    every_size(&mut app);
 }
 
 #[test]
@@ -145,14 +150,7 @@ fn a_session_with_nothing_in_it_draws_at_every_size() {
     let provider = Arc::new(OpenAiCompatible::new("scripted", "http://127.0.0.1:1", ""));
     let mut app = App::new(kernel, policy, provider, Limits::default(), outcomes);
 
-    for tab in Tab::ALL {
-        app.show(tab);
-        for width in 1..=60u16 {
-            for height in 1..=20u16 {
-                draw(&mut app, width, height);
-            }
-        }
-    }
+    every_size(&mut app);
 }
 
 /// Text that is not one byte to the character, in every place this program puts text.
@@ -179,14 +177,7 @@ fn text_that_is_not_ascii_draws_at_every_size() {
     app.input
         .insert_str("🌋 半角 and a very long line ".repeat(6));
 
-    for tab in Tab::ALL {
-        app.show(tab);
-        for width in 1..=60u16 {
-            for height in 1..=20u16 {
-                draw(&mut app, width, height);
-            }
-        }
-    }
+    every_size(&mut app);
 }
 
 /// Scrolled past both ends of everything, which is where a subtraction goes round.
