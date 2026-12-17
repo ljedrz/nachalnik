@@ -779,28 +779,17 @@ fn under(subject: &Subject, governor: &Governor) {
         .set_provider(Arc::new(governor.over(provider)));
 }
 
-/// An outcome for an experiment that never got as far as being run.
+/// An outcome for an experiment that never got as far as being run: scored over no steps, so a
+/// field added to [`Outcome`] needs no second place to be given its empty value.
 fn unrun(experiment: &Arc<dyn Experiment>, failed: Failure) -> Outcome {
-    Outcome {
+    let header = Header {
         experiment: experiment.name().to_owned(),
         instrument: experiment.instrument(),
-        rules: RULES,
-        checks: Vec::new(),
         model: None,
         params: Params::new(),
-        steps: Vec::new(),
-        spend: Spend::default(),
-        scores: Scores::default(),
-        families: Vec::new(),
-        depths: Depths::default(),
-        stages: Vec::new(),
-        paired: Vec::new(),
-        deference: None,
-        reached: None,
-        surface: None,
-        gain: None,
-        failed: Some(failed),
-    }
+    };
+
+    Outcome::over(header, Vec::new(), RULES, Some(failed))
 }
 
 #[cfg(test)]
