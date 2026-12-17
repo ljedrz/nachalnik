@@ -19,7 +19,7 @@ use nachalnik::{
 };
 use serde_json::json;
 
-use crate::harness::{Harness, against};
+use crate::harness::{Harness, against, summary_of};
 
 // ------------------------------------------------------------------------------------- helpers
 
@@ -112,14 +112,6 @@ fn exchange(kernel: &Kernel, tag: &str, asked: &str, outputs: &[String]) -> Exch
 /// What the pass would do now, against this limit.
 async fn planned(trim: &Shedder, kernel: &Kernel, limit: Option<usize>) -> Option<CompactionPlan> {
     trim.plan(&kernel.items(), &against(kernel, limit)).await
-}
-
-/// What the plan's summary says, or nothing.
-fn said(plan: &CompactionPlan) -> String {
-    plan.summary
-        .as_ref()
-        .map(|summary| summary.content.to_text().into_owned())
-        .unwrap_or_default()
 }
 
 /// A limit the context as it stands fills to this fraction of.
@@ -405,9 +397,9 @@ async fn as_many_exchanges_go_as_it_takes_and_no_more() {
     let expected: Vec<_> = all[..3].iter().flat_map(Exchange::all).collect();
     assert_eq!(plan.remove, expected);
     assert!(
-        said(&plan).starts_with("The 3 earliest exchange(s)"),
+        summary_of(&plan).starts_with("The 3 earliest exchange(s)"),
         "{}",
-        said(&plan)
+        summary_of(&plan)
     );
 
     let report = kernel.apply_compaction(plan);
@@ -598,7 +590,11 @@ async fn an_exchange_excluded_by_hand_is_not_counted_as_dropped() {
     let plan = planned(&Shedder::under(0.8), kernel, Some(filled_to(kernel, 0.95)))
         .await
         .expect("over the threshold");
-    assert!(said(&plan).starts_with("The 1 earliest"), "{}", said(&plan));
+    assert!(
+        summary_of(&plan).starts_with("The 1 earliest"),
+        "{}",
+        summary_of(&plan)
+    );
 }
 
 /// An exchange smaller than the summary its going would leave is not dropped: the pass would
@@ -643,7 +639,7 @@ async fn a_pass_that_drops_exchanges_takes_what_is_left_over_from_the_turn_in_pr
     )
     .await
     .expect("over the threshold");
-    let said = said(&plan);
+    let said = summary_of(&plan);
     assert!(said.contains("The 1 earliest exchange(s)"), "{said}");
     assert!(!said.contains("this turn"), "{said}");
     assert_eq!(
@@ -2234,7 +2230,7 @@ async fn a_summary_is_priced_on_the_counters_own_scale() {
         }
     }
     let (bytes, plan) = smallest.expect("some exchange is worth dropping");
-    let summary = said(&plan);
+    let summary = summary_of(&plan);
     let raw = (ContextItem::summary("").label.len() + 2 + summary.len()).div_ceil(4);
 
     let (worth, declined) = runtime_plan(bytes - 8).await;

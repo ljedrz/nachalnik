@@ -327,6 +327,14 @@ pub(crate) fn grouped(n: usize) -> String {
     out
 }
 
+/// What the plan's summary says, or nothing.
+pub(crate) fn summary_of(plan: &nachalnik::CompactionPlan) -> String {
+    plan.summary
+        .as_ref()
+        .map(|summary| summary.content.to_text().into_owned())
+        .unwrap_or_default()
+}
+
 /// The budget as it stands, measured against this limit.
 pub(crate) fn against(kernel: &Kernel, limit: Option<usize>) -> Budget {
     Budget {

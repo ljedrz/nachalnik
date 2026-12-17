@@ -12,7 +12,7 @@ use kamchatka::tools::Shedder;
 use nachalnik::{ContextItem, ContextState, test::call};
 use serde_json::json;
 
-use crate::harness::{Harness, against, grouped};
+use crate::harness::{Harness, against, grouped, summary_of};
 
 /// A compaction pass leaves the conversation coherent: the calls the model made are still on the
 /// record, each with an answer saying its result was compacted.
@@ -537,13 +537,9 @@ async fn a_summary_counts_only_what_this_compactor_dropped() {
         .plan(&kernel.items(), &budget)
         .await
         .expect("over the threshold");
-    let said = plan
-        .summary
-        .as_ref()
-        .map(|summary| summary.content.to_text().into_owned());
+    let said = summary_of(&plan);
     assert!(
-        said.as_deref()
-            .is_some_and(|said| said.starts_with("The 1 earliest exchange(s)")),
+        said.starts_with("The 1 earliest exchange(s)"),
         "the person took one out themselves, and this pass is not what took it: {said:?}"
     );
 }
@@ -2319,11 +2315,7 @@ async fn a_full_context_drops_its_oldest_exchanges_whole() {
     for id in second.iter().chain(&current) {
         assert!(!plan.remove.contains(id) && !plan.elide.contains(id));
     }
-    let said = plan
-        .summary
-        .as_ref()
-        .map(|summary| summary.content.to_text().into_owned())
-        .unwrap_or_default();
+    let said = summary_of(&plan);
     assert!(said.starts_with("The 1 earliest exchange(s)"), "{said}");
 
     let report = kernel.apply_compaction(plan);
@@ -2345,11 +2337,7 @@ async fn a_full_context_drops_its_oldest_exchanges_whole() {
     let going: Vec<_> = std::iter::once(attached).chain(second).collect();
     assert!(plan.remove.starts_with(&going), "{:?}", plan.remove);
     assert!(fourth.iter().all(|id| !plan.remove.contains(id)));
-    let said = plan
-        .summary
-        .as_ref()
-        .map(|summary| summary.content.to_text().into_owned())
-        .unwrap_or_default();
+    let said = summary_of(&plan);
     assert!(said.starts_with("The 2 earliest exchange(s)"), "{said}");
 }
 
