@@ -773,8 +773,7 @@ impl App {
                 self.say(Speaker::Error, e);
             }
             if !self.asking() {
-                self.focus = Focus::Input;
-                self.question_scroll = 0;
+                self.back_to_prompt();
             }
 
             return;
@@ -782,11 +781,10 @@ impl App {
         // the compaction's own answers. It scrolls with the same keys, because it is the same panel
         // showing a longer list than it has room for
         if self.asked().is_none() && self.proposed.is_some() {
+            if self.scroll_question(key.code) {
+                return;
+            }
             match key.code {
-                KeyCode::PageUp => self.question_scroll = self.question_scroll.saturating_sub(PAGE),
-                KeyCode::PageDown => self.question_scroll += PAGE,
-                KeyCode::Up => self.question_scroll = self.question_scroll.saturating_sub(1),
-                KeyCode::Down => self.question_scroll += 1,
                 KeyCode::Char('y') => self.take_proposal(true),
                 // `esc` as well as `n`, because a panel somebody opened and thought better of is
                 // what they try `esc` on. There is no turn to interrupt here: `esc` stops a run,
@@ -810,24 +808,8 @@ impl App {
         // the arguments can be longer than the panel has room for - a `revise` carrying a rewritten
         // tool result is as long as the result - so the keys that scroll everything else scroll
         // them here too
-        match key.code {
-            KeyCode::PageUp => {
-                self.question_scroll = self.question_scroll.saturating_sub(PAGE);
-                return;
-            }
-            KeyCode::PageDown => {
-                self.question_scroll += PAGE;
-                return;
-            }
-            KeyCode::Up => {
-                self.question_scroll = self.question_scroll.saturating_sub(1);
-                return;
-            }
-            KeyCode::Down => {
-                self.question_scroll += 1;
-                return;
-            }
-            _ => {}
+        if self.scroll_question(key.code) {
+            return;
         }
 
         let mut remembered = false;
@@ -863,8 +845,7 @@ impl App {
             }
             KeyCode::Char('s') => {
                 self.stop_pending();
-                self.focus = Focus::Input;
-                self.question_scroll = 0;
+                self.back_to_prompt();
                 return;
             }
             // a key that is not one of the answers does nothing. Letting a stray one type into a
@@ -883,9 +864,27 @@ impl App {
         // the keys stay on the panel while there are more questions, so three answers are three
         // keystrokes rather than three rounds of `tab`
         if self.kernel.pending_permissions().is_empty() {
-            self.focus = Focus::Input;
-            self.question_scroll = 0;
+            self.back_to_prompt();
         }
+    }
+
+    /// Scrolls the question panel, where `code` is one of the keys that scroll it.
+    fn scroll_question(&mut self, code: KeyCode) -> bool {
+        match code {
+            KeyCode::PageUp => self.question_scroll = self.question_scroll.saturating_sub(PAGE),
+            KeyCode::PageDown => self.question_scroll += PAGE,
+            KeyCode::Up => self.question_scroll = self.question_scroll.saturating_sub(1),
+            KeyCode::Down => self.question_scroll += 1,
+            _ => return false,
+        }
+
+        true
+    }
+
+    /// Gives the keys back to the prompt once there is no question left to answer.
+    fn back_to_prompt(&mut self) {
+        self.focus = Focus::Input;
+        self.question_scroll = 0;
     }
 
     /// Moves the transcript, and stops following the bottom if it moved up.
