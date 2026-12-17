@@ -1499,16 +1499,14 @@ function draw() {
       // say which of the two hid everything, as the terminal does, so an empty list with an
       // empty filter box is not a puzzle
       const filtered = !!sift.value.trim();
-      const unsent = latest.items.filter(
-        (item) => item.going === null || item.going === undefined || item.state === "elided",
-      ).length;
+      const held = latest.items.filter(unsent).length;
       return aside(
         panel,
         filtered && sentOnly
           ? "nothing matches the filter, and sent only is hiding some items too"
           : filtered
             ? "nothing matches the filter"
-            : `nothing is being sent; sent only is hiding ${unsent} item(s)`,
+            : `nothing is being sent; sent only is hiding ${held} item(s)`,
       );
     }
     for (const item of rows) {
@@ -1943,6 +1941,14 @@ const verdicts = { allow: "allowed", deny: "denied", ask: "asks" };
 
 /** A line of the panel's own, for when there are no rows to draw. */
 /**
+ * Whether the next request leaves an item out or sends only its elision marker: what `sent only`
+ * hides, and what the count beside an empty list counts.
+ */
+function unsent(item) {
+  return item.going === null || item.going === undefined || item.state === "elided";
+}
+
+/**
  * Whether a context row is left in by the filter above the view and its `sent only`.
  *
  * note: the session decides what the filter leaves, not this page, because a row carries what an
@@ -1955,7 +1961,7 @@ const verdicts = { allow: "allowed", deny: "denied", ask: "asks" };
  * leaves out nor what it sends as an elision marker.
  */
 function sifted(item) {
-  if (sentOnly && (item.going === null || item.going === undefined || item.state === "elided")) {
+  if (sentOnly && unsent(item)) {
     return false;
   }
   if (!sift.value.trim() || !found) return true;
