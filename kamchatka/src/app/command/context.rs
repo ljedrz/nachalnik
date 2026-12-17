@@ -501,11 +501,24 @@ impl App {
                 .collect()
         };
 
-        let mut rows = described(&plan.elide, "elide, leaving a marker in its place");
-        rows.extend(described(
-            &plan.remove,
-            "exclude, out of the request entirely",
-        ));
+        // note: each item once, as `apply_compaction` moves it: an id named twice, or in both
+        // lists, is taken once, and removal wins as the larger change. Listed as the plan names
+        // them, such an id was two rows and its tokens were counted twice
+        let mut removing: Vec<ContextId> = Vec::new();
+        for id in &plan.remove {
+            if !removing.contains(id) {
+                removing.push(*id);
+            }
+        }
+        let mut eliding: Vec<ContextId> = Vec::new();
+        for id in &plan.elide {
+            if !removing.contains(id) && !eliding.contains(id) {
+                eliding.push(*id);
+            }
+        }
+
+        let mut rows = described(&eliding, "elide, leaving a marker in its place");
+        rows.extend(described(&removing, "exclude, out of the request entirely"));
         // counted before the summary row, which is a line about something being *added*: a pass
         // that takes one result and writes a marker in its place takes one item, and a question
         // that said two would be overstating what it is asking for
@@ -518,10 +531,9 @@ impl App {
         // leaves a marker behind, and the marker costs what it costs, so the two figures differ by
         // that much per item. It is worth stating rather than rounding away, because this question
         // is somebody deciding whether the trade is worth it
-        let holding: usize = plan
-            .remove
+        let holding: usize = removing
             .iter()
-            .chain(&plan.elide)
+            .chain(&eliding)
             .filter_map(|id| items.iter().find(|item| item.id == *id))
             .map(|item| item.tokens)
             .sum();
