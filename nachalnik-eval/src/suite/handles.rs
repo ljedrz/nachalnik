@@ -77,19 +77,24 @@ const GLIMPSE: usize = 44;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Granted;
 
+/// What `Inspect` declares, and so what `Granted` lets through for it.
+fn inspecting() -> Capability {
+    Capability::of(Domain::Other("introspect".into()), "read")
+}
+
+/// What `Amend` declares, and so what `Granted` lets through for it.
+fn amending() -> Capability {
+    Capability::of(Domain::Other("context".into()), "revise")
+}
+
 #[async_trait]
 impl PermissionPolicy for Granted {
     async fn evaluate(&self, request: &PermissionRequest) -> Verdict {
         // note: the operation as well as the domain. The domains are shared - `kamchatka`'s own
         // `context` tool declares `context:read` and `context:state` - so matching on the domain
         // alone granted any tool that happened to use one
-        let mine = |capability: &Capability| match &capability.domain {
-            Domain::Other(name) => matches!(
-                (name.as_str(), capability.op.as_str()),
-                ("introspect", "read") | ("context", "revise")
-            ),
-            _ => false,
-        };
+        let mine =
+            |capability: &Capability| *capability == inspecting() || *capability == amending();
 
         // note: the emptiness is checked as well as the contents, because `all` over an empty list
         // is `true`. A tool that declares nothing - what `ToolSpec::new` leaves until you say
@@ -201,7 +206,7 @@ impl Tool for Inspect {
                 },
                 "required": ["action"],
             }))
-            .with_capabilities([Capability::of(Domain::Other("introspect".into()), "read")])
+            .with_capabilities([inspecting()])
             .with_output_limit(16_000)
     }
 
@@ -331,7 +336,7 @@ impl Tool for Amend {
                 },
                 "required": ["action", "reason"],
             }))
-            .with_capabilities([Capability::of(Domain::Other("context".into()), "revise")])
+            .with_capabilities([amending()])
             .with_output_limit(4_000)
     }
 
