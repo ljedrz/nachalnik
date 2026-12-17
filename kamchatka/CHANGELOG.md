@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A shell advisor request that failed now counts as unreported under `--max-spend-tokens`.**
+  A hosted engine retries a busy service before giving up, and those tries may have been billed;
+  the ceiling now says it cannot count them, as it already did for a request a stop gave up on.
 - **A context limit of `0` no longer holds every message back after one refusal for size.** The
   runtime reads `0` as no limit, as an endpoint that does not know reports it, but the check that
   stops a session sending a request it already knows is too large read it literally, so after one

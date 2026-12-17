@@ -422,9 +422,9 @@ impl Advised {
         self.spent.load(Ordering::Relaxed)
     }
 
-    /// Whether the engine has answered without saying all of what the answer cost, or a stop gave
-    /// up on a request it may have been billed for, so that [`Advised::spent`] can be less than was
-    /// spent.
+    /// Whether the engine has answered without saying all of what the answer cost, or a request it
+    /// may have been billed for failed or was given up on at a stop, so that [`Advised::spent`] can
+    /// be less than was spent.
     ///
     /// note: for the ceiling to say so, as it does for an endpoint that reports no usage. A ceiling
     /// that cannot count the advisor and says nothing reads as bounding a session it does not.
@@ -519,14 +519,18 @@ impl Advised {
         // note: the answer first. One already in hand when the stop lands is kept, because what
         // it cost was spent either way; a stop picked over it left `spent` short by that much
         //
-        // note: one given up on is said to be unreported, since the request may have gone out and
-        // been billed with nothing coming back to say for how much. Said nothing of, a ceiling would
-        // read as bounding the advisor while a stop could leave any of its cost uncounted
+        // note: one given up on, or one that failed, is said to be unreported, since the request may
+        // have gone out and been billed with nothing coming back to say for how much. Said nothing
+        // of, a ceiling would read as bounding the advisor while a stop or a failure could leave any
+        // of its cost uncounted
         let mut stopped = self.stopped.subscribe();
         let answers = tokio::select! {
             biased;
             asked = self.engine.ask(state(request), questions) => {
-                asked.map_err(|e| cut(&e.to_string()))?
+                asked.map_err(|e| {
+                    self.unreported.store(true, Ordering::Relaxed);
+                    cut(&e.to_string())
+                })?
             }
             _ = stopped.wait_for(|stopped| *stopped) => {
                 self.unreported.store(true, Ordering::Relaxed);
@@ -1204,6 +1208,40 @@ mod tests {
             .await;
         assert_eq!(advised.spent(), 300, "the half that was said");
         assert!(advised.unreported(), "and that the rest was not");
+    }
+
+    /// A request the engine failed is said to have cost what nobody reported.
+    ///
+    /// note: a hosted engine retries a busy or slow service before it gives up, and every try may
+    /// have been billed. The ceiling has to say it cannot count that, as it does for a stop.
+    #[tokio::test]
+    async fn a_failed_request_is_unreported() {
+        struct Failing;
+
+        #[async_trait]
+        impl SystemOne for Failing {
+            async fn ask(
+                &self,
+                _state: Value,
+                _questions: Vec<(String, Question)>,
+            ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
+                Err("the service was busy on every try".into())
+            }
+
+            fn named(&self) -> String {
+                "failing".to_owned()
+            }
+        }
+
+        let advised = Advised::new(Arc::new(Careful::new()), Arc::new(Failing));
+        advised
+            .evaluate(&asking("shell", Capability::exec("run")))
+            .await;
+        assert_eq!(advised.spent(), 0);
+        assert!(
+            advised.unreported(),
+            "what the failed tries cost is not known"
+        );
     }
 
     /// A stop gives up on a rating at once, and the question says the advice was not waited for.
