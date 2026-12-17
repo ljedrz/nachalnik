@@ -12,6 +12,9 @@ minor bump may break you.
 - **`system1::is_workers_ai` matches the `ai/run` segments of the path, not a substring.** An
   address on `api.cloudflare.com` whose path held `ai/runners` was taken for Workers AI and posted
   to under the model's name.
+- **An error page with a self-closed `<script/>` or `<style/>` and no closing tag after it keeps its
+  words.** The refusal's text skipped from such a tag to the end of the page, so a page whose only
+  account came after it was quoted as nothing.
 
 ## [0.12.0] - 2026-11-26
 
