@@ -499,7 +499,7 @@ pub(super) fn projected(projection: &Projection, id: ContextId) -> String {
     // one - and that is why the conversation does not mention them; this page is the
     // other half of that, where the question is about this item and the honest answer includes
     // where it ended up
-    let named = |line: &&String| line.contains(&format!("item {id}"));
+    let named = |line: &&String| names_item(line, id);
     let header: String = (projection.repairs.iter().filter(named))
         .map(|repair| format!("repaired: {repair}\n\n"))
         .chain(
@@ -509,6 +509,19 @@ pub(super) fn projected(projection: &Projection, id: ContextId) -> String {
         .collect();
 
     format!("{header}{}", as_sent(&projection.messages[at]))
+}
+
+/// Whether a projector's sentence names item `id`: `item 3`, and not the `item 3` at the start of
+/// `item 30`.
+#[cfg(feature = "tui")]
+fn names_item(line: &str, id: ContextId) -> bool {
+    let named = format!("item {id}");
+    line.match_indices(&named).any(|(at, _)| {
+        !line[at + named.len()..]
+            .chars()
+            .next()
+            .is_some_and(|next| next.is_ascii_digit())
+    })
 }
 
 /// A projected message, laid out for reading.
@@ -994,6 +1007,25 @@ mod tests {
     use nachalnik::{ContextId, ContextState, Params, PermissionId, PermissionRequest, ToolCallId};
 
     use super::*;
+
+    /// A projector's sentence about item 30 is not one about item 3.
+    #[cfg(feature = "tui")]
+    #[test]
+    fn a_sentence_names_an_item_by_its_whole_number() {
+        let three = ContextId(3);
+        assert!(names_item("dropped item 3 (a result of `fs`): gone", three));
+        assert!(names_item(
+            "dropped the call `x` (c1) from item 3: its result",
+            three
+        ));
+        assert!(names_item("moved item 3", three));
+        assert!(!names_item(
+            "dropped item 30 (a result of `fs`): gone",
+            three
+        ));
+        assert!(!names_item("moved item 31 up behind item 300", three));
+        assert!(names_item("moved item 31 up behind item 3", three));
+    }
 
     /// A rule is said to stand from now on only where it does, and an answer for one call or one
     /// command is said to be that.

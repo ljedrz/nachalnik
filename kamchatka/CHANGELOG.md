@@ -64,6 +64,9 @@ minor bump may break you.
 
 ### fixed
 
+- **The context tab's view of a message names only that item's repairs.** It picked them by the
+  words `item 3`, which a sentence about item 30 or 31 also contains, so it could show another
+  item's repairs and moves as this one's.
 - **A line from a served session's client with a space before its `/` is no longer held as a
   switch.** `/model` or `/endpoint` sent that way during a turn was said to switch when the turn
   ended, and then went to the model as a message, since only a line starting with `/` is a
