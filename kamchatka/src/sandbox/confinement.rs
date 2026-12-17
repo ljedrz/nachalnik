@@ -856,7 +856,11 @@ pub fn run_if_asked() -> Option<i32> {
             }
         };
         let waited = started.wait().await;
-        let _ = started.shutdown().await;
+        // note: said, because the note above promises what the command leaves running is stopped,
+        // and a shutdown that failed may have left some of it going with nobody told
+        if let Err(e) = started.shutdown().await {
+            eprintln!("what the command left running may not have been stopped: {e}");
+        }
         match waited {
             Ok(sandlock_core::ExitStatus::Code(code)) => code,
             Ok(sandlock_core::ExitStatus::Signal(signal)) => 128 + signal,
