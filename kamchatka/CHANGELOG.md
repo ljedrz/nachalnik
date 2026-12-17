@@ -70,6 +70,8 @@ minor bump may break you.
 
 ### fixed
 
+- **An answer to a network question whose command has just ended is not recorded as given.** The
+  answer reached nobody, but a `policy.ruled` for it went into the record all the same.
 - **A `--connect` client that waits for turns takes `v` as an answer, as it takes `y`, `n` and `a`.**
   It held `v` as an ordinary line, so the question went to the default answer and `v` was then
   sent to the model as a message.

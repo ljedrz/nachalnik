@@ -110,9 +110,15 @@ impl Reaching {
             ));
         };
         // the command may have ended in the moment between the look and the answer, and then
-        // there is nobody to tell
-        let _ = answer.send(allow);
+        // there is nobody to tell. Said as the question being gone, as one already gone is, so
+        // that nothing is written down as answered for a command that never heard it
+        let heard = answer.send(allow).is_ok();
         self.moved();
+        if !heard {
+            return Err(format!(
+                "the command behind question {id} ended before the answer reached it"
+            ));
+        }
 
         Ok(reached)
     }
@@ -154,6 +160,26 @@ impl Drop for Asked<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An answer that reaches nobody, because the command ended as it was given, is not taken.
+    #[test]
+    fn an_answer_to_a_command_that_ended_is_refused() {
+        let reaching = Reaching::new();
+        let (answer, answered) = oneshot::channel();
+        drop(answered);
+        reaching.waiting.lock().push((
+            Reached {
+                id: 7,
+                call: ToolCallId::from("c1"),
+                cmd: "curl x".into(),
+            },
+            answer,
+        ));
+
+        let refused = reaching.answer(7, true);
+        assert!(refused.is_err(), "{refused:?}");
+        assert!(reaching.waiting().is_empty(), "and the question is gone");
+    }
 
     /// A question answered reaches the command that asked, and one it stopped waiting on goes and
     /// says so.
