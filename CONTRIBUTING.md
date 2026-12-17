@@ -218,7 +218,8 @@ bump and release commits; **`pre-push`** reviews a branch against the convention
   boundary: a change that can break a caller's build bumps `x`, everything else (including new API)
   bumps `y`. Breaking changes are: removing an item, changing a signature or public field, adding a
   required trait method, or adding a variant to an enum that isn't `#[non_exhaustive]`. Check the
-  API with `cargo semver-checks --workspace --all-features` first, and the changelog for what it
+  API first, one crate at a time, since each has its own last tag: `cargo semver-checks -p
+  <crate> --all-features --baseline-rev <its last tag>`. Then check the changelog for what it
   can't see (a removed feature, the MSRV, a change in behaviour). If that's not enough, compare the
   `cargo doc` HTML of the last tag and this tree page by page; otherwise two methods with the same
   signature on different types cancel each other out.

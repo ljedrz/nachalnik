@@ -48,6 +48,8 @@ For each crate to release, in the order `plan.py` gives:
 cargo semver-checks -p <crate> --all-features --baseline-rev <crate>-v<last version> --release-type patch
 ```
 
+`plan.py` prints this line, filled in, for each crate that has a tag.
+
 `--release-type patch` makes it check everything: left to read the crate's version, it skips
 every check once the version has been bumped, and passes.
 
@@ -82,8 +84,9 @@ Linux runners' steps are the ones run; macOS and Windows are left to CI and `scr
 `--list` shows the steps; naming a job (`ci.py lint`) runs only that one, which is what to do
 after a fix, before running it all again.
 
-- **`cargo package` again after the bumps** (`ci.py package`), since the versions it packages are
-  the new ones only then. `ci.py` gives it a fresh target directory each time: a second run on an
+- **`cargo package` once more after the bump commits**, before the release commit (`ci.py
+  package`): the versions it packages are the new ones only then, and it is the one check that
+  comes after a commit. `ci.py` gives it a fresh target directory each time: a second run on an
   unpublished version compiles the first run's tarball (CONTRIBUTING.md's pitfalls).
 - **`zizmor .github`** if a workflow changed since the last release.
 - **The live suites**, with the `live-tests` skill, on cheap models. A failure that is the model's,
@@ -120,8 +123,9 @@ why.
 Stop here and tell the person:
 
 1. **Run the release workflow by hand first** (`workflow_dispatch` on `release.yml`, at the release
-   commit): it builds and packages everything a tag would and uploads nothing. A tag that fails the
-   workflow is a release that half-happened.
+   commit): it builds and packages everything a tag would and uploads nothing. It does not create
+   the release, so it does not read `kamchatka/CHANGELOG.md`'s section for the version: that
+   section is step 5's to have made. A tag that fails the workflow is a release that half-happened.
 2. **The tags**, annotated, on the release commit, to make once that passes - one per released
    crate, and the workspace's only when `nachalnik` itself is released:
    ```sh

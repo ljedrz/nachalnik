@@ -108,6 +108,9 @@ def main():
             print(f"     {line}")
         if len(commits) > 15:
             print(f"     ... and {len(commits) - 15} more")
+        if tag:
+            print(f"   semver: cargo semver-checks -p {name} --all-features --baseline-rev {tag} "
+                  "--release-type patch")
         if heading and heading != "unreleased":
             warnings.append(f"{changelog}: the heading is `[{heading}]`; the others use "
                             "`[unreleased]`")

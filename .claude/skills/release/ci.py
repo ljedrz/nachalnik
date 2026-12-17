@@ -5,7 +5,7 @@ usage: ci.py [JOB...] [--list] [--keep-going]
 
 JOB is a job's id in the workflow (`lint`, `test`, `msrv`, ...); without one, every job. --list
 prints the steps it would run. It stops at the first failing step unless --keep-going, and ends
-with a line per step: ok or FAILED, and where its log is.
+with a line per step: ok or FAILED, and where a failed step's log is.
 
 Read from the workflow rather than copied, so it cannot fall behind it:
 - the workflow's, each job's and each step's `env` (`RUSTFLAGS=-D warnings`, the docs'
@@ -16,12 +16,13 @@ Read from the workflow rather than copied, so it cannot fall behind it:
 - a job that is an action and runs nothing of its own (`deny`) is the command the action runs by default
   (`ACTIONS`), and is skipped with a note when there is none;
 - `cargo package` builds into a fresh target directory of its own, since a second package of an
-  unpublished version compiles the first one's tarball.
+  unpublished version compiles the first one's tarball, removed once the step is done.
 
 Logs go to $TMPDIR/ci/<HEAD>/.
 """
 
 import os
+import shutil
 import re
 import subprocess
 import sys
@@ -102,8 +103,9 @@ def main():
             continue
         e = {**os.environ, **env}
         e.pop("CARGO_TERM_COLOR", None)
+        fresh = None
         if re.search(r"\bcargo (\+\S+ )?package\b", command):
-            e["CARGO_TARGET_DIR"] = tempfile.mkdtemp(prefix="package-", dir=logs)
+            fresh = e["CARGO_TARGET_DIR"] = tempfile.mkdtemp(prefix="package-", dir=logs)
         log = os.path.join(logs, f"{n:02}-{job}.log")
         print(f"[{n}/{len(todo)}] {job}: {name}", flush=True)
         with open(log, "w") as f:
@@ -111,6 +113,9 @@ def main():
             f.flush()
             code = subprocess.run(command, shell=True, cwd=root, env=e, stdout=f,
                                   stderr=subprocess.STDOUT).returncode
+        # a whole target directory per run, left among the logs, filled a disk quota
+        if fresh:
+            shutil.rmtree(fresh, ignore_errors=True)
         results.append((job, name, "ok" if code == 0 else "FAILED", log))
         if code != 0 and not keep_going:
             break
