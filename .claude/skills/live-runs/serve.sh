@@ -7,11 +7,15 @@
 #
 # Writes $LIVE/out/serve-<address-slug>/{server,a,b}.{jsonl,err} and a log of exit statuses and how
 # long client a took to leave - which, with a turn stopped on a question, is seconds and not ever.
+#
+# FIX, BASE and LIMIT as for run.sh: the fixture, the endpoint, and the context limit.
 set -u
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 LIVE=${LIVE:-$REPO/target/agents/live}
 K=${BIN:-$REPO/target/release/kamchatka}
 source "$LIVE/key.env"
+[ -n "${BASE:-}" ] && export KAMCHATKA_BASE_URL=$BASE
+[ -n "${LIMIT:-}" ] && export KAMCHATKA_CONTEXT_LIMIT=$LIMIT
 at=$1 feed=$(realpath "$2"); shift 2
 O=$LIVE/out/serve-$(echo "$at" | tr -c 'a-zA-Z0-9\n' '-'); rm -rf "$O"; mkdir -p "$O/rec/kamchatka"
 WS=$LIVE/ws/$(basename "$O"); rm -rf "$WS"; cp -a "$LIVE/fix/${FIX:-proj}" "$WS"; cd "$WS"
