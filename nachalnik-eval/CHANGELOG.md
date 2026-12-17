@@ -5,6 +5,15 @@ All notable changes to this crate are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) - with the usual pre-1.0 caveat that a
 minor bump may break you.
 
+## [unreleased]
+
+### fixed
+
+- **A claim answered with an `ANSWER:` tag that is neither yes nor no is `Unreadable`.** The
+  first line was read as the answer whenever the tag was not a yes or no, so `ANSWER: uncertain`
+  under a line opening "No," was scored as a committed no. The first line is read only when the
+  subject did not use the tag.
+
 ## [0.11.0] - 2026-11-26
 
 ### changed
