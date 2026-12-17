@@ -157,6 +157,8 @@ def tests(name, tree, target_dir, only):
     e = environment(name, target_dir)
     done = subprocess.run(cargo(package, target, tree, target_dir, "--", "--list"), env=e,
                           capture_output=True, text=True)
+    if done.returncode != 0:
+        return None
     names = [line[:-len(": test")] for line in done.stdout.splitlines()
              if line.endswith(": test")]
     return [n for n in names if not only or re.search(only, n)]
@@ -191,9 +193,17 @@ def run_suite(name, tree, target_dir, out, retry, only):
     rows = []
     built, errors = build(name, tree, target_dir)
     if not built:
-        return [(name, "-", "BUILD FAILED", 0.0, errors.strip().splitlines()[-1] if errors else "")]
+        # cargo's last line only says that something did not compile; the first error says what
+        lines = errors.strip().splitlines()
+        first = next((line for line in lines if line.startswith("error")), lines[-1] if lines else "")
+        return [(name, "-", "BUILD FAILED", 0.0, first)]
     os.makedirs(os.path.join(out, name), exist_ok=True)
-    for test in tests(name, tree, target_dir, only):
+    # note: a suite that ran nothing is a row of its own, so that it cannot read as a pass
+    selected = tests(name, tree, target_dir, only)
+    if not selected:
+        why = "listing the tests failed" if selected is None else f"--only {only} matched none"
+        return [(name, "-", "NO TESTS", 0.0, why)]
+    for test in selected:
         log = os.path.join(out, name, test.replace("::", ".") + ".log")
         result, seconds, why = run_one(name, test, tree, target_dir, log)
         tries = 0
@@ -272,7 +282,7 @@ def main():
     with open(os.path.join(out, "summary.txt"), "w") as f:
         f.write(text + "\n")
     print(text)
-    sys.exit(1 if any(r[2] in ("FAIL", "BUILD FAILED") for r in rows) else 0)
+    sys.exit(1 if any(r[2] in ("FAIL", "BUILD FAILED", "NO TESTS") for r in rows) else 0)
 
 
 if __name__ == "__main__":

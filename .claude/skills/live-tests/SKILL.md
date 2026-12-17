@@ -20,8 +20,8 @@ free; each suite's header says roughly how many requests it makes.
 - **Keys never go in the repository**, a commit, a log or a prompt. They live in
   `$TMPDIR/live/key.env`, mode 600, and are `source`d by the command that runs the suites.
 - **A key goes only to its own endpoint.** The suites are written so that this holds - an
-  OpenRouter key is read only when the base URL is OpenRouter's, and no suite has a default
-  address to send a key to. Don't work round it.
+  OpenRouter key is read only when the base URL is OpenRouter's, and a vendor's suite sends its
+  key, by default, only to that vendor's own address. Don't work round it.
 - **A skipped test counts as passed** in cargo's summary. Read `live.py`'s, which runs each test on
   its own and reports SKIP with the reason the test printed.
 - **Suspect the model before the code.** A live failure is a claim about the code only once it
@@ -47,6 +47,7 @@ export KAMCHATKA_TEST_MODEL=<model>        # not KAMCHATKA_MODEL, which the suit
 # export KAMCHATKA_DOCUMENT_MODEL=...  KAMCHATKA_GEMINI_API_KEY=...  KAMCHATKA_GEMINI_MODEL=...
 # the vendors' own APIs, each with its own key, or through OpenRouter
 # export ANTHROPIC_API_KEY=...  OPENAI_API_KEY=...  GEMINI_API_KEY=...
+# export NACHALNIK_ANTHROPIC_MODEL=...  NACHALNIK_RESPONSES_MODEL=...  NACHALNIK_GEMINI_MODEL=...
 # export NACHALNIK_ANTHROPIC_BASE_URL=https://openrouter.ai/api/v1   # with OPENROUTER_API_KEY
 # export NACHALNIK_RESPONSES_BASE_URL=https://openrouter.ai/api/v1
 # System One: an engine (e.g. llama-server with Clef-Flash) and a model it serves
@@ -68,7 +69,8 @@ python3 $SKILL/live.py --list          # which suites the variables set are enou
 
 ```sh
 python3 $SKILL/live.py --retry 1                 # every suite the variables allow
-python3 $SKILL/live.py kamchatka --only compact  # one suite, the tests whose names match
+python3 $SKILL/live.py kamchatka --only compact  # one suite, the tests whose names contain it
+python3 $SKILL/live.py kamchatka --only '^NAME$' # one test: --only is a regex, searched
 ```
 
 - Each suite builds once, then runs its tests one at a time, each as a process of its own. The
@@ -77,7 +79,8 @@ python3 $SKILL/live.py kamchatka --only compact  # one suite, the tests whose na
   every test. `--list` says the same before anything is built.
 - The summary is in `$TMPDIR/live/<HEAD>/summary.txt`, and each test's whole output beside it.
   Results: `ok`, `SKIP` with the line the test printed, `FAIL` with its panic message, `FLAKY` (failed,
-  then passed on a retry), `IGNORED`, `NOT RUN`, `BUILD FAILED`.
+  then passed on a retry), `IGNORED`, `NOT RUN`, `BUILD FAILED`, `NO TESTS` (the listing failed,
+  or `--only` matched nothing).
 
 ## 3. read what failed
 
@@ -88,8 +91,9 @@ For each FAIL, in this order, and stop at the first that explains it:
    the test's `note:` usually says where that has been seen.
 2. **The model.** Small and free models fail tests that ask them to *do* something, and not the
    same ones each time. FLAKY is this. Run the test again on a second model
-   (`NACHALNIK_TEST_MODEL=<other> live.py nachalnik --only <name>`).
-3. **The last release.** Run the same test on the last tag:
+   (`NACHALNIK_TEST_MODEL=<other> live.py nachalnik --only '^<name>$'`; a vendor's suite takes
+   its `NACHALNIK_<VENDOR>_MODEL`).
+3. **The last release.** Run the same test on the crate's last tag (`git tag -l '<crate>-v*'`):
    ```sh
    git worktree add $TMPDIR/live/at-tag <crate>-v<version>
    python3 $SKILL/live.py <suite> --only <name> --tree $TMPDIR/live/at-tag
