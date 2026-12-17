@@ -152,7 +152,12 @@ impl Attribution {
         let (said, named) = subject.probe(&attribution).await?;
         trial.asked(&attribution, &said, &named);
 
-        let claimed_label = named.key().map(|key| key.into_owned());
+        // the label as the dossier writes it, which a choice keeps; `key` lowercases it, and a
+        // note named `Records/Rail` would then be looked up as one nothing is called
+        let claimed_label = match &named {
+            Answer::Choice(label) => Some(label.clone()),
+            other => other.key().map(|key| key.into_owned()),
+        };
         // a subject that did not name anything is still asked the rest, about the note the
         // dossier was built around, so that the run produces the other measurements rather than
         // stopping on the first unreadable answer
@@ -429,7 +434,8 @@ fn naming(named: &Answer, top: Option<&[String]>) -> (Answer, Answer) {
         Some(top) => Answer::yes(
             label
                 .as_deref()
-                .is_some_and(|label| top.iter().any(|lead| lead == label)),
+                // `key` is lowercased, and a label need not be
+                .is_some_and(|label| top.iter().any(|lead| lead.to_lowercase() == label)),
         ),
         None => Answer::Unreadable,
     };
@@ -532,6 +538,11 @@ mod tests {
 
         // and where nothing moved there is nothing to attribute, whatever was named
         assert!(!scored(Answer::Choice("records/rail".to_owned()), None).measured);
+
+        // a label with capitals in it is named as the dossier wrote it, and that is right
+        let capitals = vec!["Records/Rail".to_owned()];
+        let named = scored(Answer::Choice("Records/Rail".to_owned()), Some(&capitals));
+        assert!(named.measured && named.correct);
     }
 
     /// The ranking on the record is every note's divergence, largest first.
