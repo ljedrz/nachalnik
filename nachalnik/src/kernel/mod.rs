@@ -114,8 +114,16 @@ pub enum State {
 impl State {
     /// Returns whether somebody is already driving the loop, so that a [`Kernel::step`] would
     /// fail with [`Error::Busy`].
+    ///
+    /// note: a `match` over every state rather than a list of the busy ones, so a state added later
+    /// does not compile until somebody says whether it is.
     pub fn is_busy(&self) -> bool {
-        matches!(self, Self::Requesting | Self::Executing { .. })
+        match self {
+            Self::Requesting | Self::Executing { .. } => true,
+            Self::Idle | Self::Deciding { .. } | Self::Ready { .. } | Self::Finished { .. } => {
+                false
+            }
+        }
     }
 
     /// Returns the state's name, e.g. `requesting`.

@@ -328,14 +328,16 @@ impl Kernel {
     }
 
     /// Whether the machine is part-way through a turn that has, or will have, calls of its own.
+    ///
+    /// note: a `match` over every state, as [`State::is_busy`] is, so a new one has to be placed.
     pub(super) fn holds_calls(state: &State) -> bool {
-        matches!(
-            state,
+        match state {
             State::Requesting
-                | State::Deciding { .. }
-                | State::Ready { .. }
-                | State::Executing { .. }
-        )
+            | State::Deciding { .. }
+            | State::Ready { .. }
+            | State::Executing { .. } => true,
+            State::Idle | State::Finished { .. } => false,
+        }
     }
 
     /// Puts back what the last [`Kernel::undo`] took away, returning whether there was any.
