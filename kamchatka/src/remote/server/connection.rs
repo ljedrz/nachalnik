@@ -279,7 +279,7 @@ where
                     // `--connect` prints answers from fragments alone, so a late one is printed
                     // late
                     flush(kernel, &mut last, write).await?;
-                    if protocol::is_progress(&event) && !progress_recorded {
+                    if event.is_progress() && !progress_recorded {
                         progress(write, last, event).await?;
                     }
                 }
@@ -581,7 +581,7 @@ async fn caught_up<W: AsyncWrite + Unpin>(
         match events.try_recv() {
             Ok(event) => {
                 flush(kernel, last, write).await?;
-                if protocol::is_progress(&event) && !progress_recorded {
+                if event.is_progress() && !progress_recorded {
                     progress(write, *last, event).await?;
                 }
             }

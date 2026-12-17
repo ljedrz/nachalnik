@@ -1215,14 +1215,6 @@ pub struct Printed {
     pub pages: Vec<Page>,
 }
 
-/// Whether an event is a fragment of something still arriving, not a thing that happened.
-///
-/// note: the kernel's own list, [`Event::is_progress`], the events it keeps out of its log unless
-/// asked.
-pub fn is_progress(event: &Event) -> bool {
-    event.is_progress()
-}
-
 /// Reads a `scheme:rest` address, the one spelling both ends of this take.
 ///
 /// note: a scheme rather than a guess. `/run/kamchatka.sock` and `localhost:7878` are both valid

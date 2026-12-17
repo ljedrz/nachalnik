@@ -1719,7 +1719,6 @@ fn project(app: &App) -> Attached {
 ///
 /// note: the whole ring rather than what a search left, because `App::traced` answers for a screen
 /// with a query typed into it. A client's view is its own; a filter is the client's to apply.
-///
 fn tracing(app: &App) -> Vec<Tracing> {
     app.trace
         .iter()
