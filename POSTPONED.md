@@ -159,6 +159,13 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   fourth line for a move inside the noise, chosen when `Change::moved` is `Some(true)` and `shown`
   is `None`, would close it, together with the bump.
 
+- **A subject's `test` handle runs one copy where the experiment runs several.** `Inspect::copies`
+  builds its `Ablation` without the experiment's `replicates`, so under `-r 2` or more the subject
+  checks a note against one copy each side while its claims are scored against the majority of
+  several. Its tests are noisier than the measurement it is judged by. It waits because passing the
+  replicates multiplies what each test costs and changes the instrumented experiments' budget.
+  Choosing whether the handle should see what the scorer sees would settle it.
+
 - **A counter is not asked about the calls inside a turn kept as blocks, one by one.**
   `TokenCounter::count_message`, `count_item`, `uncounted_message` and `uncounted_item` hand a flat
   turn's calls to the counter as a name and a JSON value each, so a counter that abstains on JSON
