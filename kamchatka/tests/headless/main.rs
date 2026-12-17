@@ -950,6 +950,43 @@ async fn stop_in_ready_drops_the_calls_waiting_to_run() {
     assert!(run.prose.contains("told"), "{}", run.prose);
 }
 
+/// `/step` with a message, in `ready`, puts nothing between the calls decided and their results.
+///
+/// note: the guard asked whether the turn was busy or asking, and a turn resting with its calls
+/// allowed and not run is neither, so the message went in ahead of their results.
+#[tokio::test]
+async fn a_step_with_a_message_in_ready_waits_for_the_calls() {
+    let script = vec![
+        ModelResponse::tool_calls(vec![call("c1", "peek", json!({}))]),
+        ModelResponse::text("done"),
+    ];
+    let run = run_with(
+        "/step look around\n/step and this too\n",
+        script,
+        Grant::Allow,
+        |app| {
+            app.kernel.add_tool(Arc::new(
+                ConstTool::new("peek", "the answer").with_capabilities([Capability::fs("read")]),
+            ));
+        },
+    )
+    .await;
+
+    assert!(
+        run.prose.contains("this message is not going in"),
+        "{}",
+        run.prose
+    );
+    assert!(
+        !run.app
+            .kernel
+            .items()
+            .iter()
+            .any(|item| item.content.to_text().contains("and this too")),
+        "a message went in between the calls and their results"
+    );
+}
+
 /// One line answers the caller that sent it, without a transcript to read back.
 ///
 /// note: this is the half `Headless` no longer has to scrape. Every assertion here used to be a

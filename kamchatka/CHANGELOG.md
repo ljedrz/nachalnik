@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`/step MESSAGE` waits while a turn has calls decided and not yet run.** It checked only
+  whether a turn was running or asking, so from a turn resting with its calls allowed it put the
+  message between those calls and their results, a shape most APIs refuse.
 - **A write to a read-only path, in a session that refuses writing, is not told where to write
   instead.** The refusal named the working directory as somewhere the session may write, which every
   other refusal in that session calls read-only. It now says writing is refused.
