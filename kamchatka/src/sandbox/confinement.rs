@@ -170,6 +170,21 @@ fn weaker(kernel: Kernel) -> Option<String> {
     }
 }
 
+/// A ruleset builder with the protections both of this program's layers accept losing on a kernel
+/// too old to enforce them: this process's own, in [`scope_signals`], and each command's, in
+/// `Sandbox::sandlock`.
+///
+/// note: one list for both, so a protection sandlock comes to handle is accepted as missing in
+/// one layer and not left to refuse to build in the other. What a layer adds or turns off for
+/// itself it says after this.
+fn degradable(builder: SandboxBuilder) -> SandboxBuilder {
+    builder
+        .allow_degraded(Protection::FsRefer)
+        .allow_degraded(Protection::FsTruncate)
+        .allow_degraded(Protection::NetTcp)
+        .allow_degraded(Protection::FsIoctlDev)
+}
+
 /// Puts this process in a Landlock domain that refuses signals to anything outside it. Everything
 /// started from here on - every command, and what a command leaves running - may signal this
 /// process and what it started, and nothing else. Returns whether the kernel took it.
@@ -204,13 +219,9 @@ pub fn scope_signals() -> bool {
     if !confines_signals() {
         return false;
     }
-    let layer = sandlock_core::Sandbox::builder()
+    let layer = degradable(sandlock_core::Sandbox::builder())
         .fs_read("/")
         .fs_write("/")
-        .allow_degraded(Protection::FsRefer)
-        .allow_degraded(Protection::FsTruncate)
-        .allow_degraded(Protection::NetTcp)
-        .allow_degraded(Protection::FsIoctlDev)
         .disable(Protection::AbstractUnixSocketScope)
         .build();
     // note: Landlock binds a process only once it may gain no privileges; sandlock leaves that to
@@ -272,13 +283,9 @@ impl Sandbox {
         policy: Option<PolicyFn>,
         scope: bool,
     ) -> (SandboxBuilder, Rules) {
-        let mut builder = sandlock_core::Sandbox::builder()
+        let mut builder = degradable(sandlock_core::Sandbox::builder())
             .registration(false)
             .cwd(&self.workdir)
-            .allow_degraded(Protection::FsRefer)
-            .allow_degraded(Protection::FsTruncate)
-            .allow_degraded(Protection::NetTcp)
-            .allow_degraded(Protection::FsIoctlDev)
             .allow_degraded(Protection::AbstractUnixSocketScope);
         builder = match scope {
             true => builder.allow_degraded(Protection::SignalScope),
