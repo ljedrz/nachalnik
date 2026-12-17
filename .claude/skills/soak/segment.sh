@@ -17,6 +17,8 @@ out=$SOAK/segments/$name
 
 resume=()
 if [ "$from" != - ]; then
+    # a segment that left no stem would resume from `.json`, which is no snapshot at all
+    [ -s "$SOAK/segments/$from.stem" ] || { echo "no segment $from to resume from" >&2; exit 2; }
     resume=(-r "$(cat "$SOAK/segments/$from.stem").json")
 fi
 
@@ -28,7 +30,7 @@ mkdir -p "$TMPDIR/kamchatka"
 before=$(ls "$TMPDIR"/kamchatka/*.jsonl 2>/dev/null | sort)
 
 [ -r "$feed" ] || { echo "no feed at $2" >&2; exit 2; }
-cd "$SOAK/wt"
+cd "$SOAK/wt" || { echo "no worktree at $SOAK/wt: run setup.sh" >&2; exit 2; }
 # process substitution rather than a pipe, so that $! is kamchatka and a signal reaches it
 "$BIN" --headless --config-file "$SOAK/soak.json" --max-run-seconds "$DEADLINE" "${resume[@]}" \
     < <(sed "s|@SOAK@|$SOAK|g" "$feed") > "$out.jsonl" 2> "$out.err" &
