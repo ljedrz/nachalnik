@@ -82,7 +82,7 @@ async fn session(
     allow: &[&str],
     script: Vec<ModelResponse>,
 ) -> (Wired, Vec<nachalnik_mcp::Server>) {
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         allow: allow
@@ -90,13 +90,7 @@ async fn session(
             .map(|it| Subject::Server((*it).to_owned()))
             .collect(),
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     wired
         .app
         .kernel
@@ -121,18 +115,12 @@ async fn a_call_a_server_never_answers_is_given_up_on_at_its_limit() {
         ModelResponse::tool_calls(vec![call("c1", "py__hang", json!({}))]),
         ModelResponse::text("it did not answer"),
     ];
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         allow: vec![Subject::Server("py".to_owned())],
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     wired
         .app
         .kernel
@@ -161,6 +149,18 @@ async fn a_call_a_server_never_answers_is_given_up_on_at_its_limit() {
         "the call failed without naming the server and the limit: {}",
         run.prose
     );
+}
+
+/// Wires a session to a provider that reaches nothing: these tests are about what the wiring and
+/// the servers do, not about an answer.
+fn wire(setup: Setup) -> Wired {
+    setup
+        .wire(Arc::new(OpenAiCompatible::new(
+            "scripted",
+            "http://127.0.0.1:1",
+            "",
+        )))
+        .expect("the wiring failed")
 }
 
 /// Drives one with a line typed into it, and hands back what came out of both ends.
@@ -282,18 +282,12 @@ async fn setup_tools_says_what_cuts_a_tool_that_has_no_row_of_its_own() {
     ];
     // `setup` and a server's tools, and nothing else: the point is a list whose limits are not in
     // that table at all
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(vec!["setup".to_owned()]),
         compact: None,
         allow: vec![Subject::parse("setup"), Subject::Server("py".to_owned())],
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     wired
         .app
         .kernel
@@ -460,17 +454,11 @@ fn the_program_offers_a_spawned_servers_tools() {
 #[tokio::test]
 async fn two_servers_under_one_name_are_refused() {
     let spec = spec!();
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
 
     let refused = kamchatka::mcp::attach(
         &wired.app.kernel,
@@ -493,17 +481,11 @@ async fn two_servers_under_one_name_are_refused() {
 /// be found.
 #[tokio::test]
 async fn a_server_with_no_command_is_refused_by_its_spec() {
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
 
     let refused = kamchatka::mcp::attach(&wired.app.kernel, &wired.app.policy, &["empty=".into()])
         .await
@@ -522,17 +504,11 @@ async fn a_server_with_no_command_is_refused_by_its_spec() {
 #[tokio::test]
 async fn a_server_whose_tools_would_displace_another_is_refused() {
     let spec = spec!();
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     wired
         .app
         .kernel
@@ -558,17 +534,11 @@ async fn a_server_whose_tools_would_displace_another_is_refused() {
 #[tokio::test]
 async fn a_name_taken_and_offered_twice_is_named_once() {
     let spec = spec!();
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     wired
         .app
         .kernel
@@ -596,17 +566,11 @@ async fn a_name_taken_and_offered_twice_is_named_once() {
 #[tokio::test]
 async fn a_server_is_refused_for_what_actually_went_wrong() {
     let spec = spec!();
-    let wired = Setup {
+    let wired = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     let attached = |spec: String| {
         let wired = &wired;
         async move {
@@ -653,17 +617,11 @@ async fn a_spec_is_read_as_a_command_wherever_a_name_could_not_be() {
     let server = spec!();
     let command = server.split_once('=').expect("the spec names its server").1;
     let wired = || {
-        Setup {
+        wire(Setup {
             tools: Some(Vec::new()),
             compact: None,
             ..Default::default()
-        }
-        .wire(Arc::new(OpenAiCompatible::new(
-            "scripted",
-            "http://127.0.0.1:1",
-            "",
-        )))
-        .expect("the wiring failed")
+        })
     };
 
     // the case in the note: `env` and its argument are a command, so that is what is run and what
@@ -713,17 +671,11 @@ async fn a_restart_leaves_out_a_server_whose_tools_would_displace_another() {
     let (_, more) = session(spec, &[], Vec::new()).await;
     servers.extend(more);
 
-    let fresh = Setup {
+    let fresh = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     let left_out = kamchatka::mcp::reinstall(&fresh.app.kernel, &fresh.app.policy, &servers).await;
 
     assert_eq!(left_out.len(), 1, "{left_out:?}");
@@ -748,17 +700,11 @@ async fn a_restart_says_a_server_offering_a_name_twice_offers_it_twice() {
         .await
         .expect("the server starts");
 
-    let fresh = Setup {
+    let fresh = wire(Setup {
         tools: Some(Vec::new()),
         compact: None,
         ..Default::default()
-    }
-    .wire(Arc::new(OpenAiCompatible::new(
-        "scripted",
-        "http://127.0.0.1:1",
-        "",
-    )))
-    .expect("the wiring failed");
+    });
     let left_out = kamchatka::mcp::reinstall(&fresh.app.kernel, &fresh.app.policy, &[server]).await;
 
     assert_eq!(left_out.len(), 1, "{left_out:?}");
