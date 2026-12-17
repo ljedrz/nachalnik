@@ -155,6 +155,10 @@ if __name__ == "__main__":
     if len(sys.argv) < 6 or sys.argv[1] != "add" or sys.argv[3] not in VERDICTS:
         sys.exit(__doc__)
     out, verdict, why, names = sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+    # note: a reason cut short is read by every later sweep and cannot be finished from here; an
+    # unclosed backtick is the sure sign, since the cut lands in a name more often than not
+    if why.count("`") % 2:
+        sys.exit("the reason has an unclosed backtick, so it looks cut short; give it whole")
     outcomes = {
         o["scenario"]["Mutant"]["name"]: o
         for o in json.load(open(os.path.join(out, "outcomes.json")))["outcomes"]
