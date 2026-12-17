@@ -192,9 +192,8 @@ impl App {
     /// is the part that moves.
     ///
     /// note: saturating throughout rather than arithmetic in `i64`. The provider's figure is
-    /// whatever it reported and can be wider than half an `i64` holds: a `prompt_tokens` of
-    /// `u64::MAX` once put the whole sum through the `as i64` negative, and the answer came back as
-    /// a number that had wrapped rather than as the one that was reported.
+    /// whatever it reported and can be wider than half an `i64` holds, and through `as i64` it would
+    /// come back wrapped rather than as the number that was reported.
     pub fn anchored(&self, going: &Going, budget: &Budget) -> Option<usize> {
         let anchor = self.anchor.as_ref()?;
         // the markers are unchanged - see `Anchor::markers` - and everything whose content was
@@ -219,10 +218,10 @@ impl App {
     /// the counter's own estimate where there is not.
     ///
     /// note: the one figure every view of the session shows - the status line, a served session's
-    /// projection, and so the web page and `--connect` - so that they agree. The page once added up
-    /// the raw estimate for itself while the terminal showed this, and the two drifted apart by the
-    /// counter's error over the whole context, which grows with the session. `/budget` is the one
-    /// place both are shown, side by side and named.
+    /// projection, and so the web page and `--connect` - so that they agree. A view adding up the
+    /// raw estimate for itself would drift from the rest by the counter's error over the whole
+    /// context, which grows with the session. `/budget` is the one place both are shown, side by
+    /// side and named.
     pub fn expected(&self, going: &Going, budget: &Budget) -> usize {
         self.anchored(going, budget)
             .unwrap_or_else(|| budget.used())
@@ -660,8 +659,7 @@ impl App {
             // note: a domain rule is named the way a rule about one operation is, below: the
             // actions of each tool that need anything in the domain, in the order the tool offers
             // them - `context  allow  context: look, budget, ...` - and a tool with one action by
-            // its name - `log  allow  log`. It used to name the operations, so the column held
-            // operations on one row and actions on the next
+            // its name - `log  allow  log` - so the column holds actions on every row
             if let Subject::Domain(domain) = subject {
                 let mut named: Vec<String> = specs
                     .iter()
