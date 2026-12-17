@@ -9,6 +9,14 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
 
 ---
 
+- **Nothing checks that every settings key reaches the arguments.** `Settings` has a field per key
+  and `Args::under` copies them through the `fill!` list and four special cases. A key added to
+  `Settings` and left out of `under` is read from the file and then dropped without a word;
+  `the_shipped_file_is_complete_and_grants_nothing` checks the file against the fields, not the
+  merge. A test that sets every key to a value of its own and asserts the merged `Args` carries
+  each would close it. It waits on someone writing that test, which has to give each key's type a
+  value that differs from its default.
+
 - **Two public items in `nachalnik-providers` are called `Dialect`.** `conformance::Dialect` is
   the wire format a case is written in, and the crate root's `Dialect` is the trait every provider
   implements. A caller of the conformance kit who imports both has to rename one. Calling the enum
