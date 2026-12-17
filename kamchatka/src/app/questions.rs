@@ -187,32 +187,20 @@ impl App {
     pub fn decide_reach(&mut self, id: u64, grant: Grant, remember: bool) -> Result<(), String> {
         let allow = grant == Grant::Allow;
         self.policy.reaching().answer(id, allow)?;
+        let verdict = if allow { Verdict::Allow } else { Verdict::Deny };
 
         let subject = Subject::Capability(Capability::net("reach"));
         // `never` as well as `always`: `net:reach` refused from here on refuses every command
         // already waiting on the same question
         if remember {
-            self.policy.set(
-                &subject,
-                match allow {
-                    true => Verdict::Allow,
-                    false => Verdict::Deny,
-                },
-            );
+            self.policy.set(&subject, verdict);
             self.refresh_full_notice();
             for waiting in self.policy.reaching().waiting() {
                 let _ = self.policy.reaching().answer(waiting.id, allow);
             }
         }
-        self.kernel.record_rule(
-            subject.to_string(),
-            match allow {
-                true => Verdict::Allow,
-                false => Verdict::Deny,
-            },
-            None,
-            !remember,
-        );
+        self.kernel
+            .record_rule(subject.to_string(), verdict, None, !remember);
 
         Ok(())
     }
@@ -238,7 +226,8 @@ impl App {
 
     /// Whether anything is standing in the prompt's place, waiting to be answered.
     ///
-    /// note: the two kinds are a tool waiting on a decision and a compaction waiting on one. Screen
+    /// note: the three kinds are a tool waiting on a decision before it runs, a running command
+    /// waiting to hear whether it may reach the network, and a compaction waiting on one. Screen
     /// code that cares - keys, `tab`, whether there is a prompt - cares only that there is one. The
     /// panel that draws it and the key that answers it decide which it is.
     pub fn asking(&self) -> bool {
