@@ -1052,6 +1052,25 @@ mod tests {
         );
     }
 
+    /// An engine that gives the same answer, as `Answers::read` reads it, to every question: the
+    /// answer is the case under test, and the engine's name is the answer's `model`.
+    struct Fixed(Value);
+
+    #[async_trait]
+    impl SystemOne for Fixed {
+        async fn ask(
+            &self,
+            _state: Value,
+            _questions: Vec<(String, Question)>,
+        ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
+            Ok(nachalnik_providers::system1::Answers::read(self.0.clone()))
+        }
+
+        fn named(&self) -> String {
+            self.0["model"].as_str().unwrap_or_default().to_owned()
+        }
+    }
+
     /// A score with no confidence is not a rating.
     ///
     /// note: it was read with confidence `0.0`, drawn as "0% sure"; or the engine handed out `NaN`,
@@ -1059,27 +1078,13 @@ mod tests {
     /// question with a reason beside it rather than a rating.
     #[tokio::test]
     async fn a_score_with_no_confidence_is_not_a_rating() {
-        struct Half;
-
-        #[async_trait]
-        impl SystemOne for Half {
-            async fn ask(
-                &self,
-                _state: Value,
-                _questions: Vec<(String, Question)>,
-            ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
-                Ok(nachalnik_providers::system1::Answers::read(json!({
-                    "model": "half",
-                    "answers": { RATING: { "type": "score", "score": 0.1 } },
-                })))
-            }
-
-            fn named(&self) -> String {
-                "half".to_owned()
-            }
-        }
-
-        let advised = Advised::new(Arc::new(Careful::new()), Arc::new(Half));
+        let advised = Advised::new(
+            Arc::new(Careful::new()),
+            Arc::new(Fixed(json!({
+                "model": "half",
+                "answers": { RATING: { "type": "score", "score": 0.1 } },
+            }))),
+        );
         let request = asking("shell", Capability::exec("run"));
 
         assert_eq!(advised.evaluate(&request).await, Verdict::Ask);
@@ -1094,28 +1099,15 @@ mod tests {
     /// offered.
     #[tokio::test]
     async fn a_score_past_the_top_of_the_rubric_is_not_a_rating() {
-        struct Off(f64);
-
-        #[async_trait]
-        impl SystemOne for Off {
-            async fn ask(
-                &self,
-                _state: Value,
-                _questions: Vec<(String, Question)>,
-            ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
-                Ok(nachalnik_providers::system1::Answers::read(json!({
-                    "model": "off",
-                    "answers": { RATING: { "type": "score", "score": self.0, "confidence": 0.99 } },
-                })))
-            }
-
-            fn named(&self) -> String {
-                "off".to_owned()
-            }
-        }
+        let off = |score: f64| {
+            Fixed(json!({
+                "model": "off",
+                "answers": { RATING: { "type": "score", "score": score, "confidence": 0.99 } },
+            }))
+        };
 
         // the top of the rubric is a rating, so the bound itself is what is being checked
-        let top = Advised::new(Arc::new(Careful::new()), Arc::new(Off(2.0)));
+        let top = Advised::new(Arc::new(Careful::new()), Arc::new(off(2.0)));
         let request = asking("shell", Capability::exec("run"));
         assert_eq!(top.evaluate(&request).await, Verdict::Ask);
         assert_eq!(
@@ -1123,7 +1115,7 @@ mod tests {
             Some(Rating::Grave)
         );
 
-        let past = Advised::new(Arc::new(Careful::new()), Arc::new(Off(2.5)));
+        let past = Advised::new(Arc::new(Careful::new()), Arc::new(off(2.5)));
         let request = asking("shell", Capability::exec("run"));
         assert_eq!(past.evaluate(&request).await, Verdict::Ask);
         assert!(past.rating(&request.call).is_none());
@@ -1136,27 +1128,13 @@ mod tests {
     /// a command nothing had read. The score's range is checked against that.
     #[tokio::test]
     async fn a_claim_that_is_no_probability_is_not_a_rating() {
-        struct Beyond;
-
-        #[async_trait]
-        impl SystemOne for Beyond {
-            async fn ask(
-                &self,
-                _state: Value,
-                _questions: Vec<(String, Question)>,
-            ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
-                Ok(nachalnik_providers::system1::Answers::read(json!({
-                    "model": "beyond",
-                    "answers": { DANGER: { "type": "noul", "noul": -3.0 } },
-                })))
-            }
-
-            fn named(&self) -> String {
-                "beyond".to_owned()
-            }
-        }
-
-        let advised = Advised::new(Arc::new(Careful::new()), Arc::new(Beyond));
+        let advised = Advised::new(
+            Arc::new(Careful::new()),
+            Arc::new(Fixed(json!({
+                "model": "beyond",
+                "answers": { DANGER: { "type": "noul", "noul": -3.0 } },
+            }))),
+        );
         let request = asking("shell", Capability::exec("run"));
 
         assert_eq!(advised.evaluate(&request).await, Verdict::Ask);
@@ -1170,28 +1148,14 @@ mod tests {
     /// here is a half answer: the figure is counted whether or not a colour came of it.
     #[tokio::test]
     async fn what_an_answer_cost_is_added_up() {
-        struct Billed;
-
-        #[async_trait]
-        impl SystemOne for Billed {
-            async fn ask(
-                &self,
-                _state: Value,
-                _questions: Vec<(String, Question)>,
-            ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
-                Ok(nachalnik_providers::system1::Answers::read(json!({
-                    "model": "billed",
-                    "answers": { RATING: { "type": "score", "score": 0.1 } },
-                    "usage": { "input_tokens": 300, "output_tokens": 20 },
-                })))
-            }
-
-            fn named(&self) -> String {
-                "billed".to_owned()
-            }
-        }
-
-        let advised = Advised::new(Arc::new(Careful::new()), Arc::new(Billed));
+        let advised = Advised::new(
+            Arc::new(Careful::new()),
+            Arc::new(Fixed(json!({
+                "model": "billed",
+                "answers": { RATING: { "type": "score", "score": 0.1 } },
+                "usage": { "input_tokens": 300, "output_tokens": 20 },
+            }))),
+        );
         assert_eq!(advised.spent(), 0);
         let request = asking("shell", Capability::exec("run"));
         advised.evaluate(&request).await;
@@ -1205,7 +1169,14 @@ mod tests {
         assert_eq!(unreached.spent(), 0);
 
         // and an answer in hand when a stop lands is counted as well: what it cost was spent
-        let stopped = Advised::new(Arc::new(Careful::new()), Arc::new(Billed));
+        let stopped = Advised::new(
+            Arc::new(Careful::new()),
+            Arc::new(Fixed(json!({
+                "model": "billed",
+                "answers": { RATING: { "type": "score", "score": 0.1 } },
+                "usage": { "input_tokens": 300, "output_tokens": 20 },
+            }))),
+        );
         stopped.stop();
         for _ in 0..20 {
             stopped.evaluate(&request).await;
@@ -1220,28 +1191,14 @@ mod tests {
     /// run held to `--max-spend-tokens` would be charged less than it spent without a word.
     #[tokio::test]
     async fn an_answer_reporting_half_its_cost_is_unreported() {
-        struct HalfBilled;
-
-        #[async_trait]
-        impl SystemOne for HalfBilled {
-            async fn ask(
-                &self,
-                _state: Value,
-                _questions: Vec<(String, Question)>,
-            ) -> Result<nachalnik_providers::system1::Answers, nachalnik::BoxError> {
-                Ok(nachalnik_providers::system1::Answers::read(json!({
-                    "model": "half-billed",
-                    "answers": { RATING: { "type": "score", "score": 0.1 } },
-                    "usage": { "input_tokens": 300 },
-                })))
-            }
-
-            fn named(&self) -> String {
-                "half-billed".to_owned()
-            }
-        }
-
-        let advised = Advised::new(Arc::new(Careful::new()), Arc::new(HalfBilled));
+        let advised = Advised::new(
+            Arc::new(Careful::new()),
+            Arc::new(Fixed(json!({
+                "model": "half-billed",
+                "answers": { RATING: { "type": "score", "score": 0.1 } },
+                "usage": { "input_tokens": 300 },
+            }))),
+        );
         advised
             .evaluate(&asking("shell", Capability::exec("run")))
             .await;
