@@ -5,7 +5,7 @@ is part of the change. Check that rather than assuming it (see *check that tests
 in [CONTRIBUTING.md](CONTRIBUTING.md)); it is easy to get wrong either way.
 
 Each rule comes with its reason, because a rule nobody can justify gets dropped the first time it's
-inconvenient. [AGENTS.md](AGENTS.md) lists them without the reasons.
+inconvenient.
 
 ---
 

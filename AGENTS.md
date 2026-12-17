@@ -114,30 +114,8 @@ Only the live tests can check that a real API accepts what this workspace sends;
 
 ## invariants
 
-Breaking one of these should make something in `tests/` fail. [INVARIANTS.md](INVARIANTS.md) has
-each one in full with its reasoning; read it before changing anything under `nachalnik/src`.
-
-- **Nothing is destroyed.** Removing something is a state change, and it can be undone.
-- **The previewed request is the request.** Nothing is added between `preview_request()` and the
-  network except by a `Compactor`, which reports exactly what it did, and the caller's full notice,
-  placed or retired with it as an ordinary change to the context.
-- **Identifiers are never reused**, even across a resumed session.
-- **Every state change is an `Event`**, and the log and the broadcast are written under one lock so
-  their order matches. No logging that the user can't see.
-- **The log refers to things, it doesn't copy them.** `context.replaced` and
-  `context.reasoning_replaced` are the exceptions, for content the caller didn't ask for; an item's metadata is copied too, both the old and the new.
-- **A pin is a promise**: the kernel refuses a `Compactor`'s attempt to remove or elide a pinned
-  item, and reports it in `CompactionReport::refused`.
-- **One operation is one undo step**, and an operation that changes nothing creates no checkpoint.
-- **A failing `Tool` is not a kernel error.** It becomes an error result that the model sees.
-- **Nothing in a model's output reaches the permission policy** except the tool name and the
-  arguments, as data.
-- **`Content` is shared, not copied.** Don't add code paths that clone the bytes.
-- **The token counter openly says it's an estimate**, and no tokenizer or vendor price list goes
-  into this crate.
-- **A count that can't see something says so rather than returning `0`**, and a request containing
-  anything unpriced is never passed to `TokenCounter::observe`.
-- **A media type is the caller's claim; nothing here guesses one.**
+The runtime's invariants are in [INVARIANTS.md](INVARIANTS.md), each with its reason, and only
+there. Read it before changing anything under `nachalnik/src`.
 
 ---
 
