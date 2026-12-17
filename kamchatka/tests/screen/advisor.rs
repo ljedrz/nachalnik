@@ -89,12 +89,21 @@ async fn asked_by(endpoint: String) -> Harness {
         )]),
         ModelResponse::text("asked"),
     ]);
+    advising(&mut harness, endpoint);
+
+    harness.send("tidy up").await;
+    harness.settle().await;
+
+    harness
+}
+
+/// Gives the session a `shell` that has to ask, and an advisor asking `endpoint`, wrapped around
+/// the harness's own standing rules and held by both the kernel and the screen - which is what
+/// `wiring` does, and the reason it builds one.
+fn advising(harness: &mut Harness, endpoint: String) {
     harness.app.kernel.add_tool(Arc::new(
         ConstTool::new("shell", "output").with_capabilities([Capability::exec("run")]),
     ));
-
-    // the advisor wrapped around the harness's own standing rules, and held by both the
-    // kernel and the screen - which is what `wiring` does, and the reason it builds one
     let engine = Arc::new(Client::new("vendor/decider", endpoint, "k"));
     let advised = Arc::new(Advised::new(harness.app.policy.clone(), engine));
     harness
@@ -102,11 +111,6 @@ async fn asked_by(endpoint: String) -> Harness {
         .kernel
         .set_policy(advised.clone() as Arc<dyn PermissionPolicy>);
     harness.app.advisor = Some(advised);
-
-    harness.send("tidy up").await;
-    harness.settle().await;
-
-    harness
 }
 
 /// A command the advisor puts at the top of the rubric is red, and says why in words.
@@ -404,16 +408,7 @@ async fn an_advisor_that_reports_no_cost_is_said_to() {
         )]),
         ModelResponse::text("asked"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("shell", "output").with_capabilities([Capability::exec("run")]),
-    ));
-    let engine = Arc::new(Client::new("vendor/decider", endpoint, "k"));
-    let advised = Arc::new(Advised::new(harness.app.policy.clone(), engine));
-    harness
-        .app
-        .kernel
-        .set_policy(advised.clone() as Arc<dyn PermissionPolicy>);
-    harness.app.advisor = Some(advised);
+    advising(&mut harness, endpoint);
     harness.app.set_spend(Some(1_000_000));
 
     harness.send("tidy up").await;
@@ -455,16 +450,7 @@ async fn a_stop_does_not_wait_for_the_advisor() {
         )]),
         ModelResponse::text("stopped"),
     ]);
-    harness.app.kernel.add_tool(Arc::new(
-        ConstTool::new("shell", "output").with_capabilities([Capability::exec("run")]),
-    ));
-    let engine = Arc::new(Client::new("vendor/decider", endpoint, "k"));
-    let advised = Arc::new(Advised::new(harness.app.policy.clone(), engine));
-    harness
-        .app
-        .kernel
-        .set_policy(advised.clone() as Arc<dyn PermissionPolicy>);
-    harness.app.advisor = Some(advised);
+    advising(&mut harness, endpoint);
 
     harness.send("tidy up").await;
     // long enough for the rating to be under way, and nowhere near an attempt's thirty seconds
