@@ -41,7 +41,8 @@ CI (`.github/workflows/ci.yml`) also builds with default features (the tests ena
 so nothing else checks the default build), checks the published crates with
 `--no-default-features`, runs the examples that need no key, checks the dependency tree against
 `deny.toml`, and checks the workspace on the MSRV, **1.95**, locked and with every direct dependency
-at its minimum version (`cargo minimal-versions`). Edition 2024, with `-D warnings` everywhere.
+at its minimum version (`cargo minimal-versions`). The libraries are tested on Linux, macOS and
+Windows, `kamchatka` only on Linux. Edition 2024, with `-D warnings` everywhere.
 Every action is pinned to a commit; run `zizmor .github` after changing a workflow. The MSRV may be
 raised in any minor release, to a toolchain that has been stable for about six months.
 

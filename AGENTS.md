@@ -96,6 +96,7 @@ The file-by-file map is in [MAP.md](MAP.md).
 
 ```console
 cargo test --workspace --all-features       # everything; the live tests skip themselves without a key
+cargo test -p kamchatka --no-default-features   # the program without a screen or MCP
 cargo fmt --all --check
 cargo clippy --workspace --all-features --all-targets -- -D warnings
 cargo doc --workspace --all-features --no-deps   # with RUSTDOCFLAGS=-D warnings, as CI does
@@ -103,11 +104,8 @@ scripts/references.sh                       # every file and test the docs name 
 scripts/windows.sh                          # the libraries as CI builds them on Windows
 ```
 
-CI (`.github/workflows/ci.yml`) also builds with default features and with none, runs the examples
-that need no key, checks the dependency tree against `deny.toml`, and checks the workspace on the
-MSRV, **1.95**, locked and with every direct dependency at its minimum version. The libraries are
-tested on Linux, macOS and Windows, `kamchatka` only on Linux. Edition 2024, with `-D warnings`
-everywhere.
+What CI runs beyond these is in [CONTRIBUTING.md](CONTRIBUTING.md#commands). Edition 2024, MSRV
+**1.95**, with `-D warnings` everywhere.
 
 Only the live tests can check that a real API accepts what this workspace sends;
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the keys they read, and describes the release workflow.
