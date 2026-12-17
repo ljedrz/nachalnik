@@ -125,11 +125,7 @@ pub(super) fn suffix_within(text: &str, width: usize) -> usize {
 pub(super) fn gutter(line: &Line<'_>, width: usize) -> Vec<Line<'static>> {
     let bar = Span::styled("│ ", faint());
     let code = Style::default().fg(Color::Cyan);
-    let text: String = line
-        .spans
-        .iter()
-        .map(|span| span.content.as_ref())
-        .collect();
+    let text = line.to_string();
 
     split_to_fit(&text, width.saturating_sub(2).max(8))
         .into_iter()
@@ -145,11 +141,7 @@ pub(super) fn gutter(line: &Line<'_>, width: usize) -> Vec<Line<'static>> {
 /// scrolling out by twenty. So the wrapping happens here, where the count is taken.
 pub(super) fn refit(line: &Line<'_>, width: usize) -> Vec<Line<'static>> {
     let width = width.max(8);
-    let plain: String = line
-        .spans
-        .iter()
-        .map(|span| span.content.as_ref())
-        .collect();
+    let plain = line.to_string();
     if columns(&plain) <= width {
         return vec![
             Line::from(

@@ -549,11 +549,7 @@ pub(super) fn broken(prose: &str) -> Cow<'_, str> {
 /// note: Only outside a fenced block, where `---` is three characters a tool printed rather than
 /// a divider a model asked for; the caller has already sent those the other way.
 pub(super) fn rule(line: &Line<'_>) -> bool {
-    let text: String = line
-        .spans
-        .iter()
-        .map(|span| span.content.as_ref())
-        .collect();
+    let text = line.to_string();
     let text = text.trim();
 
     text.len() >= 3
