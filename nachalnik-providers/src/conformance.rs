@@ -505,15 +505,8 @@ impl Conformance {
         };
 
         // the connection drops inside the third chunk, so the first two lines arrived whole and the
-        // third never finished. Found rather than counted because the prefix length differs by
-        // dialect
-        let marker = body
-            .find("NEVER-ARRIVED")
-            .expect("the third chunk is in the body");
-        let at = body[..marker]
-            .rfind("data: ")
-            .expect("it is a chunk of its own")
-            + 6;
+        // third never finished
+        let at = cut_before_what_never_arrives(body);
         let response = match self.ask(body, Delivery::Cut(at)).await {
             Ok(response) => response,
             Err(e) => {
@@ -548,12 +541,7 @@ impl Conformance {
                 ));
             }
         }
-        match &response.stop {
-            StopReason::Other(why) if why == CUT_OFF => Outcome::Passed,
-            other => Outcome::Failed(format!(
-                "the turn came back as {other:?}, which does not say it was cut off"
-            )),
-        }
+        says_it_was_cut_off(&response)
     }
 
     /// A cut with nothing on the wire yet but thinking is still a turn.
@@ -593,13 +581,7 @@ impl Conformance {
             ),
         };
 
-        let marker = body
-            .find("NEVER-ARRIVED")
-            .expect("the second chunk is in the body");
-        let at = body[..marker]
-            .rfind("data: ")
-            .expect("it is a chunk of its own")
-            + 6;
+        let at = cut_before_what_never_arrives(body);
         let response = match self.ask(body, Delivery::Cut(at)).await {
             Ok(response) => response,
             Err(e) => {
@@ -624,12 +606,7 @@ impl Conformance {
         if text_of(&response).contains("NEVER-ARRIVED") {
             return Outcome::Failed("what never arrived is on the turn anyway".to_owned());
         }
-        match &response.stop {
-            StopReason::Other(why) if why == CUT_OFF => Outcome::Passed,
-            other => Outcome::Failed(format!(
-                "the turn came back as {other:?}, which does not say it was cut off"
-            )),
-        }
+        says_it_was_cut_off(&response)
     }
 
     /// Two calls in one turn are two calls.
@@ -681,24 +658,11 @@ impl Conformance {
             Ok(response) => response,
             Err(e) => return Outcome::Failed(e),
         };
-        let calls: Vec<_> = response.calls().collect();
-        if calls.len() != 2 {
-            return Outcome::Failed(format!(
-                "the turn asked for two and {} came back: {:?}",
-                calls.len(),
-                calls.iter().map(|c| &c.tool).collect::<Vec<_>>()
-            ));
+        if let Err(failed) = for_a_and_b(&response) {
+            return failed;
         }
-        for (call, wanted) in calls.iter().zip(["a.txt", "b.txt"]) {
-            if call.tool != "write" {
-                return Outcome::Failed(format!("a call came back named `{}`", call.tool));
-            }
-            if call.args["path"] != wanted {
-                return Outcome::Failed(format!(
-                    "a call meant for {wanted} arrived with {}",
-                    call.args
-                ));
-            }
+        if let Some(call) = response.calls().find(|call| call.tool != "write") {
+            return Outcome::Failed(format!("a call came back named `{}`", call.tool));
         }
 
         // note: a turn that asked for tools says so in both dialects, though Google's spells it
@@ -862,24 +826,10 @@ impl Conformance {
             Ok(response) => response,
             Err(e) => return Outcome::Failed(e),
         };
-        let calls: Vec<_> = response.calls().collect();
-        if calls.len() != 2 {
-            return Outcome::Failed(format!(
-                "the turn asked for two and {} came back: {:?}",
-                calls.len(),
-                calls.iter().map(|c| &c.tool).collect::<Vec<_>>()
-            ));
+        match for_a_and_b(&response) {
+            Ok(()) => Outcome::Passed,
+            Err(failed) => failed,
         }
-        for (call, wanted) in calls.iter().zip(["a.txt", "b.txt"]) {
-            if call.args["path"] != wanted {
-                return Outcome::Failed(format!(
-                    "a call meant for {wanted} arrived with {}",
-                    call.args
-                ));
-            }
-        }
-
-        Outcome::Passed
     }
 
     /// A fragment with no index or identifier belongs to the call being written, not the last one
@@ -917,25 +867,12 @@ impl Conformance {
             Ok(response) => response,
             Err(e) => return Outcome::Failed(e),
         };
-        let calls: Vec<_> = response.calls().collect();
-        if calls.len() != 2 {
-            return Outcome::Failed(format!(
-                "the turn asked for two and {} came back",
-                calls.len()
-            ));
-        }
         // the brace closed the call it was streaming, so both are whole JSON and neither carries
         // the other's characters
-        for (call, wanted) in calls.iter().zip(["a.txt", "b.txt"]) {
-            if call.args["path"] != wanted {
-                return Outcome::Failed(format!(
-                    "a call meant for {wanted} arrived with {}",
-                    call.args
-                ));
-            }
+        match for_a_and_b(&response) {
+            Ok(()) => Outcome::Passed,
+            Err(failed) => failed,
         }
-
-        Outcome::Passed
     }
 
     /// A model that writes non-JSON arguments is shown that it did.
@@ -1143,6 +1080,50 @@ impl Conformance {
             .last_response()
             .ok_or_else(|| "the provider answered with nothing at all".to_owned())
     }
+}
+
+/// Where to cut a body so that the chunk carrying `NEVER-ARRIVED` starts and never finishes: just
+/// past its `data: `. Found rather than counted, because the prefix length differs by dialect.
+fn cut_before_what_never_arrives(body: &str) -> usize {
+    let marker = body
+        .find("NEVER-ARRIVED")
+        .expect("what never arrives is in the body");
+    body[..marker]
+        .rfind("data: ")
+        .expect("it is a chunk of its own")
+        + 6
+}
+
+/// Whether a turn whose connection dropped says it was cut off.
+fn says_it_was_cut_off(response: &ModelResponse) -> Outcome {
+    match &response.stop {
+        StopReason::Other(why) if why == CUT_OFF => Outcome::Passed,
+        other => Outcome::Failed(format!(
+            "the turn came back as {other:?}, which does not say it was cut off"
+        )),
+    }
+}
+
+/// Whether a turn came back as two calls, meant for `a.txt` and `b.txt` in that order.
+fn for_a_and_b(response: &ModelResponse) -> Result<(), Outcome> {
+    let calls: Vec<_> = response.calls().collect();
+    if calls.len() != 2 {
+        return Err(Outcome::Failed(format!(
+            "the turn asked for two and {} came back: {:?}",
+            calls.len(),
+            calls.iter().map(|c| &c.tool).collect::<Vec<_>>()
+        )));
+    }
+    for (call, wanted) in calls.iter().zip(["a.txt", "b.txt"]) {
+        if call.args["path"] != wanted {
+            return Err(Outcome::Failed(format!(
+                "a call meant for {wanted} arrived with {}",
+                call.args
+            )));
+        }
+    }
+
+    Ok(())
 }
 
 /// What the turn said, whichever shape it came back in.
