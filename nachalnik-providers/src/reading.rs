@@ -281,11 +281,7 @@ pub(crate) async fn read(
             // open. If waited past, a finished answer sat out the whole of `PATIENCE` and was
             // reported as a stall; nothing after it belongs to the answer.
             //
-            // note: on the line and on the event alike, since the sentinel is an event by every
-            // account the format gives and may be written over several `data:` lines like any
-            // other. If read on one line only, a sentinel re-wrapped by a proxy was not recognised,
-            // and an answer that had already arrived sat out the whole of `PATIENCE` to be reported
-            // as a stall
+            // note: on the line and on the event alike; see `done`
             if done(line.strip_prefix("data:")) {
                 stopped = Stopped::Done;
                 marked = true;
@@ -426,8 +422,8 @@ pub(crate) async fn read(
 ///
 /// note: the newline the format joins `data:` lines with is stripped, so a joined event and a
 /// single line both match, the marker being an event by every account of the format. Matched on a
-/// line of its own, it went unrecognised when a proxy re-wrapped it over two, and the answer that
-/// had already arrived waited out the stall bound and was thrown away.
+/// line of its own, it would go unrecognised when a proxy re-wraps it over two, and an answer that
+/// had already arrived would wait out the stall bound and be thrown away.
 fn done(payload: Option<&str>) -> bool {
     payload.is_some_and(|payload| payload.trim().replace('\n', "") == DONE)
 }
@@ -686,10 +682,6 @@ mod tests {
 
     /// The end of a stream is recognised on one `data:` line and on the several lines an event may
     /// be spread over.
-    ///
-    /// note: the end-of-stream marker is an event in the format. Matching it on one line only
-    /// missed it when a proxy re-wrapped it into two, so an answer that had arrived waited through
-    /// a stall that was then reported as a stall.
     #[test]
     fn the_end_of_a_stream_is_recognised_joined_as_well_as_whole() {
         assert!(done(Some(" [DONE] ")));
