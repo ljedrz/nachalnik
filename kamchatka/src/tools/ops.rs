@@ -460,28 +460,28 @@ fn unreadable(written: &str, layout: Layout) -> String {
         return format!(
             "the arguments arrived as text rather than as an object, so nothing was read and \
              nothing was done. What arrived was `{}`. Send the call again, as one JSON object.",
-            around(written, 0, SHOWN)
+            around(written, 0)
         );
     };
 
     format!(
         "the arguments were not JSON, so nothing was read and nothing was done: {why}. What \
          arrived there was `{}`. Send the call again, as one JSON object{}.",
-        around(written, at(written, why.line(), why.column()), SHOWN),
+        around(written, at(written, why.line(), why.column())),
         remedy(written, &why, layout)
     )
 }
 
 /// What the parser said of `written`, where in it to quote, and what to write instead; or nothing
-/// to say and `parsed` to quote from, where it parsed after all.
-fn fault(written: &str, layout: Layout, parsed: usize) -> (String, usize, String) {
+/// to say and the start to quote from, where it parsed after all.
+fn fault(written: &str, layout: Layout) -> (String, usize, String) {
     match serde_json::from_str::<Value>(written) {
         Err(e) => (
             format!(" ({e})"),
             at(written, e.line(), e.column()),
             remedy(written, &e, layout),
         ),
-        Ok(_) => (String::new(), parsed, String::new()),
+        Ok(_) => (String::new(), 0, String::new()),
     }
 }
 
@@ -586,8 +586,9 @@ fn at(written: &str, line: usize, column: usize) -> usize {
     written.len()
 }
 
-/// A window of the text around a position, saying on which side there is more.
-fn around(written: &str, at: usize, width: usize) -> String {
+/// A window of [`SHOWN`] characters around a position, saying on which side there is more.
+fn around(written: &str, at: usize) -> String {
+    let width = SHOWN;
     let chars: Vec<(usize, char)> = written.char_indices().collect();
     let here = chars
         .iter()
@@ -695,22 +696,22 @@ impl Misread {
             // `{"call": "{\"action\": ... </arg_key>"}`, and shown only the start of it, sent the
             // next call the same way
             (Self::Text(written), Layout::Flat) => {
-                let (why, at, rule) = fault(written, layout, 0);
+                let (why, at, rule) = fault(written, layout);
                 format!(
                     "`{WRAPPER}` arrived as text, and this tool takes no `{WRAPPER}`; nothing was \
                      read and nothing was done. What was in it{why} was `{}`. Send the call again \
                      with every argument at the top level, beside `action`: \
                      `{{\"action\": ...}}`{rule}.",
-                    around(written, at, SHOWN)
+                    around(written, at)
                 )
             }
             (Self::Text(written), _) => {
-                let (why, at, rule) = fault(written, layout, 0);
+                let (why, at, rule) = fault(written, layout);
                 format!(
                     "`{WRAPPER}` arrived as text rather than as an object, and nothing was read and \
                      nothing was done. What was in it{why} was `{}`. Send the call again, with \
                      `{WRAPPER}` an object: `{{\"{WRAPPER}\": {{\"action\": ...}}}}`{rule}.",
-                    around(written, at, SHOWN)
+                    around(written, at)
                 )
             }
             (Self::Both(beside), Layout::Flat) => format!(
@@ -768,7 +769,7 @@ pub(crate) fn unplaced(given: &Value, args: &Value, ops: &[&str]) -> String {
             Some(op) => format!(
                 " It is `{op}` with `{}` after it, which belongs in arguments of its own: send \
                  `action` as `{op}` alone.",
-                around(&action[op.len()..], 0, SHOWN)
+                around(&action[op.len()..], 0)
             ),
             None => String::new(),
         },
