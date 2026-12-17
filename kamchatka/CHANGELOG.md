@@ -70,6 +70,9 @@ minor bump may break you.
 
 ### fixed
 
+- **An MCP server refused at startup for a clashing tool name says the name is another tool's**,
+  as the same clash found at `/restart` already did. It said "another server's tools" when the
+  tool it clashed with may not have come from a server.
 - **A shell advisor request that failed now counts as unreported under `--max-spend-tokens`.**
   A hosted engine retries a busy service before giving up, and those tries may have been billed;
   the ceiling now says it cannot count them, as it already did for a request a stop gave up on.
