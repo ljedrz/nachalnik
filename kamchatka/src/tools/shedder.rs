@@ -260,7 +260,7 @@ impl Shedder {
                     // a result no bigger than the marker is not worth eliding: the pass would spend
                     // the person's undo and a line of the model's attention to make the request
                     // bigger
-                    let Some(net) = item.tokens.checked_sub(marker).filter(|net| *net != 0) else {
+                    let Some(net) = freed(item, marker) else {
                         continue;
                     };
                     used -= net.min(used);
@@ -411,7 +411,7 @@ impl Shedder {
                 {
                     continue;
                 }
-                let Some(net) = item.tokens.checked_sub(marker).filter(|net| *net != 0) else {
+                let Some(net) = freed(item, marker) else {
                     continue;
                 };
                 used -= net.min(used);
@@ -437,7 +437,7 @@ impl Shedder {
                 {
                     continue;
                 }
-                let Some(net) = item.tokens.checked_sub(marker).filter(|net| *net != 0) else {
+                let Some(net) = freed(item, marker) else {
                     continue;
                 };
                 used -= net.min(used);
@@ -695,4 +695,11 @@ fn summary_tokens(text: &str, scale: f64) -> usize {
 /// would go stale unnoticed.
 fn carries_blob(content: &Content) -> bool {
     !content.blobs().is_empty()
+}
+
+/// What eliding `item` frees, its tokens less the marker that stands in its place; `None` where
+/// that is nothing, since an item no bigger than its marker is not worth the undo and the line of
+/// the model's attention eliding it costs.
+fn freed(item: &ContextItem, marker: usize) -> Option<usize> {
+    item.tokens.checked_sub(marker).filter(|net| *net != 0)
 }
