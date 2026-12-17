@@ -72,7 +72,7 @@ The feeds cover more than that list: `ls $SKILL/feeds`. The other drivers:
 - `chain.sh` - one session across a SIGTERM, a SIGKILL, a resume past a killed log, `/load`, two
   forks and `reconcile`.
 - `serve.sh unix:$LIVE/s.sock $F/servers.txt -s "$S"` - a served session: a client that pipes a
-  script and leaves its questions, one that answers them, one that quits. `tcp:127.0.0.1:PORT` with
+  script and leaves its questions, one that answers them, one that quits. `tcp:127.0.0.1:18790` with
   `$F/selfport.txt` and `--auto-allow exec:run,net:reach` checks that a command cannot reach the
   port its own session is served on.
 - `fake.sh [MODE...]` - one session per misbehaviour of `fakeapi.py`, an OpenAI-compatible endpoint

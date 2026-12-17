@@ -10,10 +10,11 @@ import glob, json, sys
 
 for path in sorted(glob.glob(sys.argv[1] + '.*')):
     raw = open(path, 'rb').read().decode('utf-8', 'replace')
-    if 'RESPONSE' not in raw:
+    # the header proxy.py writes, which a request's own text can contain only on a line of its own
+    if '\n\nRESPONSE\n' not in raw:
         continue
     args, ended = {}, None
-    for line in raw.split('RESPONSE', 1)[1].splitlines():
+    for line in raw.split('\n\nRESPONSE\n', 1)[1].splitlines():
         if not line.startswith('data: {'):
             continue
         event = json.loads(line[6:])

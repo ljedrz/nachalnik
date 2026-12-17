@@ -20,11 +20,13 @@ name=$1 feed=$(realpath "$2"); shift 2
 out=$LIVE/out/$name rec=$LIVE/rec/$name
 mkdir -p "$LIVE/out" "$LIVE/ws"; rm -rf "$rec" "$out".*; mkdir -p "$rec/kamchatka"
 if [ -z "${WS:-}" ]; then
-  WS=$LIVE/ws/$name; rm -rf "$WS"; cp -a "$LIVE/fix/${FIX:-proj}" "$WS"
+  WS=$LIVE/ws/$name; rm -rf "$WS"; cp -a "$LIVE/fix/${FIX:-proj}" "$WS" || exit 1
 fi
 [ -n "${LIMIT:-}" ] && export KAMCHATKA_CONTEXT_LIMIT=$LIMIT
 export TMPDIR=$rec
-cd "$WS"
+# a session that could not reach its workspace would work, with its write access, wherever this
+# was started - the repository, most likely
+cd "$WS" || exit 1
 fed() {
   LIVE=$LIVE WS=$WS python3 - "$feed" <<'PY'
 import os, sys
