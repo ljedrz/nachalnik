@@ -241,12 +241,12 @@ impl App {
             "restart" => self.restart(),
             "help" | "?" => self.help(),
             // note: the same function `u` and `U` reach on the context tab, and the same line
-            // afterwards. A run with no keys to press - down a pipe, through `--connect`, from a
-            // browser - had no way to take a change back, and the program's undo messages named the
-            // key rather than the line. The key is the shorthand; the command is the verb.
+            // afterwards, so that a run with no keys to press - down a pipe, through `--connect`,
+            // from a browser - can take a change back too. The key is the shorthand; the command is
+            // the verb.
             //
-            // note: a count after either is refused rather than dropped. `/undo 5` answered
-            // `undone` for the one change it took back, which reads as five
+            // note: a count after either is refused rather than dropped, since `undone` for the one
+            // change taken back would read as five
             "undo" | "redo" if !rest.is_empty() => self.say(
                 Speaker::Error,
                 format!(
@@ -508,8 +508,7 @@ pub(super) fn switches(line: &str) -> bool {
 ///
 /// note: `/clear` is what somebody arriving from any other agent types. There it means the
 /// conversation; here `/exclude all` has that shape and `/cleanup` has that name, so a refusal that
-/// said only "there is no `/clear`" would leave them looking for both. `/load` does not call itself
-/// `/resume`, so it does not set that trap.
+/// said only "there is no `/clear`" would leave them looking for both.
 ///
 /// note: the name goes into the refusal through `one_line`, as every other line this program quotes
 /// back does. A word with nothing else on the line is as long as somebody cares to make it, so a

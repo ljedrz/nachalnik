@@ -46,11 +46,6 @@ async fn only_model(provider: &dyn Dialect) -> Option<String> {
     }
 }
 
-/// What a session says when it has taken the one model its endpoint serves.
-fn adopted(model: &str) -> String {
-    format!("the endpoint serves one model, {model}, so this session uses it")
-}
-
 /// Parameters that shape how an answer is delivered rather than what the model does. Every endpoint
 /// of the dialect reads them; no model lists them.
 ///
@@ -227,7 +222,10 @@ impl App {
                 only
             },
             move |app, only| match only {
-                Some(model) => app.say(Speaker::Note, adopted(&model)),
+                Some(model) => app.say(
+                    Speaker::Note,
+                    format!("the endpoint serves one model, {model}, so this session uses it"),
+                ),
                 None if moved => app.say(
                     Speaker::Note,
                     "there is still no model, and `/models` lists what this one serves",
