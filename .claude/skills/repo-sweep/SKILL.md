@@ -110,8 +110,8 @@ tokens of thinking. What a word-level search cannot see is still the model's to 
 A scope names its module's own classes. The classes any Rust code can have whatever its module -
 a panic on input the program does not control, a failure dropped where the work mattered, a path
 checked and used apart, a process or file left behind on an error path, and the like - are
-`CLASSES` in `configure.py`, by kind, and every sweep of that kind is given them. Each comes with a
-pattern `candidates.py` searches the scope for, so that the first message holds what it matches
+`CLASSES` in `configure.py`, by kind, and every sweep of that kind is given them. Most come with a
+pattern `candidates.py` searches the scope for (one without is read for), so that the first message holds what it matches
 and a class with no match is cleared for nothing; a pattern that matches most of the workspace is
 no help, so check a new one's count with `rg -c` before adding it. A class that only one module can have
 belongs in that module's scope instead.
@@ -155,7 +155,7 @@ python3 $SKILL/status.py --watch 15                    # in the background; wake
 - **Never throw a session away.** Every session is a log and a snapshot, rewritten each time it
   comes to rest, and every sweep cut short is carried on from it rather than run again.
 - **Done means done**, read off the records (`sweeps.py`): ended on its own, every message sent,
-  and the last one answered with a turn that ended (stop `end_turn`). One that is not, but was
+  and the last one answered with a turn that ended (stop `end_turn` or `refusal`). One that is not, but was
   answered at least once, is **resumed** from the session it saved: `/continue` where its last
   turn did not end in an answer, then the messages it never got. The part before goes to
   `old/parts/` and is not a try. One still not done after eight parts is given up with its parts
@@ -181,7 +181,7 @@ python3 $SKILL/status.py --watch 15                    # in the background; wake
   are about that commit: verify each against HEAD. Remove both once the run is read
   (`git worktree remove $SWEEPS/tree`); the next run makes them again. The skill's scripts are
   that worktree's too, `$SWEEPS/tree/.claude/skills/repo-sweep`: run `read.py` and `dedupe.py`
-  from there while the fixes branch is checked out, since its own copy of the skill may be older.
+  from there, the copy the run was made with, whatever is checked out in the repository.
 - Run again, it skips what is complete and adopts what is still running. It leaves a sweep's
   earlier tries in `$SWEEPS/old/`.
 - **Don't kill sweeps by hand to change course.** A stopped sweep is resumed from its last rest,
@@ -428,8 +428,9 @@ disk; keep it there rather than on `/tmp`, which is a tmpfs.
    retrying it, and merge the copy first and the shard last (the last outcome wins).
 
    Each shard prints how many outcomes are tainted. Anything but `0 tainted, 0 untested` means
-   `python3 $SKILL/tainted.py target/agents/out/X-I --strip`, `--unify`, and the same `--iterate`
-   run again, until it is. A shard that drew no mutants writes no `outcomes.json`, and is clean.
+   `python3 $SKILL/tainted.py target/agents/out/X-I --strip` for each such shard, then
+   `python3 $SKILL/merge.py --unify` over all of them, and the same `--iterate` run again, until it
+   is. A shard that drew no mutants writes no `outcomes.json`, and is clean.
    Check the "Found N mutants to test" lines against what was expected, and spot-check a few
    `log/*.log`: `Compiling <crate>` for the mutated crate, and failures that are about the
    mutated code - a `path must be shorter than SUN_LEN` is the long path, not a catch.
@@ -541,8 +542,8 @@ disk; keep it there rather than on `/tmp`, which is a tmpfs.
 - `tainted.py` looks for EAGAIN as `os error 11` exactly: tests make `os error 111`, a refused
   connection, on purpose. EAGAIN is also a socket read's timeout, and kamchatka's served-session
   tests read with one: a failed `Command::spawn` and a `stream.read` print the same
-  `Os { code: 11, kind: WouldBlock, ... }`. So it takes a line for a fork's when the lines around
-  it say `fork` or `spawn`, and for a socket's only when it is a panic at a read; those it lists as
+  `Os { code: 11, kind: WouldBlock, ... }`. So it takes a line for a fork's when one of the six
+  lines above it says `fork`, `spawn`, `could not execute` or `never executed`, and for a socket's only when it is a panic at a read; those it lists as
   `wouldblock` and leaves alone. In the run since the last mutants sweep three timeouts and a
   catch were flagged by socket reads alone: the timeouts failed other tests on assertions about the
   mutated code, and the catch, `web::forward` made to relay nothing, is a read that waits for an
@@ -577,7 +578,7 @@ disk; keep it there rather than on `/tmp`, which is a tmpfs.
   back to 14601 after it had gone, asleep and so quiet. `.cargo/mutants.toml` excludes it, and
   the guard now freezes the run, kills the process groups cargo-mutants made under it as well as
   what is under ROOT, and sweeps until nothing is left. After an EMERGENCY in a `.guard` log,
-  count what is still there (`pgrep -fc '^/home/.*/w[0-9]+/target/'`) before anything else.
+  count what is still there (`pgrep -fc "^$WORKTREES/w[0-9]+/target/"`, with `$WORKTREES` as the run had it) before anything else.
 - **A mutant can delete the repository.** `empty` in `sandbox/confinement.rs`, which empties a
   command's temporary directory, with `||` made `&&` in its skip of `.` and `..`, climbed from a
   test's directory in `w2` up into the repository: it opened up each directory to `0700` and

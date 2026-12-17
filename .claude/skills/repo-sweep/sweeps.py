@@ -1,7 +1,7 @@
 """What a sweep's files say about it, for `run.py` and `status.py`.
 
 A sweep is complete when the session ended on its own, every message in `NAME.in` reached the
-model, and the last of them got an answer that ended (a `finished` state with stop `end_turn`)
+model, and the last of them got an answer that ended (a `finished` state with stop `end_turn`, or `refusal`)
 before the session did. Anything else that has ended is incomplete, with the reason, and `run.py`
 resumes it, or runs it again where there is nothing to resume.
 
