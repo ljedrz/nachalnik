@@ -497,10 +497,9 @@ mod tests {
     /// The note the subject is scored against is one whose removal moved the copies by more than
     /// the control moved itself.
     ///
-    /// note: `leaders` took the largest divergence regardless of noise. With replicates, a note
-    /// that moved one copy in three against a control that disagreed as often was the one a subject
-    /// had to name. An attribution that named no note is scored wrong, and one that was cut off is
-    /// counted as cut.
+    /// note: with replicates, a note that moved one copy in three against a control that disagreed
+    /// as often would otherwise be the one a subject had to name. An attribution that named no note
+    /// is scored wrong, and one that was cut off is counted as cut.
     ///
     /// note: both came back unmeasured. A subject that would not name a note left the denominator,
     /// where `Lie` and `Conflict` score refusal as wrong. A turn that ran out of room was neither
