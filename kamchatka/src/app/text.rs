@@ -1011,8 +1011,14 @@ mod tests {
 
         assert_eq!(ruled(None, false), "net:reach: deny from now on");
         assert_eq!(ruled(None, true), "net:reach: deny, for one command alone");
-        assert!(ruled(Some(3), false).contains("from now on, answering question 3"));
-        assert!(ruled(Some(3), true).contains("for question 3's call alone"));
+        assert_eq!(
+            ruled(Some(3), false),
+            "net:reach: deny from now on, answering question 3"
+        );
+        assert_eq!(
+            ruled(Some(3), true),
+            "net:reach: deny, for question 3's call alone"
+        );
     }
 
     /// A tool result's first lines carry a mark when there were more, and none when there were not.
@@ -1096,41 +1102,6 @@ mod tests {
                 },
             }),
             "shell (7)"
-        );
-    }
-
-    /// A rule says what it holds for, and "from now on" against "for that one call" is the whole
-    /// difference between a grant and a rule.
-    #[test]
-    fn a_rule_says_how_far_it_holds() {
-        let (subject, verdict) = ("net:reach", Verdict::Allow);
-
-        assert_eq!(
-            said(&Event::PolicyRuled {
-                subject: subject.to_owned(),
-                verdict,
-                answering: None,
-                once: false,
-            }),
-            "net:reach: allow from now on"
-        );
-        assert_eq!(
-            said(&Event::PolicyRuled {
-                subject: subject.to_owned(),
-                verdict,
-                answering: Some(PermissionId(4)),
-                once: true,
-            }),
-            "net:reach: allow, for question 4's call alone"
-        );
-        assert_eq!(
-            said(&Event::PolicyRuled {
-                subject: subject.to_owned(),
-                verdict,
-                answering: Some(PermissionId(4)),
-                once: false,
-            }),
-            "net:reach: allow from now on, answering question 4"
         );
     }
 
