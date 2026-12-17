@@ -444,14 +444,29 @@ async fn drain(
         true
     };
 
+    // note: a `\r` is a line written over, as a terminal shows it: a progress bar redrawn in place
+    // is its frames run together, and kept to a line's worth they were all that was kept of the
+    // line that said why the server stopped. What follows a `\r` starts the line again, unless it
+    // is the `\n` of a `\r\n`
     let mut stderr = tokio::io::BufReader::new(stderr);
     let mut line = Vec::new();
+    let mut returned = false;
     loop {
         let read = match stderr.fill_buf().await {
             Ok(read) if !read.is_empty() => read,
             _ => break,
         };
-        let (taken, ended) = match read.iter().position(|byte| *byte == b'\n') {
+        if std::mem::take(&mut returned) && read[0] != b'\n' {
+            line.clear();
+        }
+        let (taken, ended) = match read
+            .iter()
+            .position(|byte| *byte == b'\n' || *byte == b'\r')
+        {
+            Some(at) if read[at] == b'\r' => {
+                returned = true;
+                (at + 1, false)
+            }
             Some(at) => (at + 1, true),
             None => (read.len(), false),
         };
