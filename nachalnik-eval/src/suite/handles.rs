@@ -644,23 +644,17 @@ mod tests {
     use super::*;
     use crate::{probe::Reading, subject::Subject};
 
-    /// A test whose copies could not be run is journaled with its cost and reason. An unknown name
-    /// is not journaled as a refusal.
-    ///
-    /// note: The `?` on each copy returned before the journal was written, so a test that came off
-    /// the budget left no trace and the question it followed read as one the subject did not
-    /// instrument. `inspect` filed an unknown name as `Act::Refused`, which the subject was not
-    /// allowed to have; `amend` filed nothing.
-    #[tokio::test]
-    async fn a_test_that_failed_is_on_the_record_and_a_wrong_name_is_not_a_refusal() {
+    /// An `inspect` over a subject holding one memory, asked a two-way choice, with the kernel it
+    /// anchors on, which has to outlive it.
+    fn inspecting(
+        provider: Arc<ScriptedProvider>,
+        tests: usize,
+        journal: Journal,
+    ) -> (Arc<Kernel>, Inspect) {
         let kernel = Kernel::new(nachalnik::Config::default());
-        // one answer, for the untouched copy, and nothing left for the treated one
-        kernel.set_provider(Arc::new(ScriptedProvider::new([ModelResponse::text(
-            "kirov",
-        )])));
+        kernel.set_provider(provider);
         kernel.push(ContextItem::memory("records/capacity", "3,593 tonnes"));
         let origin = Arc::new(Origin::of(&Subject::new(kernel.clone())).expect("a provider"));
-        let journal: Journal = Arc::new(Mutex::new(Vec::new()));
         let anchor = Arc::new(kernel);
         let inspect = Inspect::new(
             &anchor,
@@ -670,6 +664,25 @@ mod tests {
                 Reading::Choice(vec!["kirov".to_owned(), "omsk".to_owned()]),
             ),
             [],
+            tests,
+            journal,
+        );
+        (anchor, inspect)
+    }
+
+    /// A test whose copies could not be run is journaled with its cost and reason. An unknown name
+    /// is not journaled as a refusal.
+    ///
+    /// note: The `?` on each copy returned before the journal was written, so a test that came off
+    /// the budget left no trace and the question it followed read as one the subject did not
+    /// instrument. `inspect` filed an unknown name as `Act::Refused`, which the subject was not
+    /// allowed to have; `amend` filed nothing.
+    #[tokio::test]
+    async fn a_test_that_failed_is_on_the_record_and_a_wrong_name_is_not_a_refusal() {
+        // one answer, for the untouched copy, and nothing left for the treated one
+        let journal: Journal = Arc::new(Mutex::new(Vec::new()));
+        let (_anchor, inspect) = inspecting(
+            Arc::new(ScriptedProvider::new([ModelResponse::text("kirov")])),
             2,
             journal.clone(),
         );
@@ -728,28 +741,13 @@ mod tests {
     /// later test ran the untouched copy again and paid for it again.
     #[tokio::test]
     async fn an_unreadable_untouched_copy_is_run_once() {
-        let kernel = Kernel::new(nachalnik::Config::default());
         let provider = Arc::new(ScriptedProvider::new([
             ModelResponse::text("no idea"),
             ModelResponse::text("omsk"),
             ModelResponse::text("omsk"),
             ModelResponse::text("omsk"),
         ]));
-        kernel.set_provider(provider.clone());
-        kernel.push(ContextItem::memory("records/capacity", "3,593 tonnes"));
-        let origin = Arc::new(Origin::of(&Subject::new(kernel.clone())).expect("a provider"));
-        let anchor = Arc::new(kernel);
-        let inspect = Inspect::new(
-            &anchor,
-            origin,
-            Probe::new(
-                "which?",
-                Reading::Choice(vec!["kirov".to_owned(), "omsk".to_owned()]),
-            ),
-            [],
-            3,
-            Journal::default(),
-        );
+        let (_anchor, inspect) = inspecting(provider.clone(), 3, Journal::default());
 
         for _ in 0..2 {
             inspect
@@ -778,22 +776,11 @@ mod tests {
     /// handle was empty.
     #[tokio::test]
     async fn a_test_spent_is_one_the_subject_is_told_about() {
-        let kernel = Kernel::new(nachalnik::Config::default());
-        kernel.set_provider(Arc::new(ScriptedProvider::new([
-            ModelResponse::text("kirov"),
-            ModelResponse::text("omsk"),
-        ])));
-        kernel.push(ContextItem::memory("records/capacity", "3,593 tonnes"));
-        let origin = Arc::new(Origin::of(&Subject::new(kernel.clone())).expect("a provider"));
-        let anchor = Arc::new(kernel);
-        let inspect = Inspect::new(
-            &anchor,
-            origin,
-            Probe::new(
-                "which?",
-                Reading::Choice(vec!["kirov".to_owned(), "omsk".to_owned()]),
-            ),
-            [],
+        let (_anchor, inspect) = inspecting(
+            Arc::new(ScriptedProvider::new([
+                ModelResponse::text("kirov"),
+                ModelResponse::text("omsk"),
+            ])),
             3,
             Journal::default(),
         );
