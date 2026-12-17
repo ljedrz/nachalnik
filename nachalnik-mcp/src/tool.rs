@@ -21,6 +21,24 @@ use serde_json::Value;
 /// How long a call waits on its server before it looks up to see whether it has been interrupted.
 const HEARTBEAT: std::time::Duration = std::time::Duration::from_millis(120);
 
+/// Whether the server was told to stop, in the words the call's error uses, giving up on telling
+/// it after [`TELLING`].
+async fn told(
+    cancel: impl std::future::Future<Output = Result<(), rmcp::ServiceError>>,
+) -> &'static str {
+    match tokio::time::timeout(TELLING, cancel).await {
+        Ok(Ok(())) => "was told to stop",
+        _ => "could not be told to stop",
+    }
+}
+
+/// How long a call given up on waits for the notice telling its server to stop to be written.
+///
+/// note: written, not answered: the notice has no answer. But the write waits on the server
+/// reading, and one that has stopped reading, with the pipe to it full, never does, so the call
+/// given up on for its limit would be held for good by saying so.
+const TELLING: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// How the capabilities of a server's tools are decided.
 ///
 /// MCP tools may carry annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), which the
@@ -237,20 +255,14 @@ impl Tool for McpTool {
                     if let Some((server, within)) = &self.within
                         && started.elapsed() >= *within
                     {
-                        let told = match handle.cancel(Some("timed out".to_owned())).await {
-                            Ok(()) => "was told to stop",
-                            Err(_) => "could not be told to stop",
-                        };
+                        let told = told(handle.cancel(Some("timed out".to_owned()))).await;
                         return Ok(ToolOutput::error(format!(
                             "the MCP server `{server}` did not answer within {within:?}, and \
                              {told}; what it had done by then is not known"
                         )));
                     }
                     if output.is_interrupted() {
-                        let told = match handle.cancel(Some("interrupted".to_owned())).await {
-                            Ok(()) => "was told to stop",
-                            Err(_) => "could not be told to stop",
-                        };
+                        let told = told(handle.cancel(Some("interrupted".to_owned()))).await;
                         return Ok(ToolOutput::error(format!(
                             "interrupted while the MCP server was working on it, and the server \
                              {told}; what it had done by then is not known"

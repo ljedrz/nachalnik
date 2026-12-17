@@ -489,6 +489,72 @@ async fn a_call_nobody_answers_is_given_up_on_within_its_limit() {
     );
 }
 
+/// A call to a server that has stopped reading is given up on within its limit, even though the
+/// server cannot be told to stop.
+///
+/// note: telling a server to stop waits for the notice to be written, and a server that reads
+/// nothing more, with the pipe to it full, never takes it. The call was held there for good, past
+/// the limit that was meant to end it.
+#[tokio::test]
+async fn a_call_to_a_server_that_stopped_reading_is_still_given_up_on() {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let (theirs, ours) = tokio::io::duplex(1024);
+    let (read, mut write) = tokio::io::split(theirs);
+    tokio::spawn(async move {
+        let mut lines = BufReader::new(read).lines();
+        while let Ok(Some(line)) = lines.next_line().await {
+            let message: Value = serde_json::from_str(&line).expect("json");
+            let result = match message["method"].as_str() {
+                Some("initialize") => json!({
+                    "protocolVersion": message["params"]["protocolVersion"],
+                    "capabilities": { "tools": {} },
+                    "serverInfo": { "name": "deaf", "version": "0" },
+                }),
+                Some("tools/list") => json!({ "tools": [{
+                    "name": "takes", "inputSchema": { "type": "object" },
+                }]}),
+                // the call, which it starts on and never reads past
+                Some("tools/call") => {
+                    let _held = lines;
+                    std::future::pending::<()>().await;
+                    unreachable!()
+                }
+                _ => continue,
+            };
+            let answer = json!({ "jsonrpc": "2.0", "id": message["id"], "result": result });
+            write
+                .write_all(format!("{answer}\n").as_bytes())
+                .await
+                .expect("written");
+        }
+    });
+    let server = Server::connect("deaf", ours)
+        .await
+        .expect("the handshake completes")
+        .answering_within(std::time::Duration::from_millis(500));
+    let tools = server.tools().await.expect("it lists its tools");
+
+    // a second call, more than the pipe holds, so that whatever is written after it waits on a
+    // reader that will not come
+    let first = tools[0].clone();
+    let asked = tokio::spawn(async move { invoke(&first, json!({})).await });
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let second = tools[0].clone();
+    tokio::spawn(async move { invoke(&second, json!({ "text": "x".repeat(64 * 1024) })).await });
+
+    let said = tokio::time::timeout(std::time::Duration::from_secs(20), asked)
+        .await
+        .expect("the call was held past its limit")
+        .expect("not a panic");
+    let text = said.content.to_text().into_owned();
+    assert!(
+        text.contains("`deaf` did not answer within"),
+        "the server is named: {text}"
+    );
+    assert!(text.contains("could not be told to stop"), "{text}");
+}
+
 #[tokio::test]
 async fn a_call_reaches_the_server_and_the_answer_comes_back() {
     let (server, calls) = bench("files").await;
