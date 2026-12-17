@@ -820,35 +820,7 @@ impl<'a> Headless<'a> {
 
             return writeln!(self.prose, "· {line}").map_err(|e| e.to_string());
         }
-        if !matches!(
-            event,
-            Event::ToolRequested { .. } | Event::ToolFinished { .. }
-        ) {
-            return Ok(());
-        }
-        self.prose.fresh_line()?;
-
-        match event {
-            Event::ToolRequested { tool, args, .. } => {
-                writeln!(self.prose, "⟩ {tool}({args})")
-            }
-            Event::ToolFinished {
-                tool,
-                is_error,
-                tokens,
-                ..
-            } => writeln!(
-                self.prose,
-                "· {tool}: {}{}",
-                plural(*tokens, "token"),
-                match is_error {
-                    true => ", an error",
-                    false => "",
-                }
-            ),
-            _ => Ok(()),
-        }
-        .map_err(|e| e.to_string())
+        self.prose.tool_line(event)
     }
 }
 
@@ -870,6 +842,30 @@ impl<W: Write> Prose<W> {
             out: Printable(out),
             mid_line: false,
         }
+    }
+
+    /// The line a tool call gets when it is asked for and when it finishes, on a line of its own;
+    /// nothing for any other event. The headless loop and a `--connect` client say the same.
+    pub(crate) fn tool_line(&mut self, event: &Event) -> Result<(), String> {
+        let line = match event {
+            Event::ToolRequested { tool, args, .. } => format!("⟩ {tool}({args})"),
+            Event::ToolFinished {
+                tool,
+                is_error,
+                tokens,
+                ..
+            } => format!(
+                "· {tool}: {}{}",
+                plural(*tokens, "token"),
+                match is_error {
+                    true => ", an error",
+                    false => "",
+                }
+            ),
+            _ => return Ok(()),
+        };
+        self.fresh_line()?;
+        writeln!(self, "{line}").map_err(|e| e.to_string())
     }
 
     /// Ends whatever half-written line the model left, so a whole one can follow it.

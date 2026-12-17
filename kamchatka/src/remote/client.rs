@@ -862,27 +862,8 @@ impl<'a> Client<'a> {
                     self.fetching = true;
                 }
             }
-            Event::ToolRequested { tool, args, .. } => {
-                self.prose.fresh_line()?;
-                writeln!(self.prose, "⟩ {tool}({args})").map_err(|e| e.to_string())?;
-            }
-            Event::ToolFinished {
-                tool,
-                is_error,
-                tokens,
-                ..
-            } => {
-                self.prose.fresh_line()?;
-                writeln!(
-                    self.prose,
-                    "· {tool}: {}{}",
-                    plural(*tokens, "token"),
-                    match is_error {
-                        true => ", an error",
-                        false => "",
-                    }
-                )
-                .map_err(|e| e.to_string())?;
+            Event::ToolRequested { .. } | Event::ToolFinished { .. } => {
+                self.prose.tool_line(event)?;
             }
             Event::PermissionRequested { request } => {
                 self.asking.push_back(request.clone());
