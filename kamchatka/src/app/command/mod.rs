@@ -448,14 +448,7 @@ impl App {
                                 .unwrap_or_else(|| "an unknown number of".into()),
                         ),
                     ),
-                    None => self.say(
-                        Speaker::Error,
-                        format!(
-                            "no model yet: `/model ID` picks one, and `/models` lists what {} \
-                             serves",
-                            self.provider.host()
-                        ),
-                    ),
+                    None => self.say(Speaker::Error, self.no_model_yet()),
                 }
             }
             // the ids an endpoint serves are its own - `google/gemini-3.5-flash` at one address and

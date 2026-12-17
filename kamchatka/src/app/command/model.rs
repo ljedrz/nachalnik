@@ -171,14 +171,16 @@ impl App {
 
     /// Says that the session has no model yet, and how to pick one.
     ///
-    /// note: one sentence for the two places it is said: when a session starts with no model, and
-    /// when the look at what its endpoint serves found none to take.
+    /// note: one sentence for the places it is said: when a session starts with no model, when the
+    /// look at what its endpoint serves found none to take, and when `/model` is asked about one.
     pub fn say_there_is_no_model(&mut self) {
+        self.say(Speaker::Note, self.no_model_yet());
+    }
+
+    /// What a session with no model says about getting one.
+    pub(super) fn no_model_yet(&self) -> String {
         let host = self.provider.host();
-        self.say(
-            Speaker::Note,
-            format!("no model yet: `/model ID` picks one, and `/models` lists what {host} serves"),
-        );
+        format!("no model yet: `/model ID` picks one, and `/models` lists what {host} serves")
     }
 
     /// Whether the session is still asking its endpoint for a model to take.
