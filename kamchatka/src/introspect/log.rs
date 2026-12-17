@@ -28,7 +28,7 @@ use serde_json::Value;
 use std::sync::Arc;
 
 use crate::{
-    app::text::{thousands, trace_line},
+    app::text::{one_line, thousands, trace_line},
     tools::{
         Limits, domains, number,
         ops::{Arg, Layout, Op, actions, inner, schema, shape, unplaced, unread},
@@ -317,7 +317,32 @@ impl Read {
 
 #[cfg(test)]
 mod tests {
-    use super::Read;
+    use super::{Read, line};
+
+    /// A replaced text the line shows only part of says how much there is, however little was cut.
+    #[test]
+    fn a_replaced_text_cut_short_says_so() {
+        let kernel = nachalnik::Kernel::new(nachalnik::Config::default());
+        let line_of = |was: &str| {
+            let id = kernel.push(nachalnik::ContextItem::memory("scratch", was));
+            kernel.replace(id, "now".to_owned()).expect("replaced");
+            let record = kernel
+                .history()
+                .into_iter()
+                .rev()
+                .find(|record| matches!(record.event, nachalnik::Event::ContextReplaced { .. }))
+                .expect("recorded");
+            line(&record, false)
+        };
+
+        // a single line a little longer than the line shows, and a short one with more under it
+        for was in ["x".repeat(130), "one\ntwo".to_owned()] {
+            let said = line_of(&was);
+            assert!(said.contains("bytes in all"), "{was:?}: {said}");
+        }
+        // and one shown whole says nothing more
+        assert!(!line_of("short").contains("bytes in all"));
+    }
 
     /// A `since` as large as a number goes skips nothing, and says so without overflowing.
     #[test]
@@ -756,10 +781,12 @@ fn line(record: &Record, whole: bool) -> String {
         _ => None,
     };
     if let Some(text) = carried {
-        let first = detail.len();
+        // note: what the line shows of it is `one_line`'s cut, so that is what is asked whether it
+        // is all of it. Compared with the whole detail, prefix and all, a text cut short by fewer
+        // bytes than the prefix holds went without the note
         match whole {
             true => out.push_str(&format!("\n       --- what it said, entire ---\n{text}")),
-            false if text.len() > first => out.push_str(&format!(
+            false if one_line(&text) != text => out.push_str(&format!(
                 " [{} bytes in all; `whole` for them]",
                 thousands(text.len())
             )),
