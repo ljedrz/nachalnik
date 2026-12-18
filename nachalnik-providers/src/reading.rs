@@ -214,8 +214,9 @@ pub(crate) async fn read(
                 // bytes. Calling that cut off would be inventing a fault
                 if !events.finished() {
                     asking.say(format!(
-                        "{} was cut off mid-answer ({e}); what had arrived is kept",
-                        asking.model
+                        "{} was cut off mid-answer ({}); what had arrived is kept",
+                        asking.model,
+                        crate::with_causes(&e)
                     ));
                     stopped = Stopped::CutOff;
                 }

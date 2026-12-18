@@ -9,6 +9,10 @@ minor bump may break you.
 
 ### fixed
 
+- **The notice for an answer cut off mid-stream says what the connection reported.** It gave only
+  the transport's top line, usually `error decoding response body`. It now adds the causes beneath
+  it, such as `unexpected EOF during chunk size line`, as the errors before any of the answer
+  arrived already did.
 - **`system1::is_workers_ai` matches the `ai/run` segments of the path, not a substring.** An
   address on `api.cloudflare.com` whose path held `ai/runners` was taken for Workers AI and posted
   to under the model's name.
