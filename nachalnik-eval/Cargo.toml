@@ -22,10 +22,11 @@ async-trait.workspace = true
 parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# `time` only, to enforce rate limits; see `abreast::Rate`. `nachalnik` already depends on tokio,
-# so this adds no crate, only the timer, which is needed when an endpoint limits requests per
-# second rather than requests in flight.
-tokio = { workspace = true, features = ["time"] }
+# `nachalnik` already depends on tokio, so this adds no crate. `time` is the timer, to enforce
+# rate limits when an endpoint limits requests per second rather than requests in flight; see
+# `abreast::Rate`. `sync` is a cell that runs a `test` handle's untouched copy once, however many
+# tests ask for it at the same time; see `suite::handles`.
+tokio = { workspace = true, features = ["sync", "time"] }
 
 [dev-dependencies]
 # the scripted provider and ready-made policies, for tests that must not use the network. The
