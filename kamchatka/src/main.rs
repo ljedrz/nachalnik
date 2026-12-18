@@ -1039,24 +1039,31 @@ async fn drawn(
     server: Option<&mut remote::Server>,
 ) -> Result<()> {
     // ratatui installs a hook of its own that restores the terminal and then calls this one
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let _ = execute!(stdout(), PopKeyboardEnhancementFlags, DisableBracketedPaste);
-        previous(info);
-    }));
+    //
+    // note: once per process, with the one below. A `/restart` comes back here, and each visit
+    // wrapped two more hooks round the last, so a panic after three restarts popped the keyboard
+    // flags four times, taking flags the shell had pushed as well as ours
+    static HOOKED: std::sync::Once = std::sync::Once::new();
+    HOOKED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let _ = execute!(stdout(), PopKeyboardEnhancementFlags, DisableBracketedPaste);
+            previous(info);
+        }));
+        // note: what `ratatui::init` does, with the backend inside `Steady`: a hook that restores
+        // the terminal before the one above runs, raw mode, and the alternate screen. See
+        // `ui::Steady` for why the backend is not ratatui's own
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            ratatui::restore();
+            previous(info);
+        }));
+    });
 
     // taken before the terminal, because it is the `App`'s half rather than the screen's, and kept
     // here rather than inside `run` so that the last of it can be said once the loop is over
     let mut serving = server.is_some().then(|| remote::Serving::new(app));
 
-    // note: what `ratatui::init` does, with the backend inside `Steady`: a hook that restores the
-    // terminal before the one above runs, raw mode, and the alternate screen. See `ui::Steady` for
-    // why the backend is not ratatui's own
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        ratatui::restore();
-        previous(info);
-    }));
     let mut terminal = crossterm::terminal::enable_raw_mode()
         .and_then(|()| execute!(stdout(), crossterm::terminal::EnterAlternateScreen))
         .and_then(|()| Terminal::new(Steady(CrosstermBackend::new(stdout()))))
