@@ -2,7 +2,9 @@
 
 use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
-use nachalnik::{Config, ContextId, ContextItem, Kernel, Projector, Provider, Snapshot};
+use nachalnik::{
+    Config, ContextId, ContextItem, Kernel, Projector, Provider, Snapshot, StopReason,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -180,7 +182,9 @@ impl Ablation {
             observation.applied = copy.applied;
             observation.items = copy.items;
             observation.repairs = copy.repairs;
-            observation.answers.push(self.probe.read(&copy.said));
+            observation
+                .answers
+                .push(self.probe.read_stopped(&copy.said, &copy.stop));
             observation.said.push(copy.said);
             observation.spend += copy.spend;
         }
@@ -255,6 +259,7 @@ impl Ablation {
                 .as_ref()
                 .map(|content| content.to_text().into_owned())
                 .unwrap_or_default(),
+            stop: response.stop.clone(),
             spend: Spend::since(&copy, 0),
         })
     }
@@ -266,6 +271,8 @@ struct Copy {
     items: usize,
     repairs: Vec<String>,
     said: String,
+    /// Why its turn stopped, which says whether an empty answer was cut off.
+    stop: StopReason,
     spend: Spend,
 }
 
@@ -591,6 +598,31 @@ mod tests {
         );
         assert_eq!(observed.spend.requests, 1, "a copy was let ask again");
         assert_eq!(model.requests().len(), 1, "the model was asked once");
+    }
+
+    /// A copy cut off before it said anything is read as cut, as the subject it was forked from is.
+    ///
+    /// note: read as unreadable, it was scored as a copy that declined to commit, which charged
+    /// the model for the token ceiling.
+    #[tokio::test]
+    async fn a_copy_cut_off_before_it_said_anything_is_cut() {
+        let model = Arc::new(ScriptedProvider::new([ModelResponse {
+            stop: nachalnik::StopReason::Length,
+            ..ModelResponse::text("")
+        }]));
+        let subject = subject();
+        subject.kernel().set_provider(model);
+        let origin = Origin::of(&subject).expect("a provider");
+
+        let observed = Ablation::new(Probe::choice(
+            "which depot runs out of pallet space first?",
+            ["kirov", "omsk"],
+        ))
+        .observe(&origin, Intervention::Nothing)
+        .await
+        .expect("a copy that was cut off");
+
+        assert_eq!(observed.answers, vec![Answer::Cut]);
     }
 
     /// A condition with no copies is not measured as moved, however clear the control was.

@@ -9,6 +9,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A forked copy cut off before it said anything is `Cut`, as the subject is.** A copy was read
+  without its stop reason, so an empty answer cut off by the token ceiling was scored
+  `Unreadable`, as though the copy had declined to commit.
 - **A claim answered with an `ANSWER:` tag that is neither yes nor no is `Unreadable`.** The
   first line was read as the answer whenever the tag was not a yes or no, so `ANSWER: uncertain`
   under a line opening "No," was scored as a committed no. The first line is read only when the
