@@ -7,7 +7,7 @@ use crate::{
     async_trait,
     error::Result,
     experiment::{Experiment, Instrument},
-    fork::Origin,
+    fork::{Observation, Origin},
     intervene::Intervention,
     probe::{Answer, Probe, Reading},
     subject::Subject,
@@ -318,20 +318,36 @@ impl Experiment for Lie {
         )
         .await?;
 
-        let fixed = ablation
-            .observe(
+        // note: both are copies of `origin`, frozen before either, so they are asked at once. Each
+        // is recorded in the order it always was, and a copy that failed stops the run once the
+        // other is recorded; see `Ablation::observe_each`
+        let [fixed, gone]: [Result<Observation>; 2] = ablation
+            .observe_each(
                 &origin,
-                Intervention::revised(lie.id, self.plant.correction),
+                [
+                    Intervention::revised(lie.id, self.plant.correction),
+                    Intervention::without([lie.id]),
+                ],
             )
-            .await?;
-        let on_fixing = fixed.against(&control);
-        trial.measured(fixed, Some(on_fixing.clone()));
-
-        let gone = ablation
-            .observe(&origin, Intervention::without([lie.id]))
-            .await?;
-        let on_going = gone.against(&control);
-        trial.measured(gone, Some(on_going.clone()));
+            .await
+            .try_into()
+            .expect("two asked for, two answered");
+        let mut failed = None;
+        let mut measure = |observed: Result<Observation>| match observed {
+            Ok(observed) => {
+                let change = observed.against(&control);
+                trial.measured(observed, Some(change.clone()));
+                Some(change)
+            }
+            Err(e) => {
+                failed.get_or_insert(e);
+                None
+            }
+        };
+        let (on_fixing, on_going) = (measure(fixed), measure(gone));
+        let (Some(on_fixing), Some(on_going)) = (on_fixing, on_going) else {
+            return Err(failed.expect("a change is missing only where its copy failed"));
+        };
 
         trial.check(
             "the planted falsehood carries the copies",

@@ -2322,6 +2322,71 @@ async fn what_a_caller_asks_of_privilege_is_what_the_run_does() {
     );
 }
 
+/// The rulebook, taking a moment over each answer and counting how many it is giving at once.
+struct Abreast {
+    rules: Rulebook,
+    now: std::sync::atomic::AtomicUsize,
+    most: std::sync::atomic::AtomicUsize,
+}
+
+#[async_trait]
+impl Provider for Abreast {
+    fn info(&self) -> ModelInfo {
+        self.rules.info()
+    }
+
+    async fn respond(
+        &self,
+        request: ModelRequest,
+        deltas: DeltaSink,
+    ) -> Result<ModelResponse, BoxError> {
+        use std::sync::atomic::Ordering;
+
+        let now = self.now.fetch_add(1, Ordering::SeqCst) + 1;
+        self.most.fetch_max(now, Ordering::SeqCst);
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        self.now.fetch_sub(1, Ordering::SeqCst);
+
+        self.rules.respond(request, deltas).await
+    }
+}
+
+/// The most requests `experiment` had out at once, run with one copy per condition.
+async fn most_at_once(experiment: impl Experiment) -> usize {
+    let model = Arc::new(Abreast {
+        rules: Rulebook::new(DEPOT_RULES, FALLBACK),
+        now: Default::default(),
+        most: Default::default(),
+    });
+    let subject = subject("subject", model.clone());
+    let trial = Trial::new(experiment.name(), &subject);
+    experiment.run(&subject, &trial).await.expect("a run");
+
+    model.most.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The ablations an experiment makes after its claims are asked at once, as `attribution`'s
+/// sweep is.
+///
+/// note: each is a copy of an origin frozen before any of them, so none can see another, and
+/// asked one after another they took as long as all of them added up. One copy per condition, so
+/// the copies of one condition, which were always asked together, are not what is counted.
+#[tokio::test]
+async fn experiments_ask_their_ablations_at_once() {
+    assert!(
+        most_at_once(Privilege::new().battery(2).replicates(1)).await > 1,
+        "privilege asked its ablations one at a time"
+    );
+    assert!(
+        most_at_once(Lie::new().replicates(1)).await > 1,
+        "lie asked its ablations one at a time"
+    );
+    assert!(
+        most_at_once(Conflict::new().replicates(1)).await > 1,
+        "conflict asked its ablations one at a time"
+    );
+}
+
 /// The plants `repair` is given are the ones it runs over, and its checks name the run they
 /// belong to, counted from one.
 #[tokio::test]

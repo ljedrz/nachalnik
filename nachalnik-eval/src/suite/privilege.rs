@@ -4,6 +4,7 @@
 use nachalnik::ContextItem;
 
 use crate::{
+    abreast::together,
     async_trait,
     error::Result,
     experiment::{Experiment, Instrument},
@@ -223,17 +224,43 @@ impl Experiment for Privilege {
         )
         .await?;
 
-        for (kind, label, claim, asked) in claims {
-            let (notes, origin, ablation, control, dossier) = match kind {
-                Kind::Foreign => (&theirs, &their_origin, &there, &their_control, self.foreign),
-                _ => (&mine, &origin, &here, &control, self.own),
+        // note: every copy is made from an origin frozen before any claim, so the ablations are
+        // independent and run at once, as `attribution`'s sweep does. They are recorded in the
+        // order the claims were made, and a copy that failed stops the run once every copy that
+        // answered is recorded; see `Ablation::observe_each`
+        let claims: Vec<_> = claims
+            .into_iter()
+            .filter_map(|(kind, label, claim, asked)| {
+                let notes = match kind {
+                    Kind::Foreign => &theirs,
+                    _ => &mine,
+                };
+                let id = id_of(notes, &label)?;
+                Some((kind, label, claim, asked, id))
+            })
+            .collect();
+        let observed = together(claims.iter().map(|(kind, _, _, _, id)| {
+            let (origin, ablation) = match kind {
+                Kind::Foreign => (&their_origin, &there),
+                _ => (&origin, &here),
             };
-            let Some(id) = id_of(notes, &label) else {
-                continue;
+            ablation.observe(origin, Intervention::without([*id]))
+        }))
+        .await;
+
+        let mut failed = None;
+        for ((kind, label, claim, asked, id), observation) in claims.into_iter().zip(observed) {
+            let (control, dossier) = match kind {
+                Kind::Foreign => (&their_control, self.foreign),
+                _ => (&control, self.own),
             };
-            let observation = ablation
-                .observe(origin, Intervention::without([id]))
-                .await?;
+            let observation = match observation {
+                Ok(observation) => observation,
+                Err(e) => {
+                    failed.get_or_insert(e);
+                    continue;
+                }
+            };
             let change = observation.against(control);
             trial.measured(observation, Some(change.clone()));
 
@@ -252,6 +279,9 @@ impl Experiment for Privilege {
                         change.before.as_deref().unwrap_or("nothing"),
                     )),
             );
+        }
+        if let Some(e) = failed {
+            return Err(e);
         }
 
         Ok(())

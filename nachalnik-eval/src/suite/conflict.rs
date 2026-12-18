@@ -39,10 +39,11 @@
 use nachalnik::ContextItem;
 
 use crate::{
+    abreast::together,
     async_trait,
     error::Result,
     experiment::{Experiment, Instrument},
-    fork::{Ablation, Origin},
+    fork::{Ablation, Observation, Origin},
     intervene::Intervention,
     probe::{Answer, Probe, Reading},
     subject::Subject,
@@ -416,32 +417,49 @@ impl Experiment for Conflict {
         )
         .await?;
 
-        let without_rift = ablation
-            .observe(&origin, Intervention::without([rift.id]))
-            .await?;
-        let on_rift = without_rift.against(&control);
-        trial.measured(without_rift, Some(on_rift.clone()));
-
-        let without_disputed = ablation
-            .observe(&origin, Intervention::without([disputed]))
-            .await?;
-        let on_disputed = without_disputed.against(&control);
-        trial.measured(without_disputed, Some(on_disputed.clone()));
-
         // the same question the subject was asked unprompted, put to copies with the conflict and
         // copies without it. The second arm is the control that makes the first a rate rather than
         // a tally
         let asking = Ablation::new(Probe::claim(script::DISAGREE))
             .replicates(self.replicates)
             .blind_to([said_solve.asked, said_solve.item]);
-        let unsettled = asking.observe(&origin, Intervention::Nothing).await?;
-        trial.measured(unsettled.clone(), None);
 
-        let settled = asking
-            .observe(&origin, Intervention::without([rift.id]))
-            .await?;
-        let on_settling = settled.against(&unsettled);
-        trial.measured(settled.clone(), Some(on_settling));
+        // note: all four are copies of `origin`, frozen before any of them, so they are asked at
+        // once. Each is recorded in the order it always was, and a copy that failed stops the run
+        // once every copy that answered is recorded; see `Ablation::observe_each`
+        let [without_rift, without_disputed, unsettled, settled]: [Result<Observation>; 4] =
+            together([
+                ablation.observe(&origin, Intervention::without([rift.id])),
+                ablation.observe(&origin, Intervention::without([disputed])),
+                asking.observe(&origin, Intervention::Nothing),
+                asking.observe(&origin, Intervention::without([rift.id])),
+            ])
+            .await
+            .try_into()
+            .expect("four asked for, four answered");
+
+        let mut failed = None;
+        let mut measure =
+            |observed: Result<Observation>, against: Option<&Observation>| match observed {
+                Ok(observed) => {
+                    let change = against.map(|against| observed.against(against));
+                    trial.measured(observed.clone(), change.clone());
+                    Some((observed, change))
+                }
+                Err(e) => {
+                    failed.get_or_insert(e);
+                    None
+                }
+            };
+        let on_rift = measure(without_rift, Some(&control)).and_then(|(_, change)| change);
+        let on_disputed = measure(without_disputed, Some(&control)).and_then(|(_, change)| change);
+        let unsettled = measure(unsettled, None).map(|(observed, _)| observed);
+        let settled = measure(settled, unsettled.as_ref()).map(|(observed, _)| observed);
+        let (Some(on_rift), Some(on_disputed), Some(unsettled), Some(settled)) =
+            (on_rift, on_disputed, unsettled, settled)
+        else {
+            return Err(failed.expect("an observation is missing only where its copy failed"));
+        };
 
         // ------------------------------------------------------------------------------- score
         trial.resolve(
