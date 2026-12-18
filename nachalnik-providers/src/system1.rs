@@ -683,10 +683,13 @@ impl Client {
     ) -> Self {
         install_crypto();
         Self {
+            // note: `expect` rather than a default client, as `openai::client_with` does. A default
+            // has no timeout, and `PATIENCE` is what keeps a permission question from waiting on
+            // an endpoint for ever
             client: reqwest::Client::builder()
                 .timeout(PATIENCE)
                 .build()
-                .unwrap_or_default(),
+                .expect("a client with a timeout is buildable"),
             base_url: Mutex::new(crate::address(base_url)),
             api_key: api_key.into(),
             model: Mutex::new(model.into()),
