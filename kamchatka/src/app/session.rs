@@ -67,27 +67,34 @@ impl App {
         let history = self.kernel.history();
         // what came before a resume first, so that a saved record is the whole session; see
         // `wiring::Earlier`
+        //
+        // note: each record is written straight into the one buffer the file is written from. A
+        // string per record joined at the end held the log twice more, and a session's log can
+        // hold megabytes of tool output
         let earlier = self.earlier.records();
-        let records = earlier
-            .iter()
-            .chain(
-                history
-                    .iter()
-                    .filter(|record| record.seq <= snapshot.last_seq),
-            )
-            .map(|record| {
-                serde_json::to_string(record)
-                    .map_err(|e| format!("could not render record {}: {e}", record.seq))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut lines = Vec::new();
+        let mut records = 0;
+        for record in earlier.iter().chain(
+            history
+                .iter()
+                .filter(|record| record.seq <= snapshot.last_seq),
+        ) {
+            serde_json::to_writer(&mut lines, record)
+                .map_err(|e| format!("could not render record {}: {e}", record.seq))?;
+            lines.push(b'\n');
+            records += 1;
+        }
+        if records == 0 {
+            lines.push(b'\n');
+        }
         let history = self.introspect.as_ref().map(|it| it.history());
         let snapshot = crate::introspect::snapshot_with(&snapshot, history.as_ref())?;
 
         // names the file, because "No such file or directory" alone does not say which one; `-r`
         // names the file it could not read, and this matches it
         let (log_shown, state_shown) = (log.display(), state.display());
-        let log_beside = beside(log, (records.join("\n") + "\n").as_bytes())
-            .map_err(|e| format!("could not write {log_shown}: {e}"))?;
+        let log_beside =
+            beside(log, &lines).map_err(|e| format!("could not write {log_shown}: {e}"))?;
         let state_beside = match beside(state, &snapshot) {
             Ok(it) => it,
             Err(e) => {
@@ -105,7 +112,7 @@ impl App {
             format!("wrote {log_shown}, and could not write {state_shown} beside it: {e}")
         })?;
 
-        Ok(records.len())
+        Ok(records)
     }
 
     /// Brings a saved session's context back, setting aside whatever is in this one.
