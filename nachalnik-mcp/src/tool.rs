@@ -174,6 +174,17 @@ impl Tool for McpTool {
                     unwrapped = inner;
                     &unwrapped
                 }
+                // the wrapper is a whole call, and the keys beside it are another; which one
+                // the model meant is not for the bridge to guess
+                Ok(Value::Object(_)) => {
+                    return Ok(ToolOutput::error(format!(
+                        "the arguments held a whole call written as text under `{UNPARSED}`, \
+                         beside other parameters, so nothing was sent to the server. What \
+                         arrived as text was `{}`. Send the call again, as one JSON object with \
+                         the parameters at the top level.",
+                        quoted(written)
+                    )));
+                }
                 Ok(_) => {
                     return Ok(ToolOutput::error(format!(
                         "the arguments arrived as text that is not one JSON object, so nothing \
