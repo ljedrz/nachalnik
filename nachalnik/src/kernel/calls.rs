@@ -382,7 +382,7 @@ impl Kernel {
             // the same label its short copy gets: the two are one call, and this is the row
             // somebody opens to read what was cut. Labelled plain `fs` beside an `fs:read` copy, it
             // would look like a different call
-            if let Some(label) = Self::operation_label(&*prepared.tool, &prepared.call) {
+            if let Some(label) = self.operation_label(&*prepared.tool, &prepared.call) {
                 item.label = label;
             }
             // the note says why it is out, which stops being true once somebody activates it; the
@@ -426,13 +426,19 @@ impl Kernel {
     ///
     /// note: the tool the call was matched to, not the registry's: a tool removed after its call
     /// was decided still runs that call.
-    fn operation_label(tool: &dyn Tool, call: &ToolCall) -> Option<String> {
+    ///
+    /// note: a call refused as unreadable or malformed reaches here without `needs` having been
+    /// asked, so a panic here can be the first one, and is said like every other. A call whose
+    /// `needs` panicked as it was prepared is recorded with no tool and never asked again.
+    fn operation_label(&self, tool: &dyn Tool, call: &ToolCall) -> Option<String> {
         if tool.spec().capabilities.len() < 2 {
             return None;
         }
-        // a tool that panics saying what a call needs was answered for it already, and is
-        // labelled by its name here
-        match &guarded(|| tool.needs(call)).ok()?[..] {
+        // labelled by the tool's name alone when it panics
+        let needs = guarded(|| tool.needs(call))
+            .inspect_err(|_| self.tool_panicked(call))
+            .ok()?;
+        match &needs[..] {
             [needed] => Some(format!("{}:{}", call.tool, needed.op)),
             _ => None,
         }
@@ -457,7 +463,7 @@ impl Kernel {
         let mut item =
             ContextItem::tool_result(call.id.clone(), call.tool.clone(), output.content, is_error);
 
-        if let Some(label) = tool.and_then(|tool| Self::operation_label(tool, call)) {
+        if let Some(label) = tool.and_then(|tool| self.operation_label(tool, call)) {
             item.label = label;
         }
         // note: `included_because`, not `note`: a note explains the current state and is replaced

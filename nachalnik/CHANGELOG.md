@@ -36,6 +36,10 @@ minor bump may break you.
 
 ### fixed
 
+- **A tool that panics while a refused call's result is labelled gets a `tool.panicked` record.**
+  When a tool with several operations refuses a call as unreadable or malformed, the kernel asks
+  the tool's `needs` which operation to put in the result's label. A panic there was silently
+  dropped. It is now recorded like a panic anywhere else.
 - **A second result for a call already answered is said to have moved when `LinearProjector`
   sends it at the end of the request.** With `repair_orphans` off such a result is kept, and it went
   past the turns it came before with nothing in `Projection::reordered` saying so.
