@@ -76,6 +76,10 @@ minor bump may break you.
 
 ### fixed
 
+- **A sandbox root that could not be opened is reported on the command's standard error.** Only a
+  link in the way used to be reported. A root under a file, one the session cannot search, or one
+  that hit the limit on open files was left out silently, so the command ran without the grant
+  and nothing said why. A root that does not exist is still left out without a word.
 - **A panic after a `/restart` restores the terminal once.** Each `/restart` added another copy of
   the panic hooks that restore the terminal, so a panic popped the keyboard flags once per restart.
   The extra pops could take flags the shell itself had set. The hooks are now installed once.
