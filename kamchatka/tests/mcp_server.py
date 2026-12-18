@@ -106,6 +106,10 @@ def main():
     # a server is handed the program's keys, which the shell is not
     if "--needs" in sys.argv[1:] and sys.argv[sys.argv.index("--needs") + 1] not in os.environ:
         sys.exit(3)
+    # `--slow SECONDS` waits that long before answering anything, for the test that several servers
+    # are started at once rather than each after the last
+    if "--slow" in sys.argv[1:]:
+        time.sleep(float(sys.argv[sys.argv.index("--slow") + 1]))
     for line in sys.stdin:
         line = line.strip()
         if not line:

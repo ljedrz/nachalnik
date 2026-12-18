@@ -68,6 +68,12 @@ minor bump may break you.
   The `continue` button left of the prompt, for a turn paused at its request budget, now shows
   only while something is typed, so the page never shows two `continue` buttons at once.
 
+### changed
+
+- **`--mcp` servers are started together**, so a run with several waits for the slowest
+  handshake rather than for each in turn. When two servers offer the same tool name, the one given
+  later is still the one refused.
+
 ### fixed
 
 - **A run whose MCP server will not start writes its session down, ended.** The refusal returned
