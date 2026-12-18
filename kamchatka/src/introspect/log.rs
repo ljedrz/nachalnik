@@ -421,15 +421,17 @@ impl Query {
             // the same: `kinds: []` is no constraint, and saying so costs nothing. An entry that
             // is not a name is refused with the rest, since dropping it answers a narrower
             // question than the one asked
+            if let Some((at, wrong)) = kinds.iter().enumerate().find(|(_, kind)| !kind.is_string())
+            {
+                return Err(format!(
+                    "`kinds` is a list of names, and entry {at} (counting from 0), `{wrong}`, is \
+                     not one; a bare call lists the ones this session holds"
+                ));
+            }
             query.kinds = kinds
                 .iter()
-                .map(|kind| kind.as_str().map(str::to_owned))
-                .collect::<Option<_>>()
-                .ok_or_else(|| {
-                    "`kinds` is a list of names and not every one of these is one; a bare call \
-                     lists the ones this session holds"
-                        .to_owned()
-                })?;
+                .filter_map(|kind| kind.as_str().map(str::to_owned))
+                .collect();
         }
 
         Ok(query)

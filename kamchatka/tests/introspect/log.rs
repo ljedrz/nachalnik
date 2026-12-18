@@ -779,6 +779,12 @@ async fn an_argument_log_does_not_take_is_refused_rather_than_ignored() {
         "{}",
         said[3]
     );
+    // and names the entry that is not one, so the call can be put right without guessing
+    assert!(
+        said[3].contains("entry 1 (counting from 0), `3`"),
+        "{}",
+        said[3]
+    );
     assert!(!said[3].contains("match"), "{}", said[3]);
     // and said the way the other tools say it, with what to send instead
     assert!(
