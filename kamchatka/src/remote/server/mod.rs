@@ -745,13 +745,7 @@ pub fn apply_arrival(serving: &mut Serving, app: &mut App, incoming: std::io::Re
 pub fn apply_event(app: &mut App, event: Result<Event, broadcast::error::RecvError>) -> bool {
     match event {
         Ok(event) => app.on_event(event),
-        Err(broadcast::error::RecvError::Lagged(missed)) => app.say(
-            Speaker::Note,
-            format!(
-                "{missed} events went by too fast for this session's own view of itself; the \
-                 records have them all"
-            ),
-        ),
+        Err(broadcast::error::RecvError::Lagged(missed)) => app.missed(missed),
         Err(broadcast::error::RecvError::Closed) => return false,
     }
 

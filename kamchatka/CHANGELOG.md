@@ -76,6 +76,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A session that waits for its turn while leaving says when events went past it**, as every
+  other loop does. The count was dropped, so the session's view could miss notes and earlier
+  versions of items with nothing said.
 - **Two calls streaming at once keep one line each on the trace tab.** A call's line counted up
   only while its chunks came one after another, so two commands printing side by side added a new
   line at every switch and pushed the rest of the trace out.
