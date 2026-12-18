@@ -76,6 +76,9 @@ minor bump may break you.
 
 ### fixed
 
+- **Two calls streaming at once keep one line each on the trace tab.** A call's line counted up
+  only while its chunks came one after another, so two commands printing side by side added a new
+  line at every switch and pushed the rest of the trace out.
 - **A run whose MCP server will not start writes its session down, ended.** The refusal returned
   before the run finished, leaving the claimed record with no `session.finished` and no snapshot.
 - **`--confine-and-run` says so when it could not stop what the command left running.** A failed

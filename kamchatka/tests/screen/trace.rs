@@ -126,13 +126,48 @@ async fn calls_running_side_by_side_are_counted_apart() {
         .filter(|line| line.name == "tool.output")
         .map(|line| line.detail.clone())
         .collect();
+    assert_eq!(lines, ["shell, 26 bytes so far", "fs, 2 bytes so far"]);
+}
+
+/// Two calls streaming at once keep a line each, however often their chunks alternate.
+///
+/// note: a call's line used to count up only while its chunks came one after another, so two
+/// commands printing side by side made a new line at every turn of theirs and pushed the rest of
+/// the trace out.
+#[tokio::test]
+async fn calls_streaming_in_turn_keep_a_line_each() {
+    let mut harness = Harness::new([]);
+    let calls = [
+        nachalnik::ToolCallId("c1".to_owned()),
+        nachalnik::ToolCallId("c2".to_owned()),
+    ];
+
+    for call in &calls {
+        harness.app.on_event(Event::ToolStarted {
+            call: call.clone(),
+            tool: "shell".to_owned(),
+        });
+    }
+    for _ in 0..500 {
+        for call in &calls {
+            harness.app.on_event(Event::ToolOutput {
+                call: call.clone(),
+                tool: "shell".to_owned(),
+                chunk: "x".to_owned(),
+            });
+        }
+    }
+
+    let lines: Vec<String> = harness
+        .app
+        .trace
+        .iter()
+        .filter(|line| line.name == "tool.output")
+        .map(|line| line.detail.clone())
+        .collect();
     assert_eq!(
         lines,
-        [
-            "shell, 13 bytes so far",
-            "fs, 2 bytes so far",
-            "shell, 26 bytes so far"
-        ]
+        ["shell, 500 bytes so far", "shell, 500 bytes so far"]
     );
 }
 
