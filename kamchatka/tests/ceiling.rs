@@ -109,3 +109,62 @@ async fn output_that_is_not_text_is_held_to_the_ceiling_as_it_is_kept() {
         );
     }
 }
+
+/// A call dropped while its command runs stops reading the command's standard error, even where a
+/// process of the command's outlives it holding the pipe.
+///
+/// note: the reader was a task of its own, stopped only by a call that came to its end. A call
+/// dropped part way, as an interrupted turn drops one, left it reading for as long as anything held
+/// the pipe, with up to `KEPT` of what it read held in memory. Stopped, its end of the pipe closes,
+/// and a process still writing to it is told so by `SIGPIPE`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_call_stops_reading_standard_error() {
+    let _turn = ONE_AT_A_TIME.lock().await;
+    let dir = common::scratch("dropped-stderr");
+    let shell = Shell {
+        workdir: dir.clone(),
+        writable: Vec::new(),
+        readable: Vec::new(),
+        shell_readable: kamchatka::sandbox::SYSTEM.iter().map(Into::into).collect(),
+        devices: kamchatka::sandbox::DEVICES.iter().map(Into::into).collect(),
+        policy: Arc::new(Careful::new()),
+        confined: false,
+        limits: Limits::default(),
+        stragglers: Default::default(),
+        layout: kamchatka::tools::Layout::Wrapped,
+        env_exclude: kamchatka::tools::env_exclude(),
+    };
+    // a writer in a session of its own, which the call's end does not stop, writing to standard
+    // error and nowhere else
+    let cmd = "setsid sh -c 'echo $$ > writer.pid; exec >/dev/null; \
+               while :; do echo x >&2; sleep 0.05; done' & sleep 20";
+    let args = json!({ "call": { "action": "run", "cmd": cmd } });
+
+    let dropped = tokio::time::timeout(
+        std::time::Duration::from_secs(1),
+        shell.invoke(&call("c1", "shell", args), OutputSink::disconnected()),
+    )
+    .await;
+    assert!(
+        dropped.is_err(),
+        "the command was meant to still be running"
+    );
+
+    let pid = std::fs::read_to_string(dir.join("writer.pid")).expect("the writer said who it is");
+    let alive = format!("/proc/{}", pid.trim());
+    let mut gone = false;
+    for _ in 0..40 {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        if !std::path::Path::new(&alive).exists() {
+            gone = true;
+            break;
+        }
+    }
+    if !gone {
+        let _ = std::process::Command::new("kill").arg(pid.trim()).status();
+    }
+    assert!(
+        gone,
+        "the writer was still being read after the call was dropped"
+    );
+}

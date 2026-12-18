@@ -756,6 +756,10 @@ impl Tool for Shell {
                 }
             }
         });
+        // note: stopped however this call ends. A call dropped part way, as an interrupted turn
+        // drops one, never reaches the abort below, and a task's handle dropped does not stop it:
+        // the reader went on for as long as anything held the pipe, with up to `KEPT` of it kept
+        let _reading = Aborting(collecting_stderr.abort_handle());
 
         let Watched {
             collected,
@@ -1734,6 +1738,15 @@ pub fn env_exclude() -> Vec<String> {
         .iter()
         .map(|key| key.to_string())
         .collect()
+}
+
+/// Stops a task when dropped, as its own handle does not.
+struct Aborting(tokio::task::AbortHandle);
+
+impl Drop for Aborting {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 #[cfg(test)]

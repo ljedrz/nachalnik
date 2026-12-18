@@ -76,6 +76,11 @@ minor bump may break you.
 
 ### fixed
 
+- **A `shell` call dropped while its command runs stops reading the command's standard error.**
+  An interrupted turn drops its calls, and the task reading standard error was not stopped with
+  them. A process the command left behind could keep it reading for as long as it held the pipe,
+  with up to 8 MiB of the output kept in memory. Such a process now gets `SIGPIPE` when it writes,
+  as it would if nothing were reading.
 - **A sandbox root that could not be opened is reported on the command's standard error.** Only a
   link in the way used to be reported. A root under a file, one the session cannot search, or one
   that hit the limit on open files was left out silently, so the command ran without the grant
