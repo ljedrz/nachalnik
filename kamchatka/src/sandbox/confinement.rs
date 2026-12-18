@@ -475,7 +475,20 @@ impl Rules {
             opened => opened,
         };
 
-        opened.ok()
+        // any other reason a root could not be held is said, as a link is: the command runs
+        // without it, and a working directory it cannot write with nothing said reads as a broken
+        // command rather than a refused grant
+        match opened {
+            Ok(held) => Some(held),
+            Err(Errno::NOENT) => None,
+            Err(why) => {
+                self.left_out.push(format!(
+                    "{}: not granted to this command, because it could not be opened: {why}",
+                    root.display()
+                ));
+                None
+            }
+        }
     }
 }
 
@@ -984,6 +997,34 @@ mod weaker {
 #[cfg(test)]
 mod asked {
     use super::*;
+
+    /// A root that is not there is left out without a word, and one that could not be opened for
+    /// any other reason is said.
+    ///
+    /// note: only a link on the way was said; a root under a file, an unsearchable directory or a
+    /// process out of descriptors was dropped silently, and the command ran without the grant.
+    #[test]
+    fn a_root_that_could_not_be_held_is_said() {
+        let dir = std::env::temp_dir().join(format!("kamchatka-hold-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a-file");
+        std::fs::write(&file, "").unwrap();
+
+        let mut rules = Rules {
+            left_out: Vec::new(),
+        };
+        assert!(rules.hold(&dir.join("not-there")).is_none());
+        assert!(rules.left_out().is_empty(), "{:?}", rules.left_out());
+
+        assert!(rules.hold(&file.join("beneath")).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(rules.left_out().len(), 1, "{:?}", rules.left_out());
+        assert!(
+            rules.left_out()[0].contains("could not be opened"),
+            "{:?}",
+            rules.left_out()
+        );
+    }
 
     /// Only a confinement that restricts something is a confinement.
     ///
