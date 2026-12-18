@@ -79,8 +79,14 @@ async fn main() -> Result<(), String> {
         },
     )
     .await?;
-    let Some(Message::Attached(attached)) = next(&mut lines).await? else {
-        return Err("the session did not answer an attach with a projection".to_owned());
+    // a session that will not take the attach - a protocol version it does not speak, say - says
+    // why, and the why is the part worth printing
+    let attached = match next(&mut lines).await? {
+        Some(Message::Attached(attached)) => attached,
+        Some(Message::Failed { about, error }) => {
+            return Err(format!("the session refused the attach ({about}): {error}"));
+        }
+        _ => return Err("the session did not answer an attach with a projection".to_owned()),
     };
     println!(
         "--- {}, {} records, {} items, ~{} tokens{} ---",
