@@ -23,17 +23,20 @@ impl App {
         match &event {
             Event::ModelDelta { .. } => {}
             Event::ToolOutput { call, tool, chunk } => {
-                let (counted, counts) = &mut self.streamed_bytes;
-                let so_far = counts.entry(call.clone()).or_default();
+                let (so_far, line) = self.streamed_bytes.entry(call.clone()).or_default();
                 *so_far += chunk.len();
                 let detail = format!("{tool}, {} bytes so far", thousands(*so_far));
                 // one line that counts up, rather than one line per chunk, and a line of its own
-                // for a call running beside it
-                let same = counted.as_ref() == Some(call);
-                match self.trace.back_mut() {
-                    Some(last) if last.name == "tool.output" && same => last.detail = detail,
-                    _ => {
-                        *counted = Some(call.clone());
+                // for a call running beside it. The line is found by its number, since another
+                // call's may have come after it; one pushed out of the trace is begun again
+                let back = line.map(|number| self.traced - number);
+                let at = back
+                    .filter(|back| *back <= self.trace.len() as u64)
+                    .map(|back| self.trace.len() - back as usize);
+                match at.and_then(|at| self.trace.get_mut(at)) {
+                    Some(counting) => counting.detail = detail,
+                    None => {
+                        *line = Some(self.traced);
                         self.trace("tool.output", detail);
                     }
                 }
@@ -241,7 +244,7 @@ impl App {
             Event::ContextReplaced { id, was, .. } => self.remember(id, super::Was::Said(was)),
             Event::ReasoningReplaced { id, was, .. } => self.remember(id, super::Was::Thought(was)),
             Event::ToolStarted { call, .. } => {
-                self.streamed_bytes.1.insert(call, 0);
+                self.streamed_bytes.insert(call, (0, None));
             }
             // note: nothing. The calls a turn asked for are on the turn's own item and are drawn
             // from it, so they arrive with the answer instead of one event later. They go when the
@@ -249,7 +252,7 @@ impl App {
             Event::ToolRequested { .. } => {}
             Event::ToolOutput { call, chunk, .. } => self.append_output(&call, &chunk),
             Event::ToolFinished { call, item, .. } => {
-                self.streamed_bytes.1.remove(&call);
+                self.streamed_bytes.remove(&call);
                 // whatever this call streamed in is dropped for the item, which holds what the
                 // model was actually given - and the line about what it cost is read off the item
                 // too, truncation included, so a resumed session says the same thing this one does.

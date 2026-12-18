@@ -711,14 +711,14 @@ pub struct App {
     /// build with no screen does not have. Every use of it is in `keys`.
     #[cfg(feature = "tui")]
     recalled: Option<String>,
-    /// How much each running call has said so far, and which call the trace's last line counts.
+    /// How much each running call has said so far, and which line of the trace counts it, by its
+    /// number in `traced`.
     ///
     /// note: per call, since calls run in parallel. One count, begun again at every start, put one
-    /// call's bytes on another's line.
-    streamed_bytes: (
-        Option<nachalnik::ToolCallId>,
-        BTreeMap<nachalnik::ToolCallId, usize>,
-    ),
+    /// call's bytes on another's line. And a line per call rather than per run of chunks: two
+    /// calls streaming side by side alternate, and a new line at every turn of theirs filled the
+    /// trace with them.
+    streamed_bytes: BTreeMap<nachalnik::ToolCallId, (usize, Option<u64>)>,
     /// Where a finished turn reports itself.
     outcomes: UnboundedSender<Outcome>,
     /// The session's record on disk, written as it goes, where one was started.
@@ -936,7 +936,7 @@ impl App {
             last_sent: None,
             #[cfg(feature = "tui")]
             recalled: None,
-            streamed_bytes: (None, BTreeMap::new()),
+            streamed_bytes: BTreeMap::new(),
             outcomes,
             recorder: None,
             previews: 0,
