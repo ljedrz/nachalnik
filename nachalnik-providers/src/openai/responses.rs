@@ -291,7 +291,7 @@ pub(super) async fn respond(
     .await?
     {
         Sent::Interrupted => Ok(interrupted()),
-        Sent::Whole(payload) => whole(payload.to_string(), streamed, &deltas),
+        Sent::Whole(payload) => read_whole(payload, streamed, &deltas),
         Sent::Streamed(Read::Events(events, stopped)) => {
             match streamed.started || streamed.status.is_some() {
                 true => Ok(answer(streamed, events, stopped)),
@@ -609,15 +609,22 @@ fn joined(parts: &Value, kind: &str) -> String {
 
 /// Reads a non-stream body as the events it would have been, or returns the error if it is not a
 /// response.
-fn whole(
-    body: String,
+fn whole(body: String, streamed: Streamed, deltas: &DeltaSink) -> Result<ModelResponse, BoxError> {
+    match serde_json::from_str::<Value>(body.trim()) {
+        Ok(response) => read_whole(response, streamed, deltas),
+        Err(_) => Err(not_a_stream(&body)),
+    }
+}
+
+/// [`whole`], for a response already read as JSON.
+fn read_whole(
+    response: Value,
     mut streamed: Streamed,
     deltas: &DeltaSink,
 ) -> Result<ModelResponse, BoxError> {
-    let response = match serde_json::from_str::<Value>(body.trim()) {
-        Ok(response) if response["output"].is_array() => response,
-        _ => return Err(not_a_stream(&body)),
-    };
+    if !response["output"].is_array() {
+        return Err(not_a_stream(&response.to_string()));
+    }
 
     for (index, item) in response["output"]
         .as_array()
