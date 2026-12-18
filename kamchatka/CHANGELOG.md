@@ -76,6 +76,9 @@ minor bump may break you.
 
 ### fixed
 
+- **A panic after a `/restart` restores the terminal once.** Each `/restart` added another copy of
+  the panic hooks that restore the terminal, so a panic popped the keyboard flags once per restart.
+  The extra pops could take flags the shell itself had set. The hooks are now installed once.
 - **A session that waits for its turn while leaving says when events went past it**, as every
   other loop does. The count was dropped, so the session's view could miss notes and earlier
   versions of items with nothing said.
