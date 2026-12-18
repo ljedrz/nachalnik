@@ -863,8 +863,7 @@ impl<'a> Client<'a> {
             }
             Event::PermissionRequested { request } => {
                 self.asking.push_back(request.clone());
-                let request = request.clone();
-                self.question(&request)?;
+                self.question(request)?;
             }
             // note: however it was decided, and by whoever. Somebody else attached to the same
             // session answering a question this client is showing is exactly the case where a
