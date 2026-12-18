@@ -172,6 +172,82 @@ async fn a_long_item_comes_back_as_a_sample_unless_the_whole_of_it_is_asked_for(
     assert!(!whole.contains("bytes not shown"), "{whole:.200}");
 }
 
+/// A turn's reasoning is sampled as its content is, unless the whole of it is asked for.
+///
+/// note: only the content went through the sample. A turn that thought for fifty thousand tokens
+/// came back whole from a `look` that had not asked for it, which is the cost `whole: false`
+/// exists to spare.
+#[tokio::test]
+async fn a_long_thought_is_sampled_like_the_rest() {
+    let thought = format!(
+        "THOUGHT-HEAD\n{}\nTHOUGHT-TAIL",
+        "pondering\n".repeat(2_000)
+    );
+    let (kernel, _provider, _anchor) = agent(one_turn(vec![
+        call("c1", "context", json!({ "action": "look", "ids": [1] })),
+        call(
+            "c2",
+            "context",
+            json!({ "action": "look", "ids": [1], "whole": true }),
+        ),
+    ]));
+
+    kernel.push(
+        ContextItem::assistant("the answer", Vec::new())
+            .with_reasoning(Some(thought.clone().into())),
+    );
+    kernel.push(ContextItem::user("go"));
+    kernel.turn().await.expect("the turn failed");
+
+    let results = answers_from(&kernel, &["context"]);
+    assert_eq!(results.len(), 2, "both calls answered");
+    let (sampled, whole) = (&results[0], &results[1]);
+    assert!(
+        sampled.contains("THOUGHT-HEAD") && sampled.contains("THOUGHT-TAIL"),
+        "{sampled:.400}"
+    );
+    assert!(
+        sampled.len() < thought.len() / 2,
+        "the reasoning came back whole: {} bytes",
+        sampled.len()
+    );
+    assert!(whole.contains(&thought), "the whole of it, when asked for");
+}
+
+/// A turn recorded as ordered blocks is sampled block by block, as a turn kept in slots is.
+#[tokio::test]
+async fn a_long_block_is_sampled_like_the_rest() {
+    let said = format!("BLOCK-HEAD\n{}\nBLOCK-TAIL", "saying it\n".repeat(2_000));
+    let (kernel, _provider, _anchor) = agent(one_turn(vec![call(
+        "c1",
+        "context",
+        json!({ "action": "look", "ids": [1] }),
+    )]));
+
+    kernel.push(ContextItem::new(
+        ContextKind::AssistantMessage {
+            tool_calls: Vec::new(),
+            reasoning: None,
+        },
+        "model",
+        "assistant",
+        Content::blocks([Block::text(Content::text(said.clone()))]),
+    ));
+    kernel.push(ContextItem::user("go"));
+    kernel.turn().await.expect("the turn failed");
+
+    let sampled = answered(&kernel);
+    assert!(
+        sampled.contains("BLOCK-HEAD") && sampled.contains("BLOCK-TAIL"),
+        "{sampled:.400}"
+    );
+    assert!(
+        sampled.len() < said.len() / 2,
+        "the block came back whole: {} bytes",
+        sampled.len()
+    );
+}
+
 /// A row says how many calls its turn made, and says nothing at all about a turn that made none.
 ///
 /// note: `[0 call(s)]` on a turn that only talked would be a figure about nothing, and a model

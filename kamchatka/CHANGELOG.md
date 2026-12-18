@@ -76,6 +76,10 @@ minor bump may break you.
 
 ### fixed
 
+- **`context look` samples a turn's reasoning and its blocks, as it does its content.** Without
+  `whole: true`, only the content and call arguments were cut to their two ends. A turn's thinking,
+  and every block of a turn recorded in order, came back whole, so one look at a long thinking turn
+  could copy tens of thousands of tokens into the context.
 - **A `shell` call dropped while its command runs stops reading the command's standard error.**
   An interrupted turn drops its calls, and the task reading standard error was not stopped with
   them. A process the command left behind could keep it reading for as long as it held the pipe,
