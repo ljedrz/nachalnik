@@ -168,6 +168,14 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   fourth line for a move inside the noise, chosen when `Change::moved` is `Some(true)` and `shown`
   is `None`, would close it, together with the bump.
 
+- **An unreadable answer is put to the subject as a blank in the attribution question.**
+  `attribution` and `conflict` fill `ATTRIBUTION`'s `{answer}` with `answer.key()` or an empty
+  string, so a subject whose answer could not be read is told "you answered ``" and asked what
+  that rests on. Every other place a missing answer is filled in writes `nothing`. It waits for the
+  same reason as the feedback line above: what a subject reads is the instrument, so a change goes
+  with a `VERSION` bump. Filling in `nothing`, or not asking the question when there is no answer,
+  together with the bump, would close it.
+
 - **A subject's `test` handle runs one copy where the experiment runs several.** `Inspect::copies`
   builds its `Ablation` without the experiment's `replicates`, so under `-r 2` or more the subject
   checks a note against one copy each side while its claims are scored against the majority of
