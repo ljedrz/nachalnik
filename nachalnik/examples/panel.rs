@@ -220,6 +220,11 @@ impl Panelist {
                     .cancel_pending_calls("the panel allows only the ballot");
                 trouble = Some("it asked for a tool the panel does not allow".to_owned());
             }
+            // after a request, every call it made named a tool that is not there; see the table on
+            // `Kernel::step`
+            State::Idle => {
+                trouble = Some("it asked only for tools the panel does not have".to_owned());
+            }
             _ => {}
         }
 
