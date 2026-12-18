@@ -331,8 +331,9 @@ fn output_of(result: CallToolResult) -> ToolOutput {
     // text runs are joined as they always were; a picture splits them
     let mut parts: Vec<Content> = Vec::with_capacity(result.content.len());
     let mut text: Vec<String> = Vec::new();
-    // by value: the result is this function's, and a picture is up to five megabytes of base64
-    // that a borrow would have to copy into the `Content` it becomes
+    // by value: the result is this function's, so text moves out of it. A picture is up to five
+    // megabytes of base64 and is still copied once, into the `Arc<str>` its `Content` holds; a
+    // borrow would cost the same copy and could not move the text
     for block in result.content {
         text.push(match block {
             ContentBlock::Text(said) => said.text,
