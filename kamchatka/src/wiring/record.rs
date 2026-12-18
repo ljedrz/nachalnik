@@ -232,10 +232,15 @@ impl Recorder {
     ) -> Result<(), String> {
         use std::io::Write as _;
 
+        // note: a line and its newline in one write. `writeln!` on an unbuffered file makes two,
+        // and a process killed between them leaves a record with no end to its line
         for record in records {
-            let line = serde_json::to_string(record)
+            let mut line = serde_json::to_vec(record)
                 .map_err(|e| format!("could not render record {}: {e}", record.seq))?;
-            writeln!(kept.file, "{line}").map_err(|e| format!("could not write the log: {e}"))?;
+            line.push(b'\n');
+            kept.file
+                .write_all(&line)
+                .map_err(|e| format!("could not write the log: {e}"))?;
             kept.written = record.seq;
             kept.records += 1;
         }
