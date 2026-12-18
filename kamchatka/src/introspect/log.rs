@@ -223,10 +223,13 @@ impl Tool for Log {
                 }
                 // as the matches are, or the total is priced from a shorter log than the part of
                 // it that matched: `whole` prints a replaced item's old text entire
-                every.push_str(&line(record, query.whole));
+                //
+                // note: rendered once for both, since this is under the lock every emit waits on
+                let rendered = line(record, query.whole);
+                every.push_str(&rendered);
                 if query.wants(record) {
                     hits += 1;
-                    matched.push(line(record, query.whole));
+                    matched.push(rendered);
                 }
             }
 
