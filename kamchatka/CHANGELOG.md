@@ -76,6 +76,8 @@ minor bump may break you.
 
 ### fixed
 
+- **`log` names the entry in `kinds` that is not a name.** A refused `kinds` list said only that
+  not every entry was one. It now quotes the entry and gives its position.
 - **`context look` samples a turn's reasoning and its blocks, as it does its content.** Without
   `whole: true`, only the content and call arguments were cut to their two ends. A turn's thinking,
   and every block of a turn recorded in order, came back whole, so one look at a long thinking turn
