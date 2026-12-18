@@ -18,6 +18,10 @@ minor bump may break you.
   The frames ran into the line after them, and a line of standard error is kept to its first
   thousand bytes, so the reason was cut off behind them. A `\r` now starts the line again, as a
   terminal shows it.
+- **A call written as text under `_unparsed`, sent beside other parameters, is refused with the
+  right reason.** The text parsed to a proper JSON object, but the answer said it was not one, and
+  asked for the call again as one JSON object. The answer now says the other parameters are what
+  stopped it, and asks for one object with the parameters at the top level.
 
 ## [0.13.0] - 2026-11-26
 
