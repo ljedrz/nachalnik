@@ -151,6 +151,11 @@ impl Selector {
                 None => Err(SelectorError(format!("unknown state `{rest}`"))),
             },
             "label" => Ok(Self::Label(rest.to_owned())),
+            // a file or a tool with no name is no item's, and matching nothing would read as a
+            // context without one rather than as the selector it is
+            "file" if rest.is_empty() => Err(SelectorError(
+                "`file:` needs a path after it, such as `file:src/main.rs`".to_owned(),
+            )),
             "file" => Ok(Self::File(rest.to_owned())),
             "tool" => {
                 let (name, which) = match rest.split_once(':') {
@@ -162,6 +167,11 @@ impl Selector {
                     }
                     None => (rest, Which::All),
                 };
+                if name.trim().is_empty() {
+                    return Err(SelectorError(
+                        "`tool:` needs a tool's name after it, such as `tool:shell`".to_owned(),
+                    ));
+                }
                 Ok(Self::Tool {
                     name: name.trim().to_owned(),
                     which,
@@ -383,6 +393,10 @@ mod tests {
             }
         );
         assert!(Selector::parse("tool:grep:oldest").is_err());
+        // a tool with no name is not one
+        for empty in ["tool:", "tool: ", "tool::latest"] {
+            assert!(Selector::parse(empty).is_err(), "{empty}");
+        }
     }
 
     #[test]
@@ -401,6 +415,7 @@ mod tests {
         );
         assert_eq!(parse("C:/tmp/x.rs"), Selector::Label("C:/tmp/x.rs".into()));
         assert!(Selector::parse("  ").is_err());
+        assert!(Selector::parse("file:").is_err());
     }
 
     /// A refusal prints the reason it carries, which is the sentence a client shows.
