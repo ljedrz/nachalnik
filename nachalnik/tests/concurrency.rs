@@ -627,6 +627,33 @@ async fn a_tool_that_panics_saying_what_a_call_needs_fails_that_call() {
     }
 }
 
+/// A call refused before anything is asked of the tool is still labelled by the operation it
+/// needs, and a tool that panics saying so is said to have panicked.
+///
+/// note: a refused call never reached `needs` as it was prepared, so the label was the first time
+/// the tool was asked, and its panic went by with no `tool.panicked`.
+#[tokio::test]
+async fn a_tool_that_panics_labelling_a_refused_call_is_said_to_have_panicked() {
+    let kernel = three_calls(false, Arc::new(RefusesAndPanics));
+
+    let end = kernel.turn().await.expect("the turn survives the tool");
+    assert!(matches!(end, State::Finished { .. }), "{end:?}");
+
+    let results = tool_results_text(&kernel);
+    assert!(
+        results.iter().any(|said| said.contains("c2 is malformed")),
+        "the call is refused: {results:?}"
+    );
+    let panicked = kernel
+        .history()
+        .iter()
+        .filter(
+            |record| matches!(&record.event, Event::ToolPanicked { call, .. } if call.0 == "c2"),
+        )
+        .count();
+    assert_eq!(panicked, 1);
+}
+
 /// Past the call ceiling nothing is asked about or run, and every call is still answered, however
 /// the calls run.
 ///
@@ -694,6 +721,38 @@ impl nachalnik::Tool for PanicsAsked {
             panic!("c2 panicked");
         }
         None
+    }
+
+    async fn invoke(
+        &self,
+        call: &nachalnik::ToolCall,
+        _output: nachalnik::OutputSink,
+    ) -> Result<nachalnik::ToolOutput, nachalnik::BoxError> {
+        Ok(nachalnik::ToolOutput::new(format!("{} ran", call.id.0)))
+    }
+}
+
+/// A tool of two operations that refuses c2 as malformed and panics saying what it needs.
+struct RefusesAndPanics;
+
+#[nachalnik::async_trait]
+impl nachalnik::Tool for RefusesAndPanics {
+    fn spec(&self) -> nachalnik::ToolSpec {
+        nachalnik::ToolSpec::new("slow", "refuses c2").with_capabilities([
+            nachalnik::Capability::of(nachalnik::Domain::Fs, "read"),
+            nachalnik::Capability::of(nachalnik::Domain::Fs, "write"),
+        ])
+    }
+
+    fn malformed(&self, call: &nachalnik::ToolCall) -> Option<String> {
+        (call.id.0 == "c2").then(|| "c2 is malformed".to_owned())
+    }
+
+    fn needs(&self, call: &nachalnik::ToolCall) -> Vec<nachalnik::Capability> {
+        if call.id.0 == "c2" {
+            panic!("c2 panicked");
+        }
+        self.spec().capabilities[..1].to_vec()
     }
 
     async fn invoke(
