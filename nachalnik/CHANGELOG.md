@@ -36,6 +36,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`file:` and `tool:` selectors with nothing after them are refused.** They parsed to a selector
+  that matched no item, so a typo looked like a context with no such item. Like an unknown `kind:`
+  or `state:`, they now fail with a sentence saying what goes after the colon.
 - **A tool that panics while a refused call's result is labelled gets a `tool.panicked` record.**
   When a tool with several operations refuses a call as unreadable or malformed, the kernel asks
   the tool's `needs` which operation to put in the result's label. A panic there was silently
