@@ -321,7 +321,14 @@ pub(super) fn fold(body: &str, room: usize) -> Vec<String> {
 /// two-cell box, the ellipsis wins: a box this narrow can say something was cut or one character of
 /// what, and a reader can act on the first.
 pub(super) fn clip(text: &str, width: usize) -> String {
-    if columns(text) <= width {
+    // note: measured only as far as the width, so a line of a megabyte costs what a short one does.
+    // Text can fit only if nothing past that prefix takes a column, which the first visible
+    // grapheme after it settles; what is left is then short enough to measure whole
+    let reached = prefix_within(text, width);
+    let past = text[reached..]
+        .graphemes(true)
+        .all(|grapheme| columns(grapheme) == 0);
+    if past && columns(text) <= width {
         return text.to_owned();
     }
     if width == 0 {
@@ -389,6 +396,10 @@ mod tests {
         // and nothing changes for text a cell wide
         assert_eq!(clip("hello", 4), "hel…");
         assert_eq!(clip("hi", 5), "hi");
+        // text exactly the width fits, and so does any that only adds what takes no column
+        assert_eq!(clip("hello", 5), "hello");
+        assert_eq!(clip("hello\u{200b}", 5), "hello\u{200b}");
+        assert_eq!(clip("hello\u{200b}!", 5), "hell…");
     }
 
     /// A padded cell is as many columns as it was asked for, whatever is in it.
