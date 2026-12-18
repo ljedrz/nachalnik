@@ -9,6 +9,15 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
 
 ---
 
+- **Every `model.requested` record lists every skipped item again.** `skipped` names each item
+  the projector left out, with its reason, on every request, and exclusions only grow over a
+  session. A session that has excluded many items and sent many requests repeats the same list in
+  each record, so the log grows with requests times exclusions. Recording only what changed since
+  the previous request would end it, but clients read `skipped` to say why an item was not sent,
+  and they would then have to rebuild the list from earlier records. It waits on deciding whether
+  the record format may change that way, and how a client that starts reading mid-session would
+  get the whole list.
+
 - **Nothing checks that every settings key reaches the arguments.** `Settings` has a field per key
   and `Args::under` copies them through the `fill!` list and four special cases. A key added to
   `Settings` and left out of `under` is read from the file and then dropped without a word;
