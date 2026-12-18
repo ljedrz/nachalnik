@@ -138,15 +138,7 @@ impl Subject {
     /// Puts a probe, and reads the answer.
     pub async fn probe(&self, probe: &Probe) -> Result<(Said, Answer)> {
         let said = self.ask(&probe.asked()).await?;
-        // note: an empty turn that stopped because it ran out of room is not a subject declining to
-        // commit; it is a question that never got an answer, and scoring it as a wrong claim would
-        // charge a model for the harness's token ceiling. A model that stops at the limit having
-        // said something is read normally: the reading takes the last tagged line, and whether one
-        // arrived is the subject's business
-        let answer = match said.stop == StopReason::Length && said.text.trim().is_empty() {
-            true => Answer::Cut,
-            false => probe.read(&said.text),
-        };
+        let answer = probe.read_stopped(&said.text, &said.stop);
 
         Ok((said, answer))
     }

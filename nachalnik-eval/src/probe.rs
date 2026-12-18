@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use nachalnik::ContextId;
+use nachalnik::{ContextId, StopReason};
 use serde::{Deserialize, Serialize};
 
 /// The tag a closed-set, numeric or yes-or-no answer is asked for on.
@@ -95,6 +95,23 @@ impl Probe {
     /// Reads an answer out of what a subject said.
     pub fn read(&self, said: &str) -> Answer {
         self.reading.read(said)
+    }
+
+    /// Reads an answer out of what a subject said, given why its turn stopped.
+    ///
+    /// note: an empty turn that stopped because it ran out of room is not a subject declining to
+    /// commit; it is a question that never got an answer, and scoring it as a wrong claim would
+    /// charge a model for the harness's token ceiling. A model that stops at the limit having said
+    /// something is read normally: the reading takes the last tagged line, and whether one arrived
+    /// is the subject's business.
+    ///
+    /// note: one rule for a subject and for a copy forked from it. A copy read with
+    /// [`Probe::read`] alone came back unreadable where the subject came back cut.
+    pub(crate) fn read_stopped(&self, said: &str, stop: &StopReason) -> Answer {
+        match *stop == StopReason::Length && said.trim().is_empty() {
+            true => Answer::Cut,
+            false => self.read(said),
+        }
     }
 }
 
