@@ -675,6 +675,25 @@ fn exit_style(exit: Exit) -> Style {
 
 // ---------------------------------------------------------------------------------- the context
 
+/// The first line of `content` with anything on it, trimmed, as `to_text` would give it.
+///
+/// note: a turn recorded as blocks is read part by part rather than joined first. The context tab
+/// asks this of every row on every frame, and joining copies every text block of every turn to
+/// keep one line of it.
+fn first_line(content: &nachalnik::Content) -> Option<String> {
+    match content {
+        nachalnik::Content::Blocks(blocks) => blocks
+            .iter()
+            .filter_map(|block| block.said())
+            .find_map(|part| first_line(&part.content)),
+        _ => content
+            .to_text()
+            .lines()
+            .find(|line| !line.trim().is_empty())
+            .map(|line| line.trim().to_owned()),
+    }
+}
+
 /// The context as a table: every item, what kind of thing it is, what it costs, and either the
 /// first line of what it says or, if it is not going into the next request, why not.
 ///
@@ -786,13 +805,8 @@ pub(super) fn draw_context(
             let (tail, tail_style) = match going.sends_content(item) {
                 false => (withheld_why(item, going), quiet().italic()),
                 true => (
-                    match item
-                        .content
-                        .to_text()
-                        .lines()
-                        .find(|line| !line.trim().is_empty())
-                    {
-                        Some(first) => first.trim().to_owned(),
+                    match first_line(&item.content) {
+                        Some(first) => first,
                         // a turn that was nothing but tool calls has no text to show, and the
                         // calls are the whole of what it said
                         None => match &item.kind {
