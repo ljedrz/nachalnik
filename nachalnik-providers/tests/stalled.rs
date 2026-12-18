@@ -1083,3 +1083,51 @@ async fn a_stop_after_the_server_finished_does_not_unfinish_the_turn() {
     );
     assert_eq!(response.stop, nachalnik::StopReason::EndTurn);
 }
+
+/// A stream that breaks off mid-answer is said to have, with what the transport said was wrong.
+///
+/// note: the transport's own words for a body cut short are only `error decoding response body`;
+/// the cause beneath them is what says the connection closed. The notice used to stop at the first.
+#[cfg(feature = "openai")]
+#[tokio::test]
+async fn a_stream_cut_off_mid_answer_says_why() {
+    use tokio::io::AsyncWriteExt as _;
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+    let address = listener.local_addr().expect("its own address");
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.expect("the request");
+        let mut discard = [0u8; 16384];
+        let _ = socket.read(&mut discard).await;
+        let event = "data: {\"choices\":[{\"delta\":{\"content\":\"half\"}}]}\n\n";
+        let _ = socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\
+                     Transfer-Encoding: chunked\r\n\r\n{:x}\r\n{event}\r\n",
+                    event.len()
+                )
+                .as_bytes(),
+            )
+            .await;
+        let _ = socket.flush().await;
+        // and the connection closes with the body unfinished
+    });
+
+    let provider = Arc::new(nachalnik_providers::OpenAiCompatible::new(
+        "broken",
+        format!("http://{address}"),
+        "no key needed",
+    ));
+    let kernel = Kernel::new(Config::default());
+    kernel.set_provider(provider.clone());
+    kernel.push(ContextItem::user("say it"));
+
+    kernel.turn().await.expect("what arrived is kept");
+    let notice = provider.take_notice().expect("a cut-off answer is news");
+    assert!(notice.contains("cut off mid-answer"), "{notice}");
+    assert!(
+        notice.contains("error reading a body from connection"),
+        "the cause is said: {notice}"
+    );
+}
