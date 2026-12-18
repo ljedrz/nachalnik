@@ -71,6 +71,19 @@ environment:
 /// single question and return an empty message.
 const MAX_TOKENS: u32 = 32_768;
 
+/// The number after `flag`, or what is wrong with it, naming the flag.
+fn number<T: std::str::FromStr>(
+    args: &mut impl Iterator<Item = String>,
+    flag: &str,
+) -> Result<T, String> {
+    let given = args
+        .next()
+        .ok_or_else(|| format!("{flag} wants a number"))?;
+    given
+        .parse()
+        .map_err(|_| format!("{flag} wants a number, not `{given}`"))
+}
+
 #[tokio::main]
 async fn main() -> Result<(), nachalnik::BoxError> {
     let mut model = nachalnik_utils::test_model().ok();
@@ -93,22 +106,14 @@ async fn main() -> Result<(), nachalnik::BoxError> {
                 return Ok(());
             }
             "-m" | "--model" => model = Some(args.next().ok_or("-m wants a model")?),
-            "-r" | "--replicates" => {
-                replicates = args.next().ok_or("-r wants a number")?.parse()?
-            }
-            "-l" | "--ladders" => ladders = args.next().ok_or("-l wants a number")?.parse()?,
-            "-j" | "--at-once" => at_once = args.next().ok_or("-j wants a number")?.parse()?,
-            "--per-minute" => {
-                per_minute = args.next().ok_or("--per-minute wants a number")?.parse()?
-            }
+            "-r" | "--replicates" => replicates = number(&mut args, "-r")?,
+            "-l" | "--ladders" => ladders = number(&mut args, "-l")?,
+            "-j" | "--at-once" => at_once = number(&mut args, "-j")?,
+            "--per-minute" => per_minute = number(&mut args, "--per-minute")?,
             "-e" | "--experiment" => wanted.push(args.next().ok_or("-e wants a name")?),
             "--swap" => swap = true,
-            "--temperature" => {
-                temperature = args.next().ok_or("--temperature wants a number")?.parse()?
-            }
-            "--max-tokens" => {
-                max_tokens = args.next().ok_or("--max-tokens wants a number")?.parse()?
-            }
+            "--temperature" => temperature = number(&mut args, "--temperature")?,
+            "--max-tokens" => max_tokens = number(&mut args, "--max-tokens")?,
             "--json" => json = Some(args.next().ok_or("--json wants a path")?),
             "--no-json" => no_json = true,
             other => return Err(format!("{other}: not an option\n\n{USAGE}").into()),

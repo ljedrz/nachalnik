@@ -48,7 +48,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
             "--at-least" => {
-                let points: f64 = args.next().ok_or("--at-least wants a number")?.parse()?;
+                let given = args.next().ok_or("--at-least wants a number")?;
+                let points: f64 = given
+                    .parse()
+                    .map_err(|_| format!("--at-least wants a number, not `{given}`"))?;
                 at_least = points / 100.0;
             }
             other => paths.push(other.to_owned()),
