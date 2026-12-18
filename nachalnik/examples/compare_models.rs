@@ -433,7 +433,10 @@ async fn main() -> Result<(), BoxError> {
             .iter()
             .map(|c| selector.matches(&c.kernel.items()).len())
             .sum();
-        let records: usize = contenders.iter().map(|c| c.kernel.history().len()).sum();
+        let records: usize = contenders
+            .iter()
+            .map(|c| c.kernel.with_history(|log| log.len()))
+            .sum();
         println!(
             "\n{turns} answers across {} sessions, {records} events recorded",
             models.len()

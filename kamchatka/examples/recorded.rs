@@ -241,11 +241,10 @@ fn write(
          {} requests\n- ended at ~{} tokens of {budget}\n\n---\n\n",
         kernel.model_info().map(|i| i.model).unwrap_or_default(),
         took.as_secs_f64(),
-        kernel
-            .history()
-            .iter()
+        kernel.with_history(|log| log
+            .records()
             .filter(|r| matches!(r.event, Event::ModelRequested { .. }))
-            .count(),
+            .count()),
         kernel.budget().used(),
     ));
 
@@ -324,7 +323,7 @@ fn write(
         "wrote {}/session.md ({} items, {} events)",
         out.display(),
         kernel.items().len(),
-        kernel.history().len()
+        kernel.with_history(|log| log.len())
     );
 
     Ok(())
