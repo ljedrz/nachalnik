@@ -473,6 +473,41 @@ async fn two_servers_under_one_name_are_refused() {
     assert!(left.is_empty(), "{left:?}");
 }
 
+/// Servers are started at once, so a run with several waits for the slowest rather than for all
+/// of them in turn.
+///
+/// note: the first `npx -y` of a server can take minutes to download, and each one more was
+/// another wait of that length before the session began.
+#[tokio::test]
+async fn servers_are_started_together_rather_than_in_turn() {
+    let spec = spec!();
+    let command = spec.trim_start_matches("py=");
+    let wired = wire(Setup {
+        tools: Some(Vec::new()),
+        compact: None,
+        ..Default::default()
+    });
+
+    let began = std::time::Instant::now();
+    let servers = kamchatka::mcp::attach(
+        &wired.app.kernel,
+        &wired.app.policy,
+        &[
+            format!("a={command} --only hang --slow 2"),
+            format!("b={command} --only add --slow 2"),
+        ],
+    )
+    .await
+    .unwrap();
+    let took = began.elapsed();
+
+    assert_eq!(servers.len(), 2);
+    assert!(
+        took < std::time::Duration::from_millis(3500),
+        "two servers that each take two seconds took {took:?}"
+    );
+}
+
 /// A server named with no command is refused with the spec that named it, so one among several can
 /// be found.
 #[tokio::test]

@@ -70,32 +70,24 @@ pub async fn attach_within(
         }
     }
 
-    for spec in specs {
-        let (name, line) = named(spec);
-        let mut words = line.split_whitespace();
-        let program = words.next().ok_or_else(|| {
-            format!("`{spec}` names no command to run, which an MCP server needs")
-        })?;
+    // note: all at once, because a server's start is mostly waiting - for its handshake, and for
+    // the first `npx -y` to download its package, which can take minutes - and in turn a run with
+    // several waited for the sum. The first to fail ends the rest, which drops their children, so
+    // an `Err` still leaves nothing running. What each offers is checked below, in the order
+    // given, so which of two clashing servers is refused does not depend on which answered first
+    let mut starting = tokio::task::JoinSet::new();
+    for (at, spec) in specs.iter().enumerate() {
+        let spec = spec.clone();
+        starting.spawn(async move { (at, start(&spec, within).await) });
+    }
+    let mut started: Vec<Option<Started>> = specs.iter().map(|_| None).collect();
+    while let Some(joined) = starting.join_next().await {
+        let (at, result) = joined.unwrap_or_else(|e| std::panic::resume_unwind(e.into_panic()));
+        started[at] = Some(result?);
+    }
 
-        let mut command = tokio::process::Command::new(program);
-        command.args(words);
-
-        // note: told apart by what failed because both arrive as `Error::Connect` and only the
-        // spawn fails with an I/O error. A program that is not there never reached a handshake, and
-        // saying it did not answer one sends somebody looking at the server
-        let mut server = Server::spawn(name, command).await.map_err(|e| match &e {
-            nachalnik_mcp::Error::Connect(why) if why.is::<std::io::Error>() => {
-                format!("`{line}` could not be started: {why}")
-            }
-            _ => format!("`{line}` did not answer the handshake: {e}"),
-        })?;
-        if let Some(within) = within {
-            server = server.answering_within(within);
-        }
-        let tools = server
-            .tools()
-            .await
-            .map_err(|e| format!("`{line}` would not list its tools: {e}"))?;
+    for (spec, (server, tools)) in specs.iter().zip(started.into_iter().flatten()) {
+        let (_, line) = named(spec);
         // note: refused rather than let stand, as a failed handshake is. Two names can still put
         // two tools under one identifier - `a` offering `b__c` and `a__b` offering `c`, or two long
         // ones cut short to fit - and installing the second would quietly take the first one's
@@ -131,6 +123,39 @@ pub async fn attach_within(
     }
 
     Ok(servers)
+}
+
+/// A server that has answered its handshake, and the tools it listed.
+type Started = (Server, Vec<Arc<dyn Tool>>);
+
+/// Spawns the server `spec` names, handshakes and lists its tools.
+async fn start(spec: &str, within: Option<std::time::Duration>) -> Result<Started, String> {
+    let (name, line) = named(spec);
+    let mut words = line.split_whitespace();
+    let program = words
+        .next()
+        .ok_or_else(|| format!("`{spec}` names no command to run, which an MCP server needs"))?;
+
+    let mut command = tokio::process::Command::new(program);
+    command.args(words);
+
+    // note: told apart by what failed because both arrive as `Error::Connect` and only the
+    // spawn fails with an I/O error. A program that is not there never reached a handshake, and
+    // saying it did not answer one sends somebody looking at the server
+    let mut server = Server::spawn(name, command).await.map_err(|e| match &e {
+        nachalnik_mcp::Error::Connect(why) if why.is::<std::io::Error>() => {
+            format!("`{line}` could not be started: {why}")
+        }
+        _ => format!("`{line}` did not answer the handshake: {e}"),
+    })?;
+    if let Some(within) = within {
+        server = server.answering_within(within);
+    }
+    let tools = server
+        .tools()
+        .await
+        .map_err(|e| format!("`{line}` would not list its tools: {e}"))?;
+    Ok((server, tools))
 }
 
 /// Installs the tools of running servers into another kernel, as `/restart` does, and returns a
