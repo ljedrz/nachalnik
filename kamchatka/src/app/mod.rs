@@ -1203,6 +1203,21 @@ impl App {
         );
     }
 
+    /// Says that `missed` events went past before this session's view of itself could take them
+    /// in.
+    ///
+    /// note: said rather than recovered. The events keep `App` up to date, and the session log
+    /// keeps everything, so what is lost is only this view's account of them.
+    pub(crate) fn missed(&mut self, missed: u64) {
+        self.say(
+            Speaker::Note,
+            format!(
+                "{missed} events went by too fast for this session's own view of itself; the \
+                 records have them all"
+            ),
+        );
+    }
+
     /// The whole of [`App::wait_for_turn`] but the parting.
     async fn waited_for_turn(
         &mut self,
@@ -1230,9 +1245,14 @@ impl App {
                 biased;
                 Some(outcome) = finished.recv() => {
                     // the turn's last events are queued behind its outcome, as in every loop
-                    for event in queued(events).flatten() {
-                        heard(&event);
-                        self.on_event(event);
+                    for event in queued(events) {
+                        match event {
+                            Ok(event) => {
+                                heard(&event);
+                                self.on_event(event);
+                            }
+                            Err(missed) => self.missed(missed),
+                        }
                     }
                     // a command coming back is not the turn ending, and the turn is still waited for
                     if let Outcome::Returned(_) = outcome {
@@ -1265,7 +1285,7 @@ impl App {
                         self.on_event(event);
                     }
                     // the log has what went by; what is waited for here is the outcome
-                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Lagged(missed)) => self.missed(missed),
                     Err(RecvError::Closed) => return None,
                 },
             }

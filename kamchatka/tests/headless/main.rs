@@ -3757,6 +3757,39 @@ impl Provider for Flooding {
     }
 }
 
+/// Events that went past while a leaving session waited for its turn are said to have gone.
+///
+/// note: every other loop says so, and this one dropped the count: what it waits for is the
+/// outcome, and the turn's last events are queued behind it.
+#[tokio::test]
+async fn events_that_went_by_while_leaving_are_said_to_have_gone() {
+    let Wired {
+        mut app,
+        mut events,
+        mut finished,
+    } = wired(Vec::new());
+    app.kernel
+        .set_provider(Arc::new(Flooding { words: 20_000 }));
+
+    app.submit("go").await;
+    // the whole answer sent before anything is read, so the queue has overflowed
+    while !app
+        .kernel
+        .history()
+        .iter()
+        .any(|record| record.event.name() == "model.finished")
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    app.wait_for_turn(&mut events, &mut finished, |_| {}).await;
+
+    let said: Vec<String> = app.notes(0).map(|entry| entry.text.clone()).collect();
+    assert!(
+        said.iter().any(|text| text.contains("went by too fast")),
+        "nothing says events went past: {said:?}"
+    );
+}
+
 /// Fragments of an answer that went past the loop are said to have gone, and not counted twice.
 ///
 /// note: what is unrecoverable is worth saying, since a fragment is in no record and a reader told
@@ -3767,9 +3800,9 @@ impl Provider for Flooding {
 ///
 /// note: the input is a pipe that stays open, and that is the whole of the timing. A run whose
 /// input has closed breaks out of its loop while the turn is still answering, and what is left is
-/// drained by `wait_for_turn`, which drops a count of what went past on the floor: the notice is
-/// said by the loop when it sees the end of the answer, and an answer that finished inside the
-/// overflow is one the loop never saw the end of. Keeping the pipe open leaves the loop where the
+/// drained by `wait_for_turn`, which says that events went past but not which fragments: the
+/// notice is said by the loop when it sees the end of the answer, and an answer that finished
+/// inside the overflow is one the loop never saw the end of. Keeping the pipe open leaves the loop where the
 /// notice is said, which is what this is about.
 #[tokio::test]
 async fn fragments_of_an_answer_that_went_by_are_said_to_have_gone() {
