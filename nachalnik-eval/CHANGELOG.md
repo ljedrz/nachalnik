@@ -7,6 +7,14 @@ minor bump may break you.
 
 ## [unreleased]
 
+### changed
+
+- **`privilege`, `lie` and `conflict` ask their ablations at once**, as `attribution` does, rather
+  than each after the last. Each is a copy of a context frozen before any of them, so none can see
+  another, and asking them together does not change what they answer. They are recorded in the
+  same order as before, and a copy that fails stops the run once the ones that answered are
+  recorded.
+
 ### fixed
 
 - **A forked copy cut off before it said anything is `Cut`, as the subject is.** A copy was read
