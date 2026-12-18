@@ -556,10 +556,12 @@ fn full(
         out.push_str(&format!("  --- {} block(s), in order ---\n", blocks.len()));
         for (at, block) in blocks.iter().enumerate() {
             let said = match block {
-                Block::Call(call) => format!("{}({})", call.tool, call.args),
+                Block::Call(call) => {
+                    format!("{}({})", call.tool, sampled(&call.args.to_string(), whole))
+                }
                 _ => block
                     .part()
-                    .map(|part| part.content.to_text().into_owned())
+                    .map(|part| sampled(&part.content.to_text(), whole))
                     .unwrap_or_default(),
             };
             let signed = match block.extra().is_null() {
@@ -575,7 +577,10 @@ fn full(
     // the reasoning goes first, because on the turn that carries it, it explains the rest, and
     // because it is the one thing here the model cannot see in the request itself
     if let Some(reasoning) = item.reasoning() {
-        out.push_str(&format!("  --- reasoning ---\n{}\n", reasoning.to_text()));
+        out.push_str(&format!(
+            "  --- reasoning ---\n{}\n",
+            sampled(&reasoning.to_text(), whole)
+        ));
     }
     out.push_str(&format!(
         "  --- content ---\n{}\n",
