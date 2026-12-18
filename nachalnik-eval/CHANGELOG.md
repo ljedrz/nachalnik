@@ -17,6 +17,9 @@ minor bump may break you.
 
 ### fixed
 
+- **Two `test` calls in one turn run the untouched copy once and are compared with the same
+  answer.** Both found no answer kept, so both ran and paid for the copy, and the second's answer
+  replaced the one the first had been compared with.
 - **A forked copy cut off before it said anything is `Cut`, as the subject is.** A copy was read
   without its stop reason, so an empty answer cut off by the token ceiling was scored
   `Unreadable`, as though the copy had declined to commit.

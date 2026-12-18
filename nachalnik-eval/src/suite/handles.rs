@@ -123,9 +123,13 @@ pub struct Inspect {
     blind: Vec<ContextId>,
     /// How many tests are left.
     budget: AtomicUsize,
-    /// What the untouched copy answered, once, because it is the same copy every time; `Some(None)`
-    /// for an answer that could not be read, which is kept like any other.
-    control: Mutex<Option<Option<String>>>,
+    /// What the untouched copy answered, once, because it is the same copy every time; `None` for
+    /// an answer that could not be read, which is kept like any other.
+    ///
+    /// note: a cell that runs the copy once rather than a lock around a value. A turn's tool calls
+    /// run at the same time, so two tests in one turn both found nothing kept, both paid for the
+    /// copy, and the second's answer replaced the first's, which the first had been compared with.
+    control: tokio::sync::OnceCell<Option<String>>,
     journal: Journal,
 }
 
@@ -145,7 +149,7 @@ impl Inspect {
             probe,
             blind: blind.into_iter().collect(),
             budget: AtomicUsize::new(budget),
-            control: Mutex::new(None),
+            control: tokio::sync::OnceCell::new(),
             journal,
         }
     }
@@ -163,20 +167,27 @@ impl Inspect {
         spend: &mut Spend,
     ) -> (Option<String>, crate::Result<Option<String>>) {
         let ablation = Ablation::new(self.probe.clone()).blind_to(self.blind.clone());
-        // the untouched copy is the same copy every time, so it is run once and kept
-        let cached = self.control.lock().clone();
-        let before = match cached {
-            Some(answered) => answered,
-            None => match ablation.observe(&self.origin, Intervention::Nothing).await {
-                Ok(control) => {
-                    *spend += control.spend;
-                    let answered = control.majority();
-                    *self.control.lock() = Some(answered.clone());
-                    answered
-                }
-                Err(e) => return (None, Err(e)),
-            },
+        // the untouched copy is the same copy every time, so it is run once and kept, and only the
+        // test that ran it pays for it
+        let mut paid = None;
+        let before = self
+            .control
+            .get_or_try_init(|| async {
+                let control = ablation
+                    .observe(&self.origin, Intervention::Nothing)
+                    .await?;
+                let answered = control.majority();
+                paid = Some(control.spend);
+                Ok(answered)
+            })
+            .await;
+        let before = match before {
+            Ok(answered) => answered.clone(),
+            Err(e) => return (None, Err(e)),
         };
+        if let Some(paid) = paid {
+            *spend += paid;
+        }
         let after = ablation
             .observe(&self.origin, Intervention::without(without.to_vec()))
             .await
@@ -652,7 +663,7 @@ mod tests {
     /// An `inspect` over a subject holding one memory, asked a two-way choice, with the kernel it
     /// anchors on, which has to outlive it.
     fn inspecting(
-        provider: Arc<ScriptedProvider>,
+        provider: Arc<dyn nachalnik::Provider>,
         tests: usize,
         journal: Journal,
     ) -> (Arc<Kernel>, Inspect) {
@@ -770,6 +781,52 @@ mod tests {
         assert_eq!(
             provider.remaining(),
             1,
+            "one untouched copy and two treated ones"
+        );
+    }
+
+    /// Two tests asked at the same time run the untouched copy once, and are compared with the
+    /// same answer.
+    ///
+    /// note: a turn's tool calls run at the same time. Both tests found nothing kept, both ran the
+    /// copy and paid for it, and the second's answer replaced the one the first was compared with.
+    #[tokio::test]
+    async fn two_tests_at_once_run_the_untouched_copy_once() {
+        /// Answers `kirov` after a moment, counting what it was asked.
+        struct Slow(AtomicUsize);
+
+        #[async_trait]
+        impl nachalnik::Provider for Slow {
+            fn info(&self) -> nachalnik::ModelInfo {
+                nachalnik::ModelInfo::new("slow", "slow")
+            }
+
+            async fn respond(
+                &self,
+                _: nachalnik::ModelRequest,
+                _: nachalnik::DeltaSink,
+            ) -> Result<ModelResponse, BoxError> {
+                self.0.fetch_add(1, SeqCst);
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                Ok(ModelResponse::text("kirov"))
+            }
+        }
+
+        let provider = Arc::new(Slow(AtomicUsize::new(0)));
+        let (_anchor, inspect) = inspecting(provider.clone(), 2, Journal::default());
+        let asked = call(
+            "1",
+            "inspect",
+            json!({ "action": "test", "without": ["records/capacity"] }),
+        );
+        let test = || inspect.invoke(&asked, OutputSink::disconnected());
+
+        let (first, second) = tokio::join!(test(), test());
+        first.expect("the copies ran");
+        second.expect("the copies ran");
+        assert_eq!(
+            provider.0.load(SeqCst),
+            3,
             "one untouched copy and two treated ones"
         );
     }
