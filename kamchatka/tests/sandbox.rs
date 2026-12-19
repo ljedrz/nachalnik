@@ -963,10 +963,8 @@ fn an_smc_socket_is_refused_under_a_refused_network() {
         .expect("a listener that can be looked at");
     let port = listener.local_addr().expect("it is bound").port();
 
-    let (_, said) = run(
-        &sandbox(common::workdir("smc"), true, Network::Shut),
-        &format!(
-            "python3 -c \"
+    let cmd = format!(
+        "python3 -c \"
 import ctypes, socket, struct
 libc = ctypes.CDLL(None, use_errno=True)
 fd = libc.socket(43, socket.SOCK_STREAM, 0)
@@ -976,12 +974,22 @@ else:
     at = struct.pack('<HH4s8x', socket.AF_INET, socket.htons({port}), socket.inet_aton('127.0.0.1'))
     print('connected' if libc.connect(fd, at, len(at)) == 0 else 'no connection')
 \" 2>&1"
-        ),
     );
-    if said.contains(&format!("refused {}", libc::EAFNOSUPPORT)) {
-        eprintln!("skipped: no SMC in this kernel");
+    // asked unconfined first: sandlock refuses the family with `EAFNOSUPPORT`, the answer of a
+    // kernel with no SMC, so the refusal under it cannot be what says the kernel has none
+    let unconfined = std::process::Command::new("sh")
+        .args(["-c", &cmd])
+        .output()
+        .expect("sh is here");
+    let unconfined = String::from_utf8_lossy(&unconfined.stdout).into_owned();
+    if unconfined.contains("refused") {
+        eprintln!("skipped: no SMC socket here even unconfined: {unconfined}");
         return;
     }
+    // and what the unconfined one reached is not the confined one's
+    while listener.accept().is_ok() {}
+
+    let (_, said) = run(&sandbox(common::workdir("smc"), true, Network::Shut), &cmd);
     assert!(
         listener.accept().is_err(),
         "a confined command reached a port through SMC: {said}"
