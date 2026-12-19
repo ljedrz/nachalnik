@@ -945,8 +945,15 @@ fn a_counter_that_only_counts_disowns_nothing() {
     let kernel = kernel();
     kernel.set_counter(Arc::new(Chars));
     let item = kernel.push(ContextItem::user("what is on the screen?"));
+    // and a picture, which is what a counter that knows only bytes abstains on: one that only
+    // counts has said what it is worth, whatever that is
+    let picture = kernel.push(ContextItem::user(Content::blob(
+        "image/png",
+        "A".repeat(4_000),
+    )));
 
     assert_eq!(kernel.item(item).unwrap().uncounted, 0);
+    assert_eq!(kernel.item(picture).unwrap().uncounted, 0);
     assert!(kernel.budget().fully_counted());
 }
 
