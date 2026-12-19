@@ -199,6 +199,12 @@ async fn a_call_that_moved_money_and_never_answered_is_findable_afterwards() {
     );
 }
 
+/// The same call replayed against the ledger charges once.
+///
+/// note: this is the application's half, the fixture's own contract, and it reaches no line of
+/// the kernel. The kernel's half, that the key is still the call's own after a snapshot, is
+/// `a_call_that_moved_money_and_never_answered_is_findable_afterwards`; the two together are what
+/// makes a retry after a resume safe.
 #[tokio::test]
 async fn the_same_call_replayed_against_the_ledger_does_not_charge_twice() {
     let ledger = Arc::new(Ledger::default());
@@ -208,8 +214,7 @@ async fn the_same_call_replayed_against_the_ledger_does_not_charge_twice() {
     };
 
     // the crash happened after the money moved, so a resumed run that decides to retry sends the
-    // same key again. The guarantee that this is safe is the ledger's, not the kernel's - the
-    // kernel's half is that the key is still the same after a snapshot
+    // same key again. The guarantee that this is safe is the ledger's, not the kernel's
     for _ in 0..3 {
         let _ = tool
             .invoke(
