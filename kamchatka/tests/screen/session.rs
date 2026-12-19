@@ -1497,3 +1497,45 @@ async fn a_load_mid_turn_is_refused() {
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A save whose snapshot cannot be put in place says the log went and the snapshot did not, and
+/// leaves no half-written file beside them.
+///
+/// note: the second of the two renames, after the log is already in place. A directory where the
+/// snapshot goes is what makes it fail here, and it is the one failure that leaves a log without
+/// its snapshot, so the sentence has to say which went.
+#[tokio::test]
+async fn a_save_whose_snapshot_cannot_go_in_says_the_log_did() {
+    let dir = common::scratch("save-second-rename");
+    std::fs::create_dir_all(dir.join("held.json").join("inside")).expect("a directory");
+    let mut harness = Harness::new([]);
+    harness.app.kernel.push(ContextItem::user("remember 4817"));
+
+    harness
+        .send(&format!("/save {}", dir.join("held").display()))
+        .await;
+
+    let screen = harness.flat();
+    assert!(
+        screen.contains("held.jsonl, and could not write")
+            && screen.contains("held.json beside it"),
+        "{screen}"
+    );
+    let mut left: Vec<String> = std::fs::read_dir(&dir)
+        .expect("the directory")
+        .map(|entry| {
+            entry
+                .expect("an entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        ["held.json", "held.jsonl"],
+        "nothing half-written is left"
+    );
+    assert!(dir.join("held.json").is_dir(), "the directory is untouched");
+}
