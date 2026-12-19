@@ -1598,11 +1598,8 @@ async fn clearing_the_notices_is_said_to_the_client() {
     })
     .await;
 
-    let heard = one.until(|m| matches!(m, Message::Cleared)).await;
-    assert!(
-        heard.iter().any(|m| matches!(m, Message::Cleared)),
-        "the client was not told the lines went: {heard:?}"
-    );
+    // the wait is the check: it returns on `Cleared` and on nothing else, and fails when none came
+    one.until(|m| matches!(m, Message::Cleared)).await;
 
     one.send(Command::Submit {
         line: "/quit".to_owned(),
