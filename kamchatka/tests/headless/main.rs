@@ -122,6 +122,62 @@ fn a_session_can_send_only_the_turn_in_progress_back_with_its_thinking() {
     assert_eq!(projector(false, true), projector(true, true));
 }
 
+/// A note the model wrote goes out headed as its own, and nothing else does.
+///
+/// note: a note is a reference, and a reference reaches the model as a message from the user. A
+/// model that read its own pinned note there decided, turn after turn, that the person was echoing
+/// the note back to it.
+#[test]
+fn the_models_own_note_reaches_it_marked_as_its_own() {
+    let wired = wired(Vec::new());
+    let kernel = &wired.app.kernel;
+    let note = kernel.push(ContextItem::new(
+        ContextKind::Reference,
+        "agent",
+        "finding",
+        "the parser is in src/parse.rs",
+    ));
+    let file = kernel.push(ContextItem::file("src/parse.rs", "fn parse() {}"));
+    let elided = kernel.push(ContextItem::new(
+        ContextKind::Reference,
+        "agent",
+        "stale",
+        "an old finding",
+    ));
+    kernel.set_state(
+        [elided],
+        nachalnik::ContextState::Elided,
+        Some("superseded".into()),
+    );
+
+    let projection = kernel.project();
+    let said = |id| {
+        let at = projection.included.iter().position(|it| *it == id).unwrap();
+        projection.messages[at]
+            .content
+            .as_ref()
+            .unwrap()
+            .to_text()
+            .into_owned()
+    };
+    assert_eq!(
+        said(note),
+        "[a note you wrote with the `context` tool, not a message from the person you are working \
+         with]\nfinding:\nthe parser is in src/parse.rs"
+    );
+    assert_eq!(said(file), "src/parse.rs:\nfn parse() {}");
+    assert_eq!(said(elided), "stale:\n[... superseded ...]");
+    // the heading is no switch of the provider's, so the trace still names its projector
+    assert!(
+        kernel
+            .projector()
+            .name()
+            .starts_with("nachalnik::projection::LinearProjector"),
+        "{}",
+        kernel.projector().name()
+    );
+}
+
 /// The same, with a ceiling on what the provider may charge before the session stops.
 fn capped(script: Vec<ModelResponse>, spend: Option<u64>) -> Wired {
     let wired = Setup {

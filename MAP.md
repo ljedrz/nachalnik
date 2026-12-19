@@ -78,8 +78,9 @@ may open (`reach.rs`). Read [SECURITY.md](SECURITY.md) before changing either.
 
 **`wiring/`** is `Setup`, which assembles a session (subscribing to events comes before wiring, and
 `introspect::build` returns a handle the caller keeps, with tools that are registered only if the
-settings list them), plus `Setup::relaunch` (`/restart`) and,
-in `record.rs`, writing a session down as it goes and when it ends, and `Earlier`, the record a
+settings list them), plus `Setup::relaunch` (`/restart`), in `notes.rs` the projector a
+session runs with (the provider's, with the model's own notes headed as its own), and, in
+`record.rs`, writing a session down as it goes and when it ends, and `Earlier`, the record a
 resumed session carries forward from the one before it. New setup goes in a field on `Setup`, not
 in `main.rs`.
 

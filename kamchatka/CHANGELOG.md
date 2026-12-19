@@ -76,6 +76,11 @@ minor bump may break you.
 
 ### fixed
 
+- **A note the model wrote with `context` reaches it marked as its own.** A note goes out as a
+  message from the user, headed only by its label, and a model reading its pinned notes there
+  decided after each one that the person was echoing the note back. It now goes out under a line
+  saying it is the model's own note and not a message from the person. What `look` shows and
+  `revise` rewrites is unchanged.
 - **`pgup` and `pgdn` on the trace tab move a whole window of it.** They moved by the chat's
   height as of its last frame, which is shorter than the trace's, so each page repeated the last
   few lines of the one before.
