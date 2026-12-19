@@ -2374,6 +2374,53 @@ async fn a_stop_is_not_held_behind_the_command_it_stops() {
     session.ended().await.1.expect("the session failed");
 }
 
+/// A file sent while a command waits on the endpoint is refused, and says to send it again.
+///
+/// note: the other half of `a_file_sent_during_a_turn_is_refused`, which is about a call waiting
+/// on a question. A command out at the endpoint is a session waiting on a switch, and a file put in
+/// then would go into whichever context the switch leaves behind.
+#[tokio::test]
+async fn a_file_sent_while_a_command_is_out_is_refused() {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+
+    let (endpoint, asked) = slow_endpoint(Duration::from_secs(30)).await;
+    let session = served_at(None, &endpoint, Vec::new(), |_| {}).await;
+    let (mut peer, _) = Peer::attached(&session.at).await;
+
+    peer.send(Command::Submit {
+        line: "/models".to_owned(),
+    })
+    .await;
+    tokio::time::timeout(PATIENCE, asked.notified())
+        .await
+        .expect("the command never reached the endpoint");
+    peer.send(Command::Upload {
+        name: "notes.md".to_owned(),
+        data: STANDARD.encode("# hello\n"),
+        asked: String::new(),
+    })
+    .await;
+    peer.until(|message| {
+        matches!(message, Message::Said { text, .. } if text.contains("not while a command is still out"))
+    })
+    .await;
+
+    peer.send(Command::Submit {
+        line: "/stop".to_owned(),
+    })
+    .await;
+    quit(&session.at).await;
+    let (app, outcome) = session.ended().await;
+    outcome.expect("the session failed");
+    assert!(
+        !app.kernel
+            .items()
+            .iter()
+            .any(|item| item.label.contains("notes.md")),
+        "the file went in while the command was out"
+    );
+}
+
 /// A `ctrl+c` at a served session ends it, and the turn it interrupted was really stopped.
 ///
 /// note: a child process, because `ctrl+c` is a *signal* and there is no other way to send one -
