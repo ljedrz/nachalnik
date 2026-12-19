@@ -64,12 +64,14 @@ async fn inspect_answers_with_the_whole_of_an_item() {
     session.ended().await.1.expect("the session failed");
 }
 
-/// A command's page comes back to whoever asked for it, and its lines to everybody.
+/// A command's page comes back to whoever asked for it, in the reply, and not as lines said to
+/// everybody.
 ///
-/// note: the split is the point. What `/budget` *says* goes out as `Said` to every client, because
+/// note: the split is the point. What a command *says* goes out as `Said` to every client, because
 /// a session with two people watching has one voice; the page it opened comes back in the reply,
 /// because a page is the answer to one line somebody handed in and a second copy of it on every
-/// other screen would be chrome nobody asked for.
+/// other screen would be chrome nobody asked for. `/budget` says nothing and opens a page, so a
+/// `Said` around its reply is the page going out the wrong way.
 #[tokio::test]
 async fn a_command_answers_the_client_that_ran_it() {
     let session = served(vec![], |_| {}).await;
@@ -88,6 +90,18 @@ async fn a_command_answers_the_client_that_ran_it() {
     assert_eq!(*did, Did::Ran);
     let page = page.as_ref().expect("a command with no page");
     assert!(page.title.contains("budget"), "{}", page.title);
+    // and read on past the reply, since what a command says can follow it
+    peer.send(Command::Project).await;
+    let after = peer
+        .until(|message| matches!(message, Message::Projected(..)))
+        .await;
+    assert!(
+        !heard
+            .iter()
+            .chain(&after)
+            .any(|message| matches!(message, Message::Said { .. })),
+        "the page went out as lines to everybody as well: {heard:?} {after:?}"
+    );
 
     peer.send(Command::Submit {
         line: "/quit".to_owned(),
