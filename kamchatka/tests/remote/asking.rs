@@ -295,7 +295,8 @@ async fn a_client_can_arrive_in_the_middle_of_an_answer() {
         heard.iter().any(
             |message| matches!(message, Message::Progress { after, .. } if *after >= attached.seq)
         ),
-        "a fragment named a record the client had not seen"
+        "no fragment hung off the record the client's projection was taken at, or a later one: \
+         {heard:?}"
     );
 
     late.send(Command::Submit {
