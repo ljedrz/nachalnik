@@ -3891,28 +3891,36 @@ async fn a_copy_that_went_nowhere_says_so_once() {
 ///
 /// note: end to end where the one above is not, because the two lines are two halves of a loop
 /// and only driving the loop shows whether it puts them together. `hand_over` writes to this
-/// process's own standard error, which under a test runner is a pipe, so the hand-over has nothing
-/// to go to - the same thing a session under `kamchatka --headless` is in when its caller captured
-/// the output. What must not appear is the receipt, because the loop knows it is false by the time
-/// it could be read.
+/// process's own standard error, which is a pipe when the output is captured - the same thing a
+/// session under `kamchatka --headless` is in when its caller captured it - and the terminal when
+/// `cargo test` is run at one, since cargo hands its tests the terminal it was given. So the line
+/// expected is the one for wherever standard error is: at a terminal the sequence went there and
+/// the receipt is true. What must never appear is the receipt beside the note that takes it back.
 #[tokio::test]
 async fn a_copy_down_a_pipe_does_not_say_it_reached_the_clipboard() {
+    use std::io::IsTerminal;
+
     let run = run("/copy 1\n", vec![], |app| {
         app.kernel.push(ContextItem::user("what does it say?"));
     })
     .await;
 
-    assert!(
-        !run.prose.contains("to the clipboard"),
-        "the receipt is still there after the hand-over had nowhere to go: {}",
-        run.prose
-    );
-    assert!(
-        run.prose
-            .contains("was not copied: there is no terminal here for it to go to"),
-        "the copy was not accounted for: {}",
-        run.prose
-    );
+    let receipt = run.prose.contains("to the clipboard");
+    let note = run
+        .prose
+        .contains("was not copied: there is no terminal here for it to go to");
+    match std::io::stderr().is_terminal() {
+        true => assert!(
+            receipt && !note,
+            "the sequence went to the terminal, so the receipt stands alone: {}",
+            run.prose
+        ),
+        false => assert!(
+            !receipt && note,
+            "the hand-over had nowhere to go, so the note stands in for the receipt: {}",
+            run.prose
+        ),
+    }
 }
 
 /// A copy that did reach the terminal keeps its receipt, and the note is not there beside it.
