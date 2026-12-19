@@ -1974,13 +1974,8 @@ async fn an_elided_item_reads_as_its_marker_to_a_client() {
     served.ended().await.1.expect("the session failed");
 }
 
-/// The trace goes out as the trace tab draws it: this program's words, and the pane's own gaps.
-///
-/// note: what makes it worth a test rather than a glance is the gap, which is a *decision* about
-/// when there is one rather than a format - nothing under a tenth of a second, and nothing after a
-/// line that ended a wait for a person. A client left to work that out from timestamps would draw
-/// a column whose largest figure is how long the operator spent reading, which is the one number
-/// in there nobody should act on.
+/// The trace goes out as the trace tab draws it: the events' names, this program's words for them,
+/// and the wall-clock time each arrived.
 #[tokio::test]
 async fn the_trace_goes_out_as_the_pane_draws_it() {
     let script = vec![ModelResponse::text("a state machine")];
