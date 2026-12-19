@@ -333,7 +333,7 @@ async fn a_line_that_never_ends_is_kept_to_a_lines_worth() {
     let mut command = Command::new("sh");
     command
         .arg("-c")
-        .arg("head -c 5000000 /dev/zero | tr '\\0' x >&2; exit 1");
+        .arg("{ printf START; head -c 5000000 /dev/zero | tr '\\0' x; printf END; } >&2; exit 1");
 
     let refused = match Server::spawn("chatty", command).await {
         Ok(_) => panic!("nothing answered the handshake"),
@@ -341,7 +341,7 @@ async fn a_line_that_never_ends_is_kept_to_a_lines_worth() {
     };
 
     assert!(
-        refused.contains("xxxx"),
+        refused.contains("STARTxxxx") && !refused.contains("END"),
         "the start of it is kept: {refused:.200}"
     );
     assert!(refused.len() < 4096, "{} bytes of it", refused.len());
