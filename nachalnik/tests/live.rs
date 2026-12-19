@@ -1586,6 +1586,10 @@ async fn a_reasoning_models_own_turn_comes_back_as_it_went_out() {
     }
     if carried.iter().any(|(_, extra)| !extra.is_null()) {
         eprintln!("this model signs its calls, and the signature survived the round trip");
+    } else {
+        eprintln!(
+            "this model signs nothing, so only the calls' return was checked and no signature was"
+        );
     }
 }
 
