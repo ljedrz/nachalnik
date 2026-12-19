@@ -84,20 +84,56 @@ async fn a_tab_shortcut_works_while_a_search_is_open() {
 
 #[tokio::test]
 async fn the_trace_can_be_searched_by_the_hour_it_happened() {
+    use std::time::{Duration, SystemTime};
+
+    use kamchatka::app::{Traced, when::read_off};
+
     let mut harness = Harness::new([ModelResponse::text("done")]);
     harness.send("go").await;
     harness.settle().await;
     harness.tab(Tab::Trace);
 
-    // the whole reason the stamp is built beside the filter rather than in the pane
-    let hour = kamchatka::app::when::read_off(harness.app.trace[0].wall).time[..2].to_owned();
+    // two events three hours apart, on the hour, so that the hour and a colon after it can be
+    // nothing but the hour: a session's own events all fall in the one hour it ran in, and a
+    // search that matched every event would have found them all
+    harness.app.trace.clear();
+    let on_the_hour = |hours: u64| {
+        (0..24)
+            .map(|skip| {
+                SystemTime::UNIX_EPOCH + Duration::from_secs(1_789_171_200 + (hours + skip) * 3600)
+            })
+            .find(|wall| !read_off(*wall).time.starts_with("00"))
+            .expect("an hour that is not midnight")
+    };
+    let early = on_the_hour(0);
+    let late = early + Duration::from_secs(3 * 3600);
+    for (name, wall) in [("model.requested", early), ("state.changed", late)] {
+        harness.app.trace.push_back(Traced {
+            name: name.to_owned(),
+            detail: "nothing in particular".to_owned(),
+            wall,
+        });
+    }
+
+    // the whole reason the stamp is built beside the filter rather than in the pane. Quoted, for
+    // the exact text: unquoted, the search is fuzzy, and `01:` finds a `0`, a `1` and a `:`
+    // anywhere in the other event's date and time
+    let hour = format!("'{}:", &read_off(early).time[..2]);
+    assert_ne!(hour, format!("'{}:", &read_off(late).time[..2]));
 
     harness.press(KeyCode::Char('/')).await;
     harness.type_in(&hour).await;
 
-    assert!(
-        !harness.app.traced().is_empty(),
-        "searching the hour should find the events in it"
+    let found: Vec<String> = harness
+        .app
+        .traced()
+        .iter()
+        .map(|it| it.name.clone())
+        .collect();
+    assert_eq!(
+        found,
+        ["model.requested"],
+        "searching {hour} should find its hour alone"
     );
 }
 
