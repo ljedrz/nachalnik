@@ -1269,8 +1269,8 @@ async fn a_long_answer_is_not_named_as_a_message_on_its_own() {
 }
 
 /// A message is the overrun on its own only where everything else in the context is less than the
-/// overrun; where everything else is exactly the overrun, it is not, and the pinned and turns
-/// advice stands.
+/// overrun; where everything else is exactly the overrun, it is not, and the advice about the
+/// model's turns stands.
 #[tokio::test]
 async fn a_message_leaving_the_context_at_the_limit_is_not_named_as_it() {
     use nachalnik::{Content, Event, Overrun};
@@ -1309,6 +1309,9 @@ async fn a_message_leaving_the_context_at_the_limit_is_not_named_as_it() {
         !told.contains("on its own"),
         "taking the question out lands the context on the limit, not under it: {told}"
     );
+    // and what it says instead is the advice about the model's own turns
+    assert!(told.contains("the model's own turns"), "{told}");
+    assert!(told.contains("`/exclude` the oldest"), "{told}");
 }
 
 /// And the line saying the context is full, which comes first, does not ask for the exclusions
