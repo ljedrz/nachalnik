@@ -310,20 +310,30 @@ fn ctrl_c_stops_a_headless_run_rather_than_killing_it() {
 /// note: both an idle run and one with a turn in flight, because they are different code paths. A
 /// turn running is interrupted and waited for; a run with nothing to do reaches the signal in a
 /// `select!` where every other branch is asleep, and the same line has to come out of that.
-#[test]
-fn a_termination_signal_says_it_ended_the_run() {
-    use std::io::Read as _;
+#[tokio::test(flavor = "multi_thread")]
+async fn a_termination_signal_says_it_ended_the_run() {
+    use std::io::{Read as _, Write as _};
 
-    for what in ["an idle run", "a run with a turn in flight"] {
+    for busy in [false, true] {
+        let what = match busy {
+            false => "an idle run",
+            true => "a run with a turn in flight",
+        };
+        // an endpoint that holds every request for an answer open, so a turn sent to it is still
+        // running when the signal lands
+        let (at, heard_by) = common::hearing(vec![]).await;
         // a pipe this test holds open, which is a run waiting for somebody who has not typed
         // anything yet - the state a signal is most often the only thing to end
-        let mut child = common::no_model()
-            .args(["--headless", "--no-record", "-m", "nothing-serves-this"])
+        let mut child = common::command()
+            .args(["--headless", "--no-record", "-m", "nothing"])
+            .env("KAMCHATKA_BASE_URL", &at)
+            .env("KAMCHATKA_API_KEY", "not-a-key")
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::piped())
             .spawn()
             .expect("the binary under test is built");
+        let mut stdin = child.stdin.take().expect("stdin is a pipe");
 
         // once it has said what it is, it is in the loop with the signal branch armed
         let mut said = String::new();
@@ -334,6 +344,17 @@ fn a_termination_signal_says_it_ended_the_run() {
                 panic!("{what} ended before it was signalled: {said}");
             }
             said.push(byte[0] as char);
+        }
+        if busy {
+            writeln!(stdin, "hello").expect("the line goes in");
+            let waited = std::time::Instant::now();
+            while heard_by.lock().expect("not poisoned").is_empty() {
+                assert!(
+                    waited.elapsed() < std::time::Duration::from_secs(20),
+                    "the turn never asked: {said}"
+                );
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
         }
 
         let sent = std::process::Command::new("kill")
@@ -356,12 +377,15 @@ fn a_termination_signal_says_it_ended_the_run() {
             }
         };
         stderr.read_to_string(&mut said).expect("the rest of it");
+        drop(stdin);
 
         assert_eq!(status.code(), Some(143), "{what}: {said}");
         assert!(
             said.contains("ended by a termination signal"),
             "{what} did not say a signal ended it: {said}"
         );
+        // and the turn was stopped, not left running until the bound on leaving gave up on it
+        assert!(!said.contains("was left"), "{what}: {said}");
     }
 }
 
