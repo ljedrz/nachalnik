@@ -835,9 +835,9 @@ async fn the_next_request_says_why_there_is_none_rather_than_reporting_a_fault()
 /// for the shape of a request. The record keeps the whole of it - these are views. What a view
 /// owes is the two things the context tab's own row says: that it is there, and how big it is.
 ///
-/// note: the elision is by shape and not by length, and the second half of this checks that: a
-/// long tool result is a thing somebody opened `/request` to *read*, and cutting it would be
-/// solving the wrong problem.
+/// note: the elision is by shape and not by length, and the second half of this checks that: long
+/// text is a thing somebody opened `/request` to *read*, and cutting it would be solving the wrong
+/// problem.
 #[tokio::test]
 async fn a_picture_is_named_in_the_previews_rather_than_printed_into_them() {
     // a real provider, because `/payload` is the provider's own rendering and a scripted one has
@@ -872,18 +872,16 @@ async fn a_picture_is_named_in_the_previews_rather_than_printed_into_them() {
         harness.press(KeyCode::Esc).await;
     }
 
-    // and a long *result* is not touched, because that is what somebody opened this to read
+    // and long text is not touched, because that is what somebody opened this to read: as long as
+    // the picture's payload, and drawn, wrapped, rather than named
     harness
         .app
         .kernel
-        .push(ContextItem::user("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"));
+        .push(ContextItem::user("B".repeat(payload.len())));
     harness.drain();
     harness.send("/request").await;
     let screen = harness.flat();
-    assert!(
-        screen.contains("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"),
-        "{screen}"
-    );
+    assert!(screen.contains(&"B".repeat(60)), "{screen}");
 }
 
 /// A string that only looks like a base64 payload is shown as it is.
