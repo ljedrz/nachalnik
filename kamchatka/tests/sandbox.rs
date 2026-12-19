@@ -532,12 +532,18 @@ fn the_system_directories_are_readable_and_that_is_where_the_line_is() {
     assert!(ok, "the system directories are readable on purpose: {said}");
     assert!(said.contains("root:"), "{said}");
 
-    // readable, and no more than that
+    // readable, and no more than that. Asked of a directory this user may write, granted as the
+    // system's are: `/etc` refuses a write from anybody but root whatever the sandbox says
+    let system = common::scratch("system-dir");
+    std::fs::write(system.join("unconfined"), "").expect("this user writes it unconfined");
+    let mut granted = sandbox(common::workdir("system"), true, Network::Shut);
+    granted.shell_readable.push(system.clone());
     let (wrote, said) = run(
-        &sandbox(common::workdir("system"), true, Network::Shut),
-        "touch /etc/kamchatka-probe",
+        &granted,
+        &format!("touch {}", system.join("probe").display()),
     );
     assert!(!wrote, "a system directory is not writable: {said}");
+    assert!(!system.join("probe").exists());
 }
 
 /// The shell reads what `shell-read` names and nothing it leaves out: `/run` by default, and
