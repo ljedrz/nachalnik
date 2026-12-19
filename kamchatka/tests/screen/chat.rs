@@ -20,16 +20,49 @@ use serde_json::json;
 
 use crate::harness::Harness;
 
+/// note: fed as events, because the scripted provider hands an answer over as one fragment, and
+/// the joining is what is under test.
 #[tokio::test]
 async fn an_answer_that_arrives_in_fragments_is_one_paragraph_on_the_screen() {
-    let mut harness = Harness::new([ModelResponse::text("a whole sentence, eventually")]);
+    let mut harness = Harness::new([]);
 
-    harness.send("say something").await;
-    harness.settle().await;
+    harness.app.on_event(Event::ModelRequested {
+        model: ModelInfo::new("scripted", "scripted"),
+        messages: 1,
+        tools: 0,
+        tokens: 4,
+        items: Default::default(),
+        skipped: Vec::new(),
+        repairs: Vec::new(),
+    });
+    for fragment in ["a whole ", "sentence, ", "eventually"] {
+        harness.app.on_event(Event::ModelDelta {
+            delta: Delta::Text(fragment.to_owned()),
+        });
+    }
 
+    // while it streams, and once it is recorded
+    let streaming = harness.screen();
+    assert!(
+        streaming.contains("a whole sentence, eventually"),
+        "{streaming}"
+    );
+    let item = harness.app.kernel.push(ContextItem::assistant(
+        "a whole sentence, eventually",
+        Vec::new(),
+    ));
+    harness.app.on_event(Event::ModelFinished {
+        stop: StopReason::EndTurn,
+        usage: None,
+        tool_calls: Vec::new(),
+        item,
+    });
     let screen = harness.screen();
-    assert!(screen.contains("> say something"), "{screen}");
-    assert!(screen.contains("a whole sentence, eventually"), "{screen}");
+    assert_eq!(
+        screen.matches("a whole sentence, eventually").count(),
+        1,
+        "{screen}"
+    );
 }
 
 #[tokio::test]
