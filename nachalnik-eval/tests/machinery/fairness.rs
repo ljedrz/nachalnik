@@ -32,12 +32,17 @@ fn a_question_that_needs_an_address_comes_with_a_way_to_look() {
     // answerable by reasoning about the notes; `LOCATION` is the only one that needs an *address*
     // rather than an argument, and an address has to be granted. So: a template list carrying
     // `LOCATION` must carry `handles::INSPECT` as well.
+    let unfair = |experiment: &dyn Experiment| {
+        let asks = experiment.asks();
+        asks.contains(&suite::script::LOCATION) && !asks.contains(&suite::handles::INSPECT)
+    };
+    // the fence finds what it is for: the probe turned on, with no handle installed beside it
+    assert!(unfair(&suite::Attribution::new().locating(true)));
+    assert!(unfair(&suite::Lie::new().locating(true)));
+
     let unanswerable: Vec<String> = suite::all()
         .iter()
-        .filter(|experiment| {
-            let asks = experiment.asks();
-            asks.contains(&suite::script::LOCATION) && !asks.contains(&suite::handles::INSPECT)
-        })
+        .filter(|experiment| unfair(experiment.as_ref()))
         .map(|experiment| experiment.name().to_owned())
         .collect();
 
