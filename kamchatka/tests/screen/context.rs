@@ -656,8 +656,13 @@ async fn the_paging_keys_move_the_context_by_a_screenful_and_no_further() {
     harness.press(KeyCode::Home).await;
     harness.press(KeyCode::PageDown).await;
     let shown = harness.screen();
+    let row = format!("{:>3} ", half + 1);
+    assert!(shown.contains(&row), "{shown}");
     assert!(
-        shown.contains(&format!("{:>3} ", half + 1)),
+        harness
+            .style_of(row.trim_start())
+            .1
+            .contains(Modifier::REVERSED),
         "the item numbered {} should be the highlighted one: {shown}",
         half + 1
     );
