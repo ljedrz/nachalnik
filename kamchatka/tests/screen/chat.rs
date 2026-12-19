@@ -2415,7 +2415,8 @@ async fn an_edited_turn_reads_where_it_was_and_says_what_it_used_to_be() {
         "the words it used to say should not still be on the chat: {screen}"
     );
     // in the place the old turn had, rather than after everything
-    assert!(row("do crabs think") < row("of course they do"), "{screen}");
+    let (question, edit) = (row("do crabs think"), row("of course they do"));
+    assert!(question.is_some() && question < edit, "{screen}");
     // and nothing else: what it used to say, how many versions are kept and what it cost are
     // all on the context tab, and a conversation is easier to read without them
     assert!(!screen.contains("rewritten"), "{screen}");
