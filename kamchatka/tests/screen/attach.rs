@@ -233,6 +233,14 @@ async fn a_file_and_the_question_about_it_go_in_together() {
         screen.contains("it says the cache was cold"),
         "the question should have been sent: {screen}"
     );
+    let requests = harness
+        .app
+        .kernel
+        .history()
+        .iter()
+        .filter(|record| record.event.name() == "model.requested")
+        .count();
+    assert_eq!(requests, 1, "one request, not one for each: {screen}");
 }
 
 /// A path with a space in it is a path, not a path and a question.
