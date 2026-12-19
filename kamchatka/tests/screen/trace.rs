@@ -554,6 +554,9 @@ async fn the_trace_pages_a_window_at_a_time_and_end_returns_to_the_newest_line()
             .push(ContextItem::user(format!("line {n} of the session")));
     }
     harness.drain();
+    // the chat first, as a session opens on it: its pane is shorter than this one, and a page here
+    // went by its height
+    harness.screen();
     harness.tab(Tab::Trace);
 
     /// The item numbers the pane is currently drawing, oldest first.
@@ -597,6 +600,10 @@ async fn the_trace_pages_a_window_at_a_time_and_end_returns_to_the_newest_line()
         up.len() > 1 && up[1] - up[0] == 1,
         "and what is left is the top of that window rather than a hole in it: {up:?}"
     );
+    assert!(
+        up.last() < fresh.first(),
+        "a whole window, not a line: nothing on it was on the one before: {up:?} {fresh:?}"
+    );
 
     harness.press(KeyCode::PageDown).await;
     assert_eq!(
@@ -607,8 +614,9 @@ async fn the_trace_pages_a_window_at_a_time_and_end_returns_to_the_newest_line()
 
     // a line at a time, both ways
     harness.press(KeyCode::Up).await;
-    assert!(
-        !drawn(&mut harness).contains(&newest),
+    assert_eq!(
+        drawn(&mut harness).last().copied(),
+        Some(newest - 1),
         "up moves one line: {:?}",
         drawn(&mut harness)
     );
