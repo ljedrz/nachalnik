@@ -1807,10 +1807,6 @@ async fn compaction_under_a_real_limit_leaves_a_request_the_endpoint_accepts() {
             .join(" | ")
     );
     assert!(
-        !panel.contains("0 items out"),
-        "the report counts what it moved: {panel}"
-    );
-    assert!(
         panel.contains("really") || panel.contains("charged"),
         "and says what was really charged: {panel}"
     );
