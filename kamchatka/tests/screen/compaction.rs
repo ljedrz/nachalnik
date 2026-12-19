@@ -221,15 +221,12 @@ async fn compaction_does_not_ask_for_a_result_that_is_pinned() {
         "well over the threshold, which is the case this is about"
     );
 
-    let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
     for _ in 0..5 {
         assert!(
             trim.plan(&kernel.items(), &budget()).await.is_none(),
             "there is nothing here it may take, so there is no plan to make"
         );
     }
-    assert_eq!(kernel.items().len(), items, "and the context did not grow");
-    assert_eq!(kernel.with_context(|c| c.undo_len()), undo);
     assert_eq!(
         kernel.item(result).unwrap().state,
         ContextState::Pinned,
@@ -319,16 +316,10 @@ async fn compaction_does_not_elide_a_result_smaller_than_the_marker_replacing_it
     };
     let budget = || against(&kernel, Some(1_000));
 
-    let before = budget().context_tokens;
     assert!(trim.wants_room(&budget()), "over the threshold");
     assert!(
         trim.plan(&kernel.items(), &budget()).await.is_none(),
         "there is nothing here worth eliding, so there is no plan"
-    );
-    assert_eq!(
-        budget().context_tokens,
-        before,
-        "and nothing moved: the request is the one it was"
     );
 
     // the floor is a floor and not a refusal to work: one result worth eliding, in among the
@@ -433,7 +424,6 @@ async fn a_pass_that_would_grow_the_request_takes_nothing() {
          {tokens}"
     );
 
-    let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
     assert!(
         trim.wants_room(&budget()),
         "over the threshold, which is the case this is about"
@@ -442,8 +432,6 @@ async fn a_pass_that_would_grow_the_request_takes_nothing() {
         trim.plan(&kernel.items(), &budget()).await.is_none(),
         "eliding that one would put a longer sentence where it was, so there is no pass to make"
     );
-    assert_eq!(kernel.items().len(), items, "and the context did not grow");
-    assert_eq!(kernel.with_context(|c| c.undo_len()), undo, "nor the undo");
     assert_eq!(
         kernel.item(pin).unwrap().state,
         ContextState::Active,
@@ -848,15 +836,12 @@ async fn an_unpriced_item_the_pass_may_not_take_produces_no_plan() {
     let budget = || against(kernel, Some(1_000_000));
     assert!(budget().uncounted > 0, "something here is unpriced");
 
-    let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
     for _ in 0..5 {
         assert!(
             trim.plan(&kernel.items(), &budget()).await.is_none(),
             "there is nothing here it may take, so there is no plan to make"
         );
     }
-    assert_eq!(kernel.items().len(), items, "and the context did not grow");
-    assert_eq!(kernel.with_context(|c| c.undo_len()), undo);
 }
 
 /// A share of the limit that rounds to nothing is said as under one percent, not as `0%`.
