@@ -1104,10 +1104,13 @@ async fn the_page_is_closed_to_commands_and_listens_only_on_loopback() {
     assert_eq!(web.reach(), kamchatka::web::Reach::Machine);
     assert_eq!(web.exposure(), None);
     // an invalid session address is refused before anything listens
+    let refused = kamchatka::web::Web::bind("127.0.0.1:0", "127.0.0.1:7878")
+        .await
+        .err()
+        .unwrap_or_else(|| panic!("a session address with no scheme was taken"));
     assert!(
-        kamchatka::web::Web::bind("127.0.0.1:0", "127.0.0.1:7878")
-            .await
-            .is_err()
+        refused.contains("is not an address") && refused.contains("`tcp:HOST:PORT`"),
+        "{refused}"
     );
 }
 
