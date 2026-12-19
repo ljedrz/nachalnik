@@ -1107,7 +1107,7 @@ async fn a_capped_files_only_answer_does_not_advise_files_only() {
         "the caller already asked for it: {header}"
     );
     for advice in ["narrow the pattern", "give a path", "pass a `glob`"] {
-        assert!(header.contains(advice), "{header} names {advice}");
+        assert!(header.contains(advice), "{header} does not name {advice}");
     }
     // and the answer is still the file names, which is what the advice above was about
     assert_eq!(
