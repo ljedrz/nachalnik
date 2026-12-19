@@ -109,36 +109,55 @@ async fn an_edit_that_changes_nothing_is_not_an_edit() {
 /// and took the edit when it came, would write `[image/png, 12.05kB]` over the picture itself.
 #[tokio::test]
 async fn an_item_no_edit_can_reach_says_so_and_refuses() {
+    use nachalnik::{Block, Content, ContextItem};
+
     let session = served(vec![], |app| {
-        app.kernel
-            .push(nachalnik::ContextItem::user(nachalnik::Content::blob(
-                "image/png",
-                "A".repeat(64),
-            )));
+        // a picture, a turn recorded in the order it was produced, and a turn that is only a call
+        app.kernel.push(ContextItem::user(Content::blob(
+            "image/png",
+            "A".repeat(64),
+        )));
+        app.kernel.push(ContextItem::assistant(
+            Content::blocks([Block::reasoning("a thought"), Block::text("an answer")]),
+            Vec::new(),
+        ));
+        app.kernel.push(ContextItem::assistant(
+            "",
+            vec![nachalnik::test::call("t1", "peek", serde_json::json!({}))],
+        ));
     })
     .await;
 
     let (mut peer, attached) = Peer::attached(&session.at).await;
-    let id = attached.items[0].id;
-    let why = attached.items[0]
-        .beyond
-        .as_deref()
-        .expect("a picture cannot be edited, and the row should say so");
-    assert!(why.contains("picture"), "{why}");
+    assert_eq!(attached.items.len(), 3);
+    let shapes = [
+        "picture",
+        "in the order it was produced",
+        "a tool call and nothing else",
+    ];
+    let mut ids = Vec::new();
+    for (row, shape) in attached.items.iter().zip(shapes) {
+        let why = row
+            .beyond
+            .as_deref()
+            .unwrap_or_else(|| panic!("the row should say it cannot be edited: {shape}"));
+        assert!(why.contains(shape), "{why}");
 
-    peer.send(Command::Revise {
-        id,
-        text: "a sentence over a picture".to_owned(),
-    })
-    .await;
-    let heard = peer
-        .until(|message| matches!(message, Message::Failed { .. }))
+        peer.send(Command::Revise {
+            id: row.id,
+            text: "a sentence over it".to_owned(),
+        })
         .await;
-    let Some(Message::Failed { about, error }) = heard.last() else {
-        unreachable!("just matched")
-    };
-    assert_eq!(about, "revise");
-    assert!(error.contains("picture"), "{error}");
+        let heard = peer
+            .until(|message| matches!(message, Message::Failed { .. }))
+            .await;
+        let Some(Message::Failed { about, error }) = heard.last() else {
+            unreachable!("just matched")
+        };
+        assert_eq!(about, "revise");
+        assert!(error.contains(shape), "{error}");
+        ids.push(row.id);
+    }
 
     peer.send(Command::Submit {
         line: "/quit".to_owned(),
@@ -146,9 +165,16 @@ async fn an_item_no_edit_can_reach_says_so_and_refuses() {
     .await;
     let (app, outcome) = session.ended().await;
     outcome.expect("the session failed");
+    for id in ids {
+        let item = app.kernel.item(id).expect("the item is still there");
+        assert!(
+            !item.content.to_text().contains("a sentence over it"),
+            "[{id}] was written over: {item:?}"
+        );
+    }
     assert!(
         app.kernel
-            .item(id)
+            .item(attached.items[0].id)
             .expect("the item is still there")
             .content
             .as_blob()
