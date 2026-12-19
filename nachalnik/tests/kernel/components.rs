@@ -741,7 +741,7 @@ async fn a_standing_notice_is_not_placed_twice() {
 /// What only resembles the notice does not stand in for it.
 ///
 /// note: the notice is recognised by its kind, source, label and content together. An item of
-/// the same kind from the same source says something else, and the person's own message in the
+/// the same kind from the same source, under the same label, says something else, and the person's own message in the
 /// notice's words is not the notice either - so with both pinned in the context as it fills, the
 /// notice is still placed.
 #[tokio::test]
@@ -763,7 +763,7 @@ async fn a_notice_is_recognised_by_all_of_what_it_is() {
         ContextItem::new(
             nachalnik::ContextKind::Reference,
             "client",
-            "a note",
+            "context full",
             "something else",
         )
         .pinned(),
@@ -776,7 +776,11 @@ async fn a_notice_is_recognised_by_all_of_what_it_is() {
     let placed = kernel
         .items()
         .iter()
-        .filter(|item| item.label == "context full" && item.state == ContextState::Active)
+        .filter(|item| {
+            item.label == "context full"
+                && item.content.to_text() == words
+                && item.state == ContextState::Active
+        })
         .count();
     assert_eq!(placed, 1, "a lookalike was taken for the notice");
 }
