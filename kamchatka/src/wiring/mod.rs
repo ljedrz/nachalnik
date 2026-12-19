@@ -36,6 +36,7 @@ use crate::{
     tools::{self, Careful, Limits, Subject},
 };
 
+mod notes;
 mod record;
 
 pub(crate) use record::unclaimed;
@@ -820,7 +821,9 @@ impl Setup {
         if !projector.send_blocks {
             projector.send_finished_reasoning = self.finished_reasoning;
         }
-        kernel.set_projector(Arc::new(projector));
+        // note: wrapped so that the model's notes do not reach it as the person's words; see
+        // `notes::NOTE`
+        kernel.set_projector(Arc::new(notes::Notes(Arc::new(projector))));
         let shed = self.compact.filter(|it| *it < 1.0).map(|threshold| {
             let derived = tools::Shedder::under(threshold);
             tools::Shedder {
