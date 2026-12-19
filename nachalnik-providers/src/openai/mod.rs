@@ -238,8 +238,9 @@ impl OpenAiCompatible {
     /// from this.
     ///
     /// note: [`Dialect::projection`] follows it, so the budget counts the thinking exactly when it
-    /// is sent. A turn the projector elided keeps its thinking, since such a model refuses a request
-    /// missing any earlier turn's, and a turn with empty thinking goes without the field.
+    /// is sent. A turn the projector elided sends its marker as its thinking, since such a model
+    /// refuses a request missing any earlier turn's, and a turn with empty thinking goes without
+    /// the field.
     ///
     /// note: not with [`Self::responses`], which sends back only the sealed thinking that API hands
     /// out.

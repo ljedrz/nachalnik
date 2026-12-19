@@ -262,8 +262,9 @@ pub enum ContextState {
     /// note: the marker is the item's `note`, in brackets the projector supplies. The content is
     /// untouched, so restoring is [`Kernel::set_state`] to [`ContextState::Active`].
     ///
-    /// note: an elided assistant turn keeps its calls, which still answer their results, and keeps
-    /// its reasoning where the projector sends reasoning back as a field of its own (see
+    /// note: an elided assistant turn keeps its calls, which still answer their results. Its
+    /// reasoning goes with its words; where the projector sends reasoning back as a field of its
+    /// own, the marker stands in that field too (see
     /// [`LinearProjector::send_reasoning`](crate::LinearProjector::send_reasoning)).
     Elided,
 }
