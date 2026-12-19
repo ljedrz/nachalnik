@@ -3025,6 +3025,10 @@ async fn a_tool_exchange_leaves_the_chat_the_way_it_leaves_the_request() {
         !screen.contains("⟩ peek("),
         "a call that is not in the request must not read as one that is: {screen}"
     );
+    assert!(
+        screen.contains("╎ peek("),
+        "and it is drawn all the same, marked as out: {screen}"
+    );
 }
 
 /// A turn and the calls it asked for say once between them why they are not going.
