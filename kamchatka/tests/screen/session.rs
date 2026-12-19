@@ -444,9 +444,15 @@ async fn a_load_says_when_it_replaces_the_parameters() {
         "{screen}"
     );
 
-    // the same ones again are not news
+    // the same ones again are not news. Counted off what was said rather than off the screen, where
+    // the first could have scrolled away and a second stood in for it
     second.send(&format!("/load {}", seeded.display())).await;
-    let said = second.screen().matches("the snapshot's now").count();
+    let said = second
+        .app
+        .loose
+        .iter()
+        .filter(|entry| entry.text.contains("the snapshot's now"))
+        .count();
     assert_eq!(said, 1, "{}", second.screen());
 
     // and a snapshot with none says what became of the ones here
