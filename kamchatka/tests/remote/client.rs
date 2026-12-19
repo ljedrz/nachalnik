@@ -1257,7 +1257,11 @@ async fn the_client_answers_a_question_with_the_keys_the_panel_uses() {
     // happened, and only one of them is something this protocol promises to deliver: an answer
     // arrives as fragments, which are in no log, and a client that has just detached is exactly the
     // one they are allowed to have gone past
-    assert!(prose.contains("tokens"), "the tool never finished: {prose}");
+    let records = String::from_utf8(records).expect("the records are text");
+    assert!(
+        records.contains("\"tool.finished\""),
+        "the tool never finished: {prose}"
+    );
 
     // the client left and the session did not, which is the whole invariant
     quit(&session.at).await;
