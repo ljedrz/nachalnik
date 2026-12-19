@@ -31,6 +31,8 @@ async fn look_lists_every_item_with_its_state_and_why() {
     assert!(said.contains("too big"), "{said}");
     assert!(said.contains("src/parser.rs"), "{said}");
     assert!(said.contains("pinned"), "{said}");
+    // and the person's message, every item rather than only the ones with a state to report
+    assert!(said.contains("user: why is this failing?"), "{said}");
     // the turn it is speaking in is in its own context, and it can see it
     assert!(said.contains("assistant_message"), "{said}");
     // an excluded item is listed and is not counted as going
