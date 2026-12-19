@@ -18,8 +18,9 @@ use crate::{Peer, served};
 #[tokio::test]
 async fn an_item_edited_from_a_client_keeps_its_place_and_says_who_edited_it() {
     let session = served(vec![], |app| {
+        // pinned, so that its state is one an edit could lose
         app.kernel
-            .push(nachalnik::ContextItem::user("what it said before"));
+            .push(nachalnik::ContextItem::user("what it said before").pinned());
     })
     .await;
 
@@ -50,6 +51,12 @@ async fn an_item_edited_from_a_client_keeps_its_place_and_says_who_edited_it() {
     outcome.expect("the session failed");
     let item = app.kernel.item(id).expect("the item is still there");
     assert_eq!(item.content.to_text(), "what it says now");
+    assert_eq!(item.state, nachalnik::ContextState::Pinned);
+    assert!(
+        matches!(item.kind, nachalnik::ContextKind::UserMessage),
+        "{:?}",
+        item.kind
+    );
     // a person's hand, and never the `context` tool's - a model reading its own metadata should
     // not find its own tool credited with a sentence somebody else wrote
     assert_eq!(item.meta["revised"]["by"], "user");
