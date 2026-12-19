@@ -2522,13 +2522,19 @@ async fn a_call_waiting_on_a_decision_is_not_drawn_as_withheld() {
     // the call itself is still on the chat, as a call
     assert!(screen.contains("dig("), "{screen}");
 
-    // and once it is refused, the turn really is left out - and then the line belongs there
+    // and once it is refused, the refusal is its answer, so the turn goes out with it and is not
+    // withheld either
     harness.answer(KeyCode::Char('n')).await;
     harness.settle().await;
     let screen = harness.flat();
     assert!(
         screen.contains("dig("),
         "the call it made is still what happened: {screen}"
+    );
+    assert!(screen.contains("not permitted"), "{screen}");
+    assert!(
+        !screen.contains("no content and no answered calls"),
+        "a refused call has its answer: {screen}"
     );
 }
 
