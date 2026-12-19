@@ -2119,11 +2119,13 @@ async fn a_command_reading_its_input_reads_end_of_file() {
         env_exclude: kamchatka::tools::env_exclude(),
     };
 
-    let said = through(&open, "read line; echo read").await;
-    assert!(said.contains("read"), "{said}");
+    // `read` fails at end-of-file, which is the status it prints, and with nothing read; a word
+    // the command echoes itself would be there whatever it had been handed
+    let said = through(&open, "read line; echo \"got [$line] $?\"").await;
+    assert!(said.contains("got [] 1"), "{said}");
 
-    let said = through(&open, "cat; echo end").await;
-    assert!(said.contains("end"), "{said}");
+    let said = through(&open, "cat; echo \"cat ended $?\"").await;
+    assert!(said.contains("cat ended 0"), "{said}");
 
     // ... and in a sandbox, which sandlock starts with its own idea of standard input. The gate
     // asks only where a command reaches for the network, and reading its own input is not that,
@@ -2132,8 +2134,8 @@ async fn a_command_reading_its_input_reads_end_of_file() {
         return;
     }
     let (gated, _policy) = gated_shell(&dir);
-    let said = through(&gated, "read line; echo read").await;
-    assert!(said.contains("read"), "{said}");
+    let said = through(&gated, "read line; echo \"got [$line] $?\"").await;
+    assert!(said.contains("got [] 1"), "{said}");
 }
 
 /// A confined shell whose policy knows the gate holds, and the policy, for answering it.
