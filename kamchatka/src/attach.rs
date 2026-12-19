@@ -424,6 +424,12 @@ mod tests {
         let over = STANDARD.encode(vec![0u8; most + 3]);
         let refused = uploaded("big.png", &over).expect_err("a file over the limit is refused");
         assert!(refused.to_string().contains("over 16 MB"), "{refused}");
+
+        // before it is decoded: text that is not base64 at all is refused for its size, which only
+        // a check on the encoded length can do
+        let unread = "!".repeat(over.len());
+        let refused = uploaded("big.png", &unread).expect_err("a file over the limit is refused");
+        assert!(refused.to_string().contains("over 16 MB"), "{refused}");
     }
 
     /// A download goes by the last part of its path, as bytes in base64, with a media type where
