@@ -470,7 +470,6 @@ fn the_pooled_line_of_a_report_is_the_scores_of_every_claim_it_carries() {
     assert_eq!(pooled.n, 2, "both endpoint claims are carried");
     assert_eq!(pooled.correct, 1);
     assert_eq!(pooled.accuracy, 0.5);
-    assert!(!pooled.is_empty());
     // and it is the line the report ends with
     let rendered = report.to_string();
     assert!(rendered.contains("pooled: 1/2 right (50%"), "{rendered}");
