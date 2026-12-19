@@ -1798,8 +1798,8 @@ async fn the_log_says_no_more_than_the_limits_table_allows_it_to() {
     let said = answered(&kernel);
     assert!(
         said.contains("truncated by an output limit"),
-        "the log declared no limit, so a log of a long session is handed back whole however \
-         large it is: {said}"
+        "a `log:read` row of 1,000 holds the answer under it, however long the session's log: \
+         {said}"
     );
 }
 
