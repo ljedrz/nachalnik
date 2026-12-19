@@ -774,7 +774,15 @@ fn the_shipped_file_is_complete_and_grants_nothing() {
     );
 
     // nothing is granted, opened up or turned off by adopting it
-    for key in ["auto-allow", "auto-deny", "sandbox-write", "sandbox-read"] {
+    for key in [
+        "auto-allow",
+        "auto-deny",
+        "auto-allow-servers",
+        "auto-deny-servers",
+        "mcp",
+        "sandbox-write",
+        "sandbox-read",
+    ] {
         assert_eq!(
             shipped[key],
             json!([]),
