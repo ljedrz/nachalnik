@@ -293,9 +293,9 @@ async fn bytes_with_no_media_type_are_refused_and_the_context_is_unchanged() {
     let before = harness.app.kernel.items().len();
     harness.send(&format!("/attach {}", path.display())).await;
 
-    let screen = harness.screen();
+    let screen = harness.flat();
     assert!(
-        screen.contains("could not read"),
+        screen.contains("could not read") && screen.contains("core.dump"),
         "the refusal should name the file and what went wrong: {screen}"
     );
     assert_eq!(
