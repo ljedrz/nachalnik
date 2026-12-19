@@ -485,7 +485,11 @@ async fn every_operation_works_with_its_arguments_inside_the_wrapper() {
     let dir = common::scratch("every-operation-wrapped");
     std::fs::write(dir.join("a.rs"), "fn main() {}\n").expect("a file to act on");
 
-    let (kernel, _provider, _anchor) = agent(Vec::new());
+    // the copies' answers, one for each `fork` call below
+    let (kernel, _provider, _anchor) = agent(vec![
+        nachalnik::ModelResponse::text("a draft"),
+        nachalnik::ModelResponse::text("an answer"),
+    ]);
     // confined, so a relative path resolves against the directory above rather than
     // against wherever cargo started this process
     for tool in common::builtin(&dir, true, Limits::default()) {
@@ -495,6 +499,11 @@ async fn every_operation_works_with_its_arguments_inside_the_wrapper() {
     // wrote is not the model's to rewrite
     kernel.push(ContextItem::file("notes.md", "something to act on"));
     kernel.push(ContextItem::user("and a second thing"));
+    // and a turn of the model's with reasoning, for `revise_reasoning`
+    kernel.push(
+        ContextItem::assistant("an answer", vec![])
+            .with_reasoning(Some(nachalnik::Content::text("some thinking"))),
+    );
 
     // one call per operation, in an order that leaves the context usable for the next: the reads
     // first, then a note to have something of this tool's own to move, then the moves over it
@@ -518,6 +527,12 @@ async fn every_operation_works_with_its_arguments_inside_the_wrapper() {
         ("setup", json!({ "action": "policy" })),
         ("context", json!({ "action": "look" })),
         ("context", json!({ "action": "budget" })),
+        ("context", json!({ "action": "request" })),
+        ("fork", json!({ "action": "draft" })),
+        (
+            "fork",
+            json!({ "action": "ask", "question": "is it there?" }),
+        ),
         (
             "context",
             json!({ "action": "search", "text": "something" }),
@@ -529,6 +544,10 @@ async fn every_operation_works_with_its_arguments_inside_the_wrapper() {
         (
             "context",
             json!({ "action": "revise", "ids": [1], "content": "changed", "reason": "why" }),
+        ),
+        (
+            "context",
+            json!({ "action": "revise_reasoning", "ids": [3], "content": "less", "reason": "why" }),
         ),
         (
             "context",
