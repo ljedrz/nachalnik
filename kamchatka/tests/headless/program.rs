@@ -1035,15 +1035,11 @@ async fn ctrl_c_stops_a_command_that_is_running_and_keeps_what_arrived() {
     let said = watch(child.stderr.take().expect("stderr is a pipe"));
     until_said(&said, "⟩ shell(", "the tool").await;
 
-    let pressed = std::time::Instant::now();
     interrupt(child.id());
+    // under `sleep 30`, so a command waited for rather than stopped does not leave in time
     let status = waited_out(&mut child, std::time::Duration::from_secs(20), &said);
 
     assert_eq!(status.code(), Some(130), "{}", said.lock());
-    assert!(
-        pressed.elapsed() < std::time::Duration::from_secs(20),
-        "`sleep 30` outlived the interrupt, so the command was waited for rather than stopped"
-    );
     let said = heard(&said, "what has arrived is kept");
     // and it was running: a call refused for want of anybody to ask leaves nothing to stop, and
     // passes everything above. `--auto-allow shell` did exactly that, being a domain no tool
