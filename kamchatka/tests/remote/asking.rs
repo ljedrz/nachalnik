@@ -291,12 +291,18 @@ async fn a_client_can_arrive_in_the_middle_of_an_answer() {
     );
     // every fragment says which record it hangs off, and for a late client that is the one its
     // projection was taken at
+    let hung: Vec<u64> = heard
+        .iter()
+        .filter_map(|message| match message {
+            Message::Progress { after, .. } => Some(*after),
+            _ => None,
+        })
+        .collect();
+    assert!(!hung.is_empty(), "no fragment came: {heard:?}");
     assert!(
-        heard.iter().any(
-            |message| matches!(message, Message::Progress { after, .. } if *after >= attached.seq)
-        ),
-        "no fragment hung off the record the client's projection was taken at, or a later one: \
-         {heard:?}"
+        hung.iter().all(|after| *after >= attached.seq),
+        "a fragment hung off a record from before the client's projection: {hung:?} against {}",
+        attached.seq
     );
 
     late.send(Command::Submit {
