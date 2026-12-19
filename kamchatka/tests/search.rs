@@ -784,6 +784,9 @@ async fn a_path_outside_the_reach_is_refused() {
         said.contains("/etc") && !said.contains(":1:"),
         "nothing outside the working directory is searched: {said}"
     );
+    // and refused, rather than searched and found empty
+    assert!(said.contains("`fs` does not"), "{said}");
+    assert!(!said.contains("file(s) searched"), "{said}");
 }
 
 #[tokio::test]
