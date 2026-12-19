@@ -885,9 +885,10 @@ fn an_ordered_turn_keeps_a_result_next_to_the_call_it_answers() {
 }
 
 /// Eliding a turn sent as blocks takes its thinking with its words, since a signed thinking block
-/// would go out beside a marker that is not the words it was signed over. Flattened, the thinking
-/// stays while thinking is sent back at all: an endpoint that wants it back refuses a request
-/// missing any earlier turn's.
+/// would go out beside a marker that is not the words it was signed over. Flattened, while thinking
+/// is sent back at all, the marker takes the thinking's place as it takes the words': an endpoint
+/// that wants the thinking back refuses a request missing any earlier turn's, and one that kept the
+/// thinking itself would free nothing of what the turn thought.
 #[tokio::test]
 async fn eliding_an_ordered_turn_takes_its_thinking_with_the_words() {
     let kernel = kernel_with(interleaved());
@@ -923,19 +924,22 @@ async fn eliding_an_ordered_turn_takes_its_thinking_with_the_words() {
         .unwrap();
     assert_eq!(assistant.calls().count(), 2);
 
-    // the flattened shape keeps it in `Message::reasoning`, beside the marker
+    // the flattened shape keeps `Message::reasoning` filled, with the marker rather than the
+    // thinking
     let flat = project(&kernel, LinearProjector::default());
     let assistant = flat
         .messages
         .iter()
         .find(|message| message.role == Role::Assistant)
         .unwrap();
+    let reasoning = assistant
+        .reasoning
+        .as_ref()
+        .and_then(|said| said.as_text())
+        .expect("an elided turn still has the field");
+    assert!(reasoning.contains("said too much"), "{assistant:?}");
     assert!(
-        assistant
-            .reasoning
-            .as_ref()
-            .and_then(|said| said.as_text())
-            .is_some_and(|said| said.contains("the user wants both cities")),
+        !reasoning.contains("the user wants both cities"),
         "{assistant:?}"
     );
     assert!(

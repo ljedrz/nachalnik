@@ -415,11 +415,11 @@ async fn eliding_a_tool_result_keeps_the_call_that_asked_for_it() {
     );
 }
 
-/// An elided turn sent as blocks stops costing what it thought. Without that, eliding an
-/// assistant turn there frees nothing - the marker replacing the words is a line, and the reasoning
+/// An elided turn stops costing what it thought, sent as blocks or flattened. Without that, eliding
+/// an assistant turn frees nothing - the marker replacing the words is a line, and the reasoning
 /// behind it can be thousands of tokens - while `tokens_withheld` claimed those tokens were being
-/// kept from the model. Flattened, with reasoning sent back, the thinking stays and is still paid
-/// for, since an endpoint that wants it back refuses a request missing any earlier turn's.
+/// kept from the model. Flattened, the marker goes in the thinking's place, since an endpoint that
+/// wants the thinking back refuses a request missing any earlier turn's.
 #[tokio::test]
 async fn eliding_a_turn_stops_it_costing_what_it_thought() {
     let kernel = kernel();
@@ -450,8 +450,18 @@ async fn eliding_a_turn_stops_it_costing_what_it_thought() {
     let withheld = kernel.with_context(|context| context.tokens_withheld());
     assert!(withheld >= before - after, "{withheld} withheld");
 
-    // flattened, the thinking is still sent, and still costs what it did
+    // flattened, the field is still there, and costs a marker rather than the thinking
     kernel.set_projector(Arc::new(nachalnik::LinearProjector::default()));
     let flat = kernel.budget().context_tokens;
-    assert!(flat * 10 > before * 9, "{flat} where it cost {before}");
+    assert!(flat * 10 < before, "{flat} where it cost {before}");
+    let sent = kernel.project();
+    let assistant = sent
+        .messages
+        .iter()
+        .find(|message| message.role == nachalnik::Role::Assistant)
+        .expect("the turn is still in the request");
+    assert_eq!(
+        assistant.reasoning.as_ref().and_then(|said| said.as_text()),
+        Some("[... compacted to make room ...]")
+    );
 }

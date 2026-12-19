@@ -202,10 +202,12 @@ pub struct LinearProjector {
     /// verifies a signed thinking block against its turn cannot invent it. Turn it off to keep
     /// reasoning in the record without resending it on every request.
     ///
-    /// note: an elided turn keeps its thinking when this is on and [`Self::send_blocks`] is off. An
-    /// endpoint that wants the thinking back can want it for every earlier turn, and refuse a
-    /// request missing it with a `400` naming the turn, so dropping it with the words would end the
-    /// session at the first elided turn. Eliding then frees the words alone. With `send_blocks` on,
+    /// note: an elided turn sends its marker in place of its thinking when this is on and
+    /// [`Self::send_blocks`] is off, as it does in place of its words. An endpoint that wants the
+    /// thinking back can want it for every earlier turn, and refuse a request missing it with a
+    /// `400` naming the turn, so dropping the field would end the session at the first elided
+    /// turn. Such an endpoint can only check that the field is there, so the marker satisfies it,
+    /// and eliding frees the thinking as well as the words. With `send_blocks` on,
     /// an elided turn's thinking is dropped: a signed thinking block would go out beside a marker
     /// that replaced the words it was signed over.
     pub send_reasoning: bool,
@@ -443,6 +445,7 @@ impl LinearProjector {
 
         let mut kept: Vec<Block> = Vec::with_capacity(recorded.len());
         let mut marked = false;
+        let mut rethought = false;
         for block in recorded {
             match &block {
                 Block::Call(call) => {
@@ -458,9 +461,15 @@ impl LinearProjector {
                 }
                 // an elided turn's thinking goes with its words where it is signed, since under
                 // `send_blocks` a signed thinking block would go out beside a marker that is not
-                // the words it was signed over. Elsewhere it stays while thinking is sent back at
-                // all; see `send_reasoning`
+                // the words it was signed over. Elsewhere, while thinking is sent back at all, the
+                // marker stands in for it too, once; see `send_reasoning`
                 Block::Reasoning(_) if !thinks => {}
+                Block::Reasoning(_) if elided => {
+                    if !rethought {
+                        kept.push(Block::reasoning(said.clone()));
+                        rethought = true;
+                    }
+                }
                 // an elided turn loses its text and keeps everything else: the calls still answer
                 // their results, so the turn keeps its shape
                 Block::Text(_) if elided => {

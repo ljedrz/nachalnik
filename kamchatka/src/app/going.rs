@@ -52,6 +52,10 @@ pub struct Going {
     /// back is the projector's decision, made from the provider's dialect and `--send-reasoning`,
     /// and it decides for an elided turn too. Somebody rewriting a turn's reasoning is told from
     /// here whether a later request will read what they wrote.
+    ///
+    /// note: an elided turn is never in it. With reasoning sent back flat, its message has the
+    /// elision marker in the reasoning field, not the thinking, so a rewrite of that thinking is
+    /// not read until the turn is put back.
     pub reasoning: Option<BTreeSet<ContextId>>,
 }
 
@@ -90,6 +94,11 @@ impl Going {
                     .iter()
                     .zip(&projection.messages)
                     .filter(|(_, message)| carries_reasoning(message))
+                    .filter(|(id, _)| {
+                        kernel
+                            .item(**id)
+                            .is_some_and(|item| !item.state.is_elided())
+                    })
                     .map(|(id, _)| *id)
                     .collect()
             }),

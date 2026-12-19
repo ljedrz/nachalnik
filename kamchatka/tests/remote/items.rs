@@ -268,6 +268,40 @@ async fn the_reading_of_an_item_is_not_the_text_an_edit_is_made_of() {
     );
 }
 
+/// An elided reply is not said to have its reasoning sent back, though its thinking was.
+///
+/// note: with reasoning sent back flat, the elided reply's message carries the marker in the
+/// reasoning field, so read off the field alone it was "sent". What it thought is not in the
+/// request, and a client told otherwise tells its person that a rewrite of it will be read.
+#[tokio::test]
+async fn an_elided_reply_is_not_said_to_send_its_reasoning() {
+    let session = served(vec![], |app| {
+        // what `--send-reasoning` installs on this dialect
+        app.kernel
+            .set_projector(std::sync::Arc::new(nachalnik::LinearProjector::default()));
+        app.kernel.push(nachalnik::ContextItem::user("why?"));
+        app.kernel.push(
+            nachalnik::ContextItem::assistant("because", Vec::new())
+                .with_reasoning(Some("it said parser.rs".into())),
+        );
+        let elided = app.kernel.push(
+            nachalnik::ContextItem::assistant("and also", Vec::new())
+                .with_reasoning(Some("it said lexer.rs".into())),
+        );
+        app.kernel.set_state(
+            [elided],
+            nachalnik::ContextState::Elided,
+            Some("said too much".into()),
+        );
+    })
+    .await;
+
+    let (_peer, attached) = Peer::attached(&session.at).await;
+    let (kept, elided) = (&attached.items[1], &attached.items[2]);
+    assert_eq!(kept.reasoning_sent, Some(true), "a kept reply sends it");
+    assert_eq!(elided.reasoning_sent, Some(false), "an elided one does not");
+}
+
 /// A reply's reasoning and calls arrive beside its text, and the reasoning is rewritten on its own.
 ///
 /// note: a reply that is only calls is the case this is for. Its text is empty, so a client that
