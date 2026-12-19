@@ -262,11 +262,27 @@ async fn a_servers_picture_reaches_the_model_whole() {
         "the text beside it is cut: {}",
         shown.content.to_text()
     );
-    // and the whole of it is kept, as for any output that was cut
+    // and the whole of it is kept, as for any output that was cut: the text uncut, beside the
+    // same picture
+    let kept = results
+        .iter()
+        .find(|item| !item.is_projected())
+        .expect("the whole output is not kept");
     assert!(
-        results.iter().any(|item| !item.is_projected()),
-        "the whole output is not kept"
+        !kept
+            .content
+            .to_text()
+            .contains("bytes truncated by an output limit"),
+        "the kept copy is cut too: {}",
+        kept.content.to_text()
     );
+    assert!(
+        kept.content.to_text().len() > shown.content.to_text().len(),
+        "the kept copy is no longer than the one shown"
+    );
+    let pictures = kept.content.blobs();
+    assert_eq!(pictures.len(), 1, "{}", kept.content.to_text());
+    assert_eq!(pictures[0].byte_len(), 100_011, "the picture, whole");
 }
 
 /// `setup tools` says what cuts a server's tool short, which is the kernel's own ceiling.
