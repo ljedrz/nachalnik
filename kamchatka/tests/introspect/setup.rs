@@ -596,8 +596,10 @@ async fn setup_permissions_counts_the_rules_nobody_has_thought_about() {
     kernel.turn().await.expect("the turn failed");
 
     let said = answered(&kernel);
+    // every one a fresh policy ships with, since nobody has answered for any
+    let shipped = Careful::new().paths().len();
     assert!(
-        said.contains("path rule(s) are undecided"),
+        said.contains(&format!("\n{shipped} path rule(s) are undecided")),
         "a count, not eleven rows of the same verdict: {said}"
     );
     // still named, because an answer standing silently for eleven rules would be its own kind of
