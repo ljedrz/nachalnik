@@ -2712,6 +2712,10 @@ async fn revise_to_the_same_words_changes_nothing_and_says_so() {
     let said = &answers_from(&kernel, &["context"])[0];
     assert!(!said.contains("now says something else"), "{said}");
     assert!(
+        said.contains("[1] already says exactly that, so nothing was changed"),
+        "{said}"
+    );
+    assert!(
         kernel.item(nachalnik::ContextId(1)).unwrap().meta["revised"].is_null(),
         "an edit that did not happen is credited to the tool"
     );
