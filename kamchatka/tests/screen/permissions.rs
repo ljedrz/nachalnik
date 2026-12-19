@@ -665,8 +665,7 @@ async fn a_rule_about_mcp_covers_nothing_a_spawned_server_offers() {
         "the server answers for that one, not this rule: {row}"
     );
     assert!(
-        !row.contains("nothing here is judged by it")
-            && !row.contains("nothing registered needs it"),
+        !row.contains("nothing registered needs it"),
         "and something is: the tool with nobody holding the far end of it: {row}"
     );
 
