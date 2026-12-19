@@ -958,6 +958,20 @@ fn a_call_s_identifier_is_one_this_api_takes_on_both_halves_of_the_pair() {
     let answered = &body["messages"][2]["content"][0]["tool_use_id"];
     assert_eq!(*asked, "functions_read-0_x");
     assert_eq!(asked, answered);
+
+    // and an empty one, which this API takes no more than a refused character, is given a name
+    let body = rendered(vec![
+        ContextItem::user("go"),
+        ContextItem::assistant(
+            Content::blocks([Block::Call(ToolCall::new("", "read", json!({})))]),
+            Vec::new(),
+        ),
+        ContextItem::tool_result(ToolCallId::from(""), "read", "the notes", false),
+    ]);
+    let asked = &body["messages"][1]["content"][0]["id"];
+    let answered = &body["messages"][2]["content"][0]["tool_use_id"];
+    assert_eq!(*asked, "call", "{body}");
+    assert_eq!(asked, answered);
 }
 
 /// A tool's JSON is handed over as the text of it, and a picture as an image block.
