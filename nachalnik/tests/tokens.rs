@@ -1073,15 +1073,21 @@ async fn a_refusal_of_something_unpriced_teaches_the_counter_nothing() {
     let kernel = kernel();
     let counter = Arc::new(Calibrating::new(BytesPerToken::default()));
     kernel.set_counter(counter.clone());
-    kernel.set_provider(Arc::new(TooLongProvider::new(286_315, 262_144)));
+    // the refusal's figure near enough to the counter's own, and both past what it learns from,
+    // so that what keeps it from learning is the picture and nothing else
+    kernel.set_provider(Arc::new(TooLongProvider::new(1_500, 1_000)));
 
-    kernel.push(ContextItem::user("a".repeat(400)));
+    kernel.push(ContextItem::user("a".repeat(4_000)));
     kernel.push(ContextItem::user(Content::blob(
         "image/png",
         "A".repeat(400_000),
     )));
 
-    assert!(kernel.step().await.is_err());
+    let refused = kernel.step().await.expect_err("the request is refused");
+    assert!(
+        matches!(&refused, nachalnik::Error::Provider(e) if e.downcast_ref::<nachalnik::TooLong>().is_some()),
+        "{refused:?}"
+    );
     assert_eq!(
         counter.calibration(),
         Calibration::default(),
