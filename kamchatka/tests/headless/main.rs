@@ -1418,7 +1418,10 @@ async fn a_message_that_cannot_fit_is_passed_over_until_there_is_room() {
     assert!(run.prose.contains("there is room now"), "{}", run.prose);
 }
 
-/// A session runs at most `wiring::CALLS` of one answer's tool calls.
+/// A session is set to run at most `wiring::CALLS` of one answer's tool calls.
+///
+/// note: the setting only. That the kernel keeps to the ceiling it is given is
+/// `nachalnik/tests/concurrency.rs`'s to check.
 #[tokio::test]
 async fn a_session_runs_only_so_many_calls_of_one_answer() {
     let run = run("", vec![], |_| {}).await;
