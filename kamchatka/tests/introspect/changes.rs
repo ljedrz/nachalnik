@@ -2789,7 +2789,8 @@ async fn a_selector_for_memories_that_matched_nothing_names_the_agents_notes() {
         call(
             "c1",
             "context",
-            json!({ "action": "note", "label": "plan", "content": "fix remove first" }),
+            json!({ "action": "note", "label": "plan", "content": "fix remove first",
+                    "reason": "the order matters" }),
         ),
         call(
             "c2",
@@ -2807,6 +2808,12 @@ async fn a_selector_for_memories_that_matched_nothing_names_the_agents_notes() {
     kernel.turn().await.expect("the turn failed");
 
     let said = all_answers(&kernel);
+    // the model's own note is there to be confused with the person's
+    assert!(
+        !said[0].contains("nothing was done"),
+        "the note was refused: {}",
+        said[0]
+    );
     for answer in &said[1..] {
         assert!(
             answer.contains("nothing in your context matches"),
