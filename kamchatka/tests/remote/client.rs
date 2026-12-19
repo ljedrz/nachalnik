@@ -2344,10 +2344,10 @@ async fn a_reset_after_the_session_finished_is_the_end() {
     let ran = tokio::time::timeout(PATIENCE, run).await;
     let prose = heard.text();
 
-    assert!(
-        ran.is_ok(),
-        "the client looked for a session that had ended: {prose}"
-    );
+    let ran =
+        ran.unwrap_or_else(|_| panic!("the client looked for a session that had ended: {prose}"));
+    // and left as a client whose session ended leaves, not on an error
+    assert_eq!(ran, Ok(()), "{prose}");
     assert!(!prose.contains("attaching again"), "{prose}");
     assert!(!prose.contains("stopped talking"), "{prose}");
     assert!(prose.contains("the session has ended"), "{prose}");
