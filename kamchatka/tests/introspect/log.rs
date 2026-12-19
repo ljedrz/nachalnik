@@ -847,7 +847,13 @@ async fn an_inherited_item_is_reported_as_having_no_beginning_here() {
 
     // the same where some of the named items do have a beginning and some do not
     assert!(mixed.contains("[2] has no"), "{mixed}");
-    assert!(mixed.contains("context.added"), "{mixed}");
+    // and the record of the one that has a beginning is shown
+    assert!(
+        mixed
+            .lines()
+            .any(|line| line.contains("context.added") && line.contains("[3] user")),
+        "item 3 was pushed after the resume, so its record is here: {mixed}"
+    );
     // and silence where every named item was created here, because then there is nothing to say
     assert!(
         !native.contains("has no `context.added` here"),
