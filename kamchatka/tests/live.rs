@@ -683,10 +683,8 @@ async fn models_lists_what_the_endpoint_actually_serves() {
         screen.contains(&format!("▸ {model}")),
         "with the one in use marked: {screen}"
     );
-    assert!(
-        !screen.contains("gemini-2.5-pro"),
-        "and the filter kept the rest out: {screen}"
-    );
+    // that the word filters the list is `screen/status.rs`'s, against a listing it chose: a
+    // live endpoint may serve the one model asked for and nothing for the filter to keep out
 }
 
 // --------------------------------------------------------------- the dialect that keeps an order
