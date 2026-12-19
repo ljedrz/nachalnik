@@ -3134,7 +3134,10 @@ async fn what_a_command_exited_with_is_visible_without_reading_it() {
         // and the output under it is left as quiet as it was: a line that stands out only works
         // while the ones around it do not
         let (under, _) = harness.style_of("what it printed");
-        assert_ne!(under, expected, "only the exit line is coloured: {said:?}");
+        assert!(
+            !matches!(under, Color::Green | Color::Red | Color::Yellow),
+            "only the exit line is coloured: {said:?} drew the output {under:?}"
+        );
     }
 }
 
