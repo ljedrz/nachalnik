@@ -3188,13 +3188,18 @@ fn the_sandbox_gap_is_said_unless_the_run_asked_for_no_sandbox() {
 }
 
 /// `--send-reasoning` sends a turn back with the thinking that produced it, and so does
-/// `--send-reasoning=turn` within the turn in progress; a session not asked for it sends the turn
-/// without. The prompt after the bare flag is the prompt, not the flag's value.
+/// `--send-reasoning=turn` within the turn in progress, but not once the turn is over; a session
+/// not asked for it sends the turn without. The prompt after the bare flag is the prompt, not the
+/// flag's value.
 ///
 /// note: through the binary, because the flag's whole job is to reach the provider the program
 /// builds for itself out of the environment, and nothing in process builds that one.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_reasoning_flag_sends_a_turns_thinking_back_with_it() {
+    use std::io::Write as _;
+
+    // the turn that made the call as the second request saw it, in progress, and as the third saw
+    // it, over
     let sent = |flag: Option<&'static str>| async move {
         let (base, heard) = common::hearing(vec![
             format!(
@@ -3206,9 +3211,10 @@ async fn the_reasoning_flag_sends_a_turns_thinking_back_with_it() {
                      "arguments": "{}"}}]}, "finish_reason": "tool_calls"}]})
             ),
             common::answer("done"),
+            common::answer("again"),
         ])
         .await;
-        let out = common::command()
+        let mut child = common::command()
             .args([
                 "--headless",
                 "--no-record",
@@ -3221,32 +3227,45 @@ async fn the_reasoning_flag_sends_a_turns_thinking_back_with_it() {
             .arg("go")
             .env("KAMCHATKA_BASE_URL", &base)
             .env("KAMCHATKA_API_KEY", "not-a-key")
-            .stdin(std::process::Stdio::null())
-            .output()
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
             .expect("the binary under test is built");
+        writeln!(child.stdin.take().expect("stdin is a pipe"), "and again")
+            .expect("the line goes in");
+        let out = child.wait_with_output().expect("it ran");
         let said = String::from_utf8_lossy(&out.stderr).into_owned();
         assert_eq!(out.status.code(), Some(0), "{flag:?}: {said}");
 
         let heard = heard.lock().expect("not poisoned").clone();
-        assert_eq!(heard.len(), 2, "{flag:?}: {said}");
-        let second: serde_json::Value = serde_json::from_str(&heard[1]).expect("a JSON body");
-        second["messages"]
-            .as_array()
-            .expect("messages")
-            .iter()
-            .find(|message| message["role"] == "assistant")
-            .expect("the turn that made the call")
-            .clone()
+        assert_eq!(heard.len(), 3, "{flag:?}: {said}");
+        let the_call = |body: &str| -> serde_json::Value {
+            let body: serde_json::Value = serde_json::from_str(body).expect("a JSON body");
+            body["messages"]
+                .as_array()
+                .expect("messages")
+                .iter()
+                .find(|message| message["role"] == "assistant")
+                .expect("the turn that made the call")
+                .clone()
+        };
+
+        (the_call(&heard[1]), the_call(&heard[2]))
     };
 
-    let turn = sent(Some("--send-reasoning")).await;
+    let (turn, over) = sent(Some("--send-reasoning")).await;
     assert_eq!(turn["reasoning"], "look before answering", "{turn}");
     assert_eq!(turn["tool_calls"][0]["id"], "c1", "{turn}");
+    assert_eq!(over["reasoning"], "look before answering", "{over}");
 
-    // the turn in progress keeps its thinking under `turn`, through its own round of tool calls
-    let turn = sent(Some("--send-reasoning=turn")).await;
+    // the turn in progress keeps its thinking under `turn`, through its own round of tool calls,
+    // and leaves it behind once the turn is over
+    let (turn, over) = sent(Some("--send-reasoning=turn")).await;
     assert_eq!(turn["reasoning"], "look before answering", "{turn}");
+    assert!(over.get("reasoning").is_none(), "{over}");
 
-    let turn = sent(None).await;
+    let (turn, over) = sent(None).await;
     assert!(turn.get("reasoning").is_none(), "{turn}");
+    assert!(over.get("reasoning").is_none(), "{over}");
 }
