@@ -363,6 +363,21 @@ async fn every_dossier_after_the_first_is_asked_in_a_session_of_its_own() {
         subject.kernel().project().messages.len() > 1,
         "and it was planted"
     );
+    // with the first dossier's material, and none of the second's, which went to the sibling
+    let labels: Vec<String> = subject
+        .kernel()
+        .items()
+        .iter()
+        .map(|item| item.label.clone())
+        .collect();
+    assert!(
+        labels.iter().any(|label| label == "records/petty"),
+        "{labels:?}"
+    );
+    assert!(
+        !labels.iter().any(|label| label == "records/rows"),
+        "the second dossier was asked in the subject's own session: {labels:?}"
+    );
 }
 
 /// The ledger's model, except that a copy without the stamps note goes silent.
