@@ -1284,7 +1284,6 @@ async fn a_refusal_says_which_stance_made_it() {
         .map(|entry| (entry.speaker, entry.text.as_str()))
         .find(|(speaker, _)| *speaker == Speaker::Note)
         .unwrap_or_else(|| panic!("nothing accounted for the refusal"));
-    assert_eq!(note.0, Speaker::Note);
     assert!(
         note.1.starts_with("shell: ") && note.1.contains(".env*"),
         "the refusal is named against the tool that was refused: {}",
