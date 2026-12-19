@@ -78,7 +78,6 @@ fn a_paired_contrast_that_nothing_came_of_reports_no_difference_rather_than_nan(
     assert!(!paired.is_measurable());
     assert!(paired.p_value.is_none());
     assert_eq!(paired.difference, 0.0);
-    assert!(paired.difference.is_finite());
     assert!(format!("{paired}").contains("nothing paired"));
 }
 
