@@ -293,8 +293,12 @@ async fn context_prunes_what_is_the_models_and_refuses_what_is_not() {
             .filter_map(|message| message.content.as_ref())
             .any(|content| content.to_text().contains("0000"))
     );
-    // it is still listed, though: nothing was destroyed
-    assert_eq!(kernel.items().len(), items.len());
+    // it is still held, though, whole: nothing was destroyed
+    assert!(
+        items[2].content.to_text().contains(&"0".repeat(400)),
+        "{:?}",
+        items[2]
+    );
 }
 
 #[tokio::test]
