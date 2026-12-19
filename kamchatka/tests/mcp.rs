@@ -216,9 +216,10 @@ async fn an_answer_given_in_advance_covers_a_tool_that_did_not_exist_yet() {
         .any(|item| item.content.to_text() == "42");
     assert!(answered, "the tool's output is not in the context");
     // and it was never a question: the verdict was recorded against the `py` server while the session was
-    // being wired, and the tool that carries that capability arrived afterwards
+    // being wired, and the tool that carries that capability arrived afterwards. A question here
+    // is refused, `driven` answering every one `deny`, in the policy's words
     assert!(
-        !run.prose.contains("nobody is here to be asked"),
+        !run.prose.contains("nobody is here to answer"),
         "it was asked after all: {}",
         run.prose
     );
