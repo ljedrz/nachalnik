@@ -199,6 +199,14 @@ fn a_temporary_directory_the_command_shut_is_removed_all_the_same() {
     let work = common::workdir("tmpdir-shut");
     std::fs::create_dir_all(work.join("kept")).expect("a directory of the working directory's");
     std::fs::write(work.join("kept/file.txt"), "kept").expect("a file in it");
+    let mode = || {
+        std::os::unix::fs::PermissionsExt::mode(
+            &std::fs::metadata(work.join("kept"))
+                .expect("still there")
+                .permissions(),
+        )
+    };
+    let before = mode();
     let cmd = "mkdir -p \"$TMPDIR/a/b/c\" && echo left > \"$TMPDIR/a/b/c/left.txt\" \
                && ln -s \"$PWD/kept\" \"$TMPDIR/a/out\" \
                && chmod 000 \"$TMPDIR/a/b\" && chmod 500 \"$TMPDIR/a\" && printf '%s' \"$TMPDIR\"";
@@ -215,12 +223,9 @@ fn a_temporary_directory_the_command_shut_is_removed_all_the_same() {
         std::fs::read_to_string(work.join("kept/file.txt")).expect("still there"),
         "kept"
     );
-    let mode = std::os::unix::fs::PermissionsExt::mode(
-        &std::fs::metadata(work.join("kept"))
-            .expect("still there")
-            .permissions(),
-    );
-    assert_ne!(mode & 0o700, 0, "opened up through the link: {mode:o}");
+    // as it was: the removal opens what it removes up to its owner, and one that followed the
+    // link would leave owner bits behind as well
+    assert_eq!(mode(), before, "its mode was changed through the link");
 }
 
 /// A temporary directory nested deeper than its removal follows keeps what is down there, and the
