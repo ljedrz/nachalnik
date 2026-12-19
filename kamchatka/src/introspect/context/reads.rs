@@ -965,10 +965,11 @@ pub(super) fn budget(kernel: &Kernel, mine: &Mine, own: Option<ContextId>) -> St
         "sending",
         "if all go",
     ));
+    let freed = going.freed_by_eliding(kernel, &costly);
     let mut running = 0;
     for item in &costly {
         let cost = going.costs.get(&item.id).copied().unwrap_or(0);
-        running += cost;
+        running += freed.get(&item.id).copied().unwrap_or(cost);
         // saying `not yours` saves a call that would only be refused: the item is not the model's
         // to move, the same reason a move gives
         let whose = match protected(item, mine, own) {
@@ -993,9 +994,10 @@ pub(super) fn budget(kernel: &Kernel, mine: &Mine, own: Option<ContextId>) -> St
         ));
     }
     out.push_str(
-        "\nthe fifth column is what eliding everything down to that row would save, give or take \
-         what the markers cost. A row that says it is holding something is holding it out of the \
-         request already - giving that row up frees the fourth column and not the rest.\n",
+        "\nthe fifth column is what eliding everything down to that row would save. Eliding a \
+         reply keeps its tool calls, so a reply that is mostly a long call saves little. A row \
+         that says it is holding something is holding it out of the request already - giving \
+         that row up frees at most the fourth column and not the rest.\n",
     );
 
     out
