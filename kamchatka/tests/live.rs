@@ -1453,6 +1453,7 @@ async fn a_shortened_read_is_reported_and_the_limit_can_be_raised() {
         flat(&mut app)
     );
     assert_eq!(limits.of("exec:run"), Some(64_000));
+    let raised = results(&app).len();
 
     send(
         &mut app,
@@ -1478,8 +1479,7 @@ async fn a_shortened_read_is_reported_and_the_limit_can_be_raised() {
     assert!(
         !results(&app)
             .iter()
-            .skip_while(|r| !r.contains("truncated"))
-            .skip(1)
+            .skip(raised)
             .any(|r| r.contains("truncated")),
         "nothing was cut after the limit was raised: {:?}",
         results(&app)
