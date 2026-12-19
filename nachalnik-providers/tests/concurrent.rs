@@ -60,7 +60,7 @@ async fn refusing() -> (String, Arc<AtomicUsize>) {
 }
 
 /// Makes request after request through a kernel while another thread reads its model, and says
-/// whether they all came back.
+/// whether they all came back in time; a failure on the way is a panic of its own.
 ///
 /// note: on a thread and a runtime of their own, waited on from here. A thread stuck on a lock
 /// cannot be stopped, and a runtime that owns one cannot be dropped, so a deadlock inside the
@@ -102,7 +102,15 @@ fn asked_while_read(provider: impl FnOnce(String) -> Arc<dyn Provider> + Send + 
         });
     });
 
-    finished.recv_timeout(Duration::from_secs(30)).is_ok()
+    match finished.recv_timeout(Duration::from_secs(30)) {
+        Ok(()) => true,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => false,
+        // the thread ended without saying it was done, which is a failure inside it - its panic is
+        // above this one - and not the two waiting on each other
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            panic!("the requests failed rather than hung; the reason is above")
+        }
+    }
 }
 
 #[cfg(feature = "openai")]
