@@ -76,6 +76,11 @@ minor bump may break you.
 
 ### fixed
 
+- **`context`'s `budget` says what eliding its costliest items would free, not what they
+  cost.** Eliding a reply keeps its tool calls, so a reply that is mostly a long call, such as a
+  file written whole, frees almost nothing. The list added up the costs anyway: a model told it
+  could free about 26,000 tokens by eliding ten replies freed 83. The running column is now
+  measured by projecting the context with those items elided.
 - **A note the model wrote with `context` reaches it marked as its own.** A note goes out as a
   message from the user, headed only by its label, and a model reading its pinned notes there
   decided after each one that the person was echoing the note back. It now goes out under a line

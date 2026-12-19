@@ -1111,7 +1111,8 @@ async fn a_limit_the_provider_gives_is_said() {
     assert!(said[2].contains("% full, ~"), "{}", said[2]);
 }
 
-/// The fifth column of the expensive list is the running total of the fourth.
+/// The fifth column of the expensive list is the running total of what eliding each row frees: the
+/// fourth, less the marker that takes its place.
 ///
 /// note: what the model is asked to read the list for. `budget` exists so a compaction decision
 /// can be made, and the decision is "where do I cut" - which is a question about the sum of the
@@ -1148,14 +1149,64 @@ async fn the_running_column_of_the_expensive_list_is_the_sum_of_the_one_beside_i
         "three items are going into the request, so each has a row: {rows:?}"
     );
 
-    let mut sum = 0;
+    let mut was = 0;
     for (sending, running) in &rows {
-        sum += sending;
-        assert_eq!(
-            *running, sum,
-            "eliding everything down to this row frees what the rows above it send"
+        let frees = running - was;
+        assert!(
+            frees <= *sending && frees + 20 >= *sending,
+            "eliding a file frees what it sends, less a marker: {frees} of {sending} in {rows:?}"
         );
+        was = *running;
     }
+}
+
+/// A reply that is mostly a long call is said to free little when elided, since eliding keeps the
+/// call.
+///
+/// note: the list once added up what each row cost. A model asked to clean up its context elided
+/// its ten costliest replies on that, expecting some 26,000 tokens, and freed 83: they were files
+/// written whole and the thinking behind them, and eliding a reply keeps its calls.
+#[tokio::test]
+async fn the_expensive_list_says_a_reply_that_is_mostly_a_call_frees_little() {
+    let (kernel, _provider, _anchor) = agent(one_turn(vec![call(
+        "c1",
+        "context",
+        json!({ "action": "budget" }),
+    )]));
+
+    kernel.push(ContextItem::user("write it"));
+    let reply = kernel.push(ContextItem::assistant(
+        "",
+        vec![nachalnik::ToolCall::new(
+            "w1",
+            "fs",
+            Arc::new(json!({ "action": "write", "content": "w".repeat(8_000) })),
+        )],
+    ));
+    kernel.push(ContextItem::tool_result(
+        "w1".into(),
+        "fs",
+        "written",
+        false,
+    ));
+    kernel.push(ContextItem::user("go"));
+
+    kernel.turn().await.expect("the turn ran");
+
+    let figure = |it: &str| it.replace(',', "").parse::<usize>().unwrap();
+    let said = answered(&kernel);
+    let row: Vec<&str> = said
+        .lines()
+        .find(|line| line.split_whitespace().next() == Some(&reply.0.to_string()))
+        .unwrap_or_else(|| panic!("the reply has a row: {said}"))
+        .split_whitespace()
+        .collect();
+    let (sending, running) = (figure(row[3]), figure(row[4]));
+    assert!(sending > 1_000, "the call is what it sends: {said}");
+    assert!(
+        running < 100,
+        "and eliding it would keep the call, so frees little: {said}"
+    );
 }
 
 /// Every state `budget` says the model sets is one this tool has an action for.

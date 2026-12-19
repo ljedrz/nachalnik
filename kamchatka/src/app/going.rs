@@ -7,9 +7,12 @@
 //! `app/mod.rs`, which is this terminal's own state, because it is a reading of the kernel, and the
 //! model's account of its own budget and the person's are meant to be one piece of arithmetic.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
-use nachalnik::{Block, ContextId, ContextItem, Kernel, Message};
+use nachalnik::{Block, ContextId, ContextItem, ContextState, Kernel, Message};
 
 /// What the next request does with each context item.
 ///
@@ -181,6 +184,53 @@ impl Going {
     pub fn held_back(&self, item: &ContextItem) -> usize {
         self.holds(item)
             .saturating_sub(self.costs.get(&item.id).copied().unwrap_or(0))
+    }
+
+    /// What eliding each of these items would take off the next request.
+    ///
+    /// note: not what each one costs. An elided turn keeps its calls, which still answer their
+    /// results, so a turn that is mostly a long call (a file written whole) frees almost nothing.
+    /// Measured by projecting the context with these items elided, so the answer is the
+    /// projector's and not a second copy of its rules here. The marker is the projector's own
+    /// default, since the note a real elision gives it is not known yet.
+    ///
+    /// note: where the projection cannot say which message is which item's, the item's cost is
+    /// the best figure there is.
+    pub fn freed_by_eliding(
+        &self,
+        kernel: &Kernel,
+        items: &[Arc<ContextItem>],
+    ) -> BTreeMap<ContextId, usize> {
+        let cost = |id: &ContextId| self.costs.get(id).copied().unwrap_or(0);
+        let chosen: BTreeSet<ContextId> = items.iter().map(|item| item.id).collect();
+        let elided: Vec<Arc<ContextItem>> = kernel
+            .items()
+            .into_iter()
+            .map(|item| match chosen.contains(&item.id) {
+                true => {
+                    let mut item = (*item).clone();
+                    item.state = ContextState::Elided;
+                    item.note = None;
+                    Arc::new(item)
+                }
+                false => item,
+            })
+            .collect();
+        let projection = kernel.projector().project(&elided);
+        if projection.included.len() != projection.messages.len() {
+            return chosen.iter().map(|id| (*id, cost(id))).collect();
+        }
+
+        let counter = kernel.counter();
+        let mut freed: BTreeMap<ContextId, usize> =
+            chosen.iter().map(|id| (*id, cost(id))).collect();
+        for (id, message) in projection.included.iter().zip(&projection.messages) {
+            if let Some(frees) = freed.get_mut(id) {
+                *frees = cost(id).saturating_sub(counter.count_message(message));
+            }
+        }
+
+        freed
     }
 
     /// Whether the next request carries this turn's reasoning; `None` where that cannot be told.
