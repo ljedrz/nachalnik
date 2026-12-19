@@ -363,7 +363,17 @@ async fn a_compact_from_a_client_is_proposed_and_answered() {
     let heard = peer
         .until(|message| matches!(message, Message::Failed { about, .. } if about == "compact"))
         .await;
-    assert!(matches!(heard.last(), Some(Message::Failed { .. })));
+    let Some(Message::Failed { error, .. }) = heard.last() else {
+        unreachable!("just matched")
+    };
+    assert!(
+        error.contains("no compaction is waiting on an answer"),
+        "{error}"
+    );
+    assert!(
+        !elided(&session.kernel),
+        "a take with nothing proposed took something"
+    );
 
     for take in [false, true] {
         peer.send(Command::Submit {
