@@ -1080,6 +1080,21 @@ async fn setup_tools_says_what_each_tool_is() {
         said.contains("your own context: what is in it, what it costs"),
         "the whole first sentence, not a clipped one and not a blank: {said}"
     );
+    // and so is every other tool's, each whole
+    let specs = kernel.tool_specs();
+    assert!(specs.len() > 1, "{specs:?}");
+    for spec in specs {
+        let first = spec
+            .description
+            .split_once(". ")
+            .map_or(spec.description.as_str(), |(head, _)| head);
+        assert!(!first.is_empty(), "`{}` has no description", spec.id);
+        assert!(
+            said.contains(first),
+            "`{}`'s first sentence is not on the list whole: {first}\n{said}",
+            spec.id
+        );
+    }
 }
 
 /// Arguments that do not parse are answered with the advice `setup` gives about them, which says
