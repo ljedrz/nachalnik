@@ -2011,11 +2011,15 @@ async fn a_class_of_items_can_be_pruned_without_naming_each_one() {
         answers[0].contains("2 item(s) are now elided"),
         "{answers:?}"
     );
-    for item in kernel.items() {
-        if matches!(item.kind, ContextKind::ToolResult { ref tool, .. } if tool == "shell") {
-            assert_eq!(item.state, ContextState::Elided);
-        }
-    }
+    let shell: Vec<ContextState> = kernel
+        .items()
+        .iter()
+        .filter(
+            |item| matches!(item.kind, ContextKind::ToolResult { ref tool, .. } if tool == "shell"),
+        )
+        .map(|item| item.state)
+        .collect();
+    assert_eq!(shell, [ContextState::Elided; 2]);
     // a selector it got wrong is answered with the whole grammar, so the next attempt is an
     // informed one rather than another guess
     assert!(answers[1].contains("is not a selector"), "{answers:?}");
