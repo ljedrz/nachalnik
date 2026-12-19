@@ -624,20 +624,32 @@ async fn a_search_finds_a_blob_by_what_names_it() {
 /// What a turn asked a tool for, and what it thought, are in the context and are found there.
 #[tokio::test]
 async fn search_finds_the_arguments_a_turn_called_a_tool_with() {
-    let (kernel, _provider, _anchor) = agent(one_turn(vec![call(
-        "c1",
-        "context",
-        json!({ "action": "search", "text": "needle.rs" }),
-    )]));
+    let (kernel, _provider, _anchor) = agent(one_turn(vec![
+        call(
+            "c1",
+            "context",
+            json!({ "action": "search", "text": "needle.rs" }),
+        ),
+        call(
+            "c2",
+            "context",
+            json!({ "action": "search", "text": "haystack" }),
+        ),
+    ]));
 
-    kernel.push(ContextItem::assistant(
-        "",
-        vec![call(
-            "t1",
-            "fs",
-            json!({ "action": "read", "path": "src/needle.rs" }),
-        )],
-    ));
+    kernel.push(
+        ContextItem::assistant(
+            "",
+            vec![call(
+                "t1",
+                "fs",
+                json!({ "action": "read", "path": "src/needle.rs" }),
+            )],
+        )
+        .with_reasoning(Some(nachalnik::Content::text(
+            "the haystack is in src, so read it",
+        ))),
+    );
     kernel.push(ContextItem::tool_result(
         nachalnik::ToolCallId::from("t1"),
         "fs",
@@ -648,8 +660,19 @@ async fn search_finds_the_arguments_a_turn_called_a_tool_with() {
 
     kernel.turn().await.expect("the turn failed");
 
-    let said = answered(&kernel);
-    assert!(!said.starts_with("no line of your context"), "{said}");
+    let said = answers_to(&kernel, &["c1", "c2"]);
+    // the arguments
+    assert!(
+        !said[0].starts_with("no line of your context"),
+        "{}",
+        said[0]
+    );
+    // and the reasoning, which says nothing the arguments do
+    assert!(
+        !said[1].starts_with("no line of your context"),
+        "{}",
+        said[1]
+    );
 }
 
 /// A search does not count the turn making the call, or anything else that turn said or thought -
