@@ -1612,6 +1612,34 @@ async fn the_history_a_snapshot_file_carries_reads_back_from_that_file() {
     );
 }
 
+/// A history that is not one is refused in words, and the one already here is left as it was.
+///
+/// note: `-r` says the sentence to the person and goes on, so what matters is that it reads and
+/// that the session keeps the undo history it has rather than half of a broken one.
+#[tokio::test]
+async fn a_history_that_is_not_one_is_refused_and_the_one_here_kept() {
+    let (kernel, _provider, anchor) = agent(one_turn(vec![call(
+        "c1",
+        "context",
+        json!({ "action": "exclude", "ids": [1], "reason": "done with it" }),
+    )]));
+    kernel.push(ContextItem::file("read.rs", "..."));
+    kernel.push(ContextItem::user("drop the file"));
+    kernel.turn().await.expect("the turn failed");
+    let before = anchor.history().saved();
+
+    let refused = anchor
+        .history()
+        .carry(&json!("not a journal"))
+        .expect_err("a string is not a history");
+
+    assert!(
+        refused.contains("the `context` tool's undo history could not be read"),
+        "{refused}"
+    );
+    assert_eq!(anchor.history().saved(), before);
+}
+
 /// The history renders in debug output as a `History`, and says nothing of what it holds.
 ///
 /// note: `History` derives nothing for `Debug` and writes its own, so that a session's recorder,
