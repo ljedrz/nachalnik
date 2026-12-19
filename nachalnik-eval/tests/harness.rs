@@ -2304,7 +2304,20 @@ async fn what_a_caller_asks_of_recursion_is_what_the_run_does() {
         .into_iter()
         .filter(|note| note.contains("at level 1 and a copy of it said"))
         .collect();
+    assert!(
+        outcome.depths.0[0].scores.n > 0,
+        "level one measured nothing"
+    );
     assert_eq!(said.len(), outcome.depths.0[0].scores.n, "{said:?}");
+
+    // and a level past the first says nothing of the kind, which a run two deep has no level to
+    // show
+    let (deeper, _) = run(Recursion::new().depth(3).on(&DEPOT)).await;
+    let said = noted(&deeper)
+        .into_iter()
+        .filter(|note| note.contains("and a copy of it said"))
+        .count();
+    assert_eq!(said, deeper.depths.0[0].scores.n, "only level one says it");
 }
 
 /// The builders of `privilege` reach the run: how many notes each battery asks about, and how
