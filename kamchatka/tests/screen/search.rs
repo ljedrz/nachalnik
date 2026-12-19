@@ -80,6 +80,21 @@ async fn a_tab_shortcut_works_while_a_search_is_open() {
         harness.app.search.is_none(),
         "the box outlived the tab it was over"
     );
+
+    // and the others, each from a box open over the trace; `alt+3` is the trace itself, so it is
+    // reached from a box over the context
+    for (from, digit, to) in [
+        (Tab::Trace, '2', Tab::Context),
+        (Tab::Context, '3', Tab::Trace),
+        (Tab::Trace, '4', Tab::Permissions),
+    ] {
+        harness.tab(from);
+        harness.press(KeyCode::Char('/')).await;
+        harness.type_in("model").await;
+        assert!(harness.app.search.is_some(), "no box over {from:?}");
+        harness.alt(KeyCode::Char(digit)).await;
+        assert_eq!(harness.app.tab, to, "`alt+{digit}` went into the query");
+    }
 }
 
 #[tokio::test]
