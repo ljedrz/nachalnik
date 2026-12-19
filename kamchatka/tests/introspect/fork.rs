@@ -36,8 +36,8 @@ async fn draft_answers_on_a_fork_and_leaves_the_context_alone() {
     assert_eq!(requests.len(), 3);
     // a fork has no tools, which is the whole of what stops it acting
     assert!(requests[1].tools.is_empty());
-    // and nothing it did is in this context: the turn added its own assistant turn and the tool
-    // result, and nothing else
+    // and nothing it did is in this context: the turn added the assistant turn that called it,
+    // the tool result and its closing answer, and nothing else
     assert_eq!(kernel.items().len(), before + 3);
     assert!(
         !kernel
