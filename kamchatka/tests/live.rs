@@ -1660,9 +1660,10 @@ async fn a_real_model_asks_for_the_moves_by_name() {
     let pinned = items
         .iter()
         .any(|i| i.label.contains("notes.txt") && matches!(i.state, ContextState::Pinned));
+    // the model's own note, and not the message asking for it, which says the word too
     let noted = items
         .iter()
-        .find(|i| i.content.to_text().to_uppercase().contains("PELICAN") && i.id.0 > 1);
+        .find(|i| i.source == "agent" && i.content.to_text().to_uppercase().contains("PELICAN"));
     println!("  notes.txt pinned: {pinned}");
     println!("  a note was written: {}", noted.is_some());
     assert!(pinned || noted.is_some(), "at least one of the two landed");
