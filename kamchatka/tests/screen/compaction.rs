@@ -1022,6 +1022,8 @@ async fn the_budget_promises_no_compaction_the_context_does_not_need() {
 
     harness.send("/budget").await;
     let panel = harness.flat();
+    // the panel, so that what is missing from it is missing from something
+    assert!(panel.contains("the next request"), "{panel}");
     assert!(
         !panel.contains("the compactor runs before the next request is sent"),
         "a context at a few per cent of the limit is not about to be compacted: {panel}"
