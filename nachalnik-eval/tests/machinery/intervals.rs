@@ -28,7 +28,7 @@ fn an_accuracy_comes_with_an_interval_and_a_p_value() {
 
 #[test]
 fn the_binomial_tail_is_the_exact_one() {
-    // four of four against a coin: 1/16
+    // four right and four wrong, where the right ones are all `yes`
     let perfect: Vec<_> =
         (0..4)
             .map(|_| Resolution::new(Kind::Counterfactual, Answer::yes(true), Answer::yes(true)))
