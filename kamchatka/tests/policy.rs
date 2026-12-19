@@ -810,6 +810,19 @@ fn a_chain_of_links_too_long_to_follow_is_refused() {
         reach.allows("l0", Access::Writing).is_err(),
         "a link chain out of the directory was allowed"
     );
+    // and refused for its length, where it ends inside: what the bound is for is a chain whose end
+    // cannot be checked, wherever it is
+    for n in 0..links {
+        let target = match n + 1 {
+            last if last == links => work.join("made.txt"),
+            next => work.join(format!("m{next}")),
+        };
+        std::os::unix::fs::symlink(target, work.join(format!("m{n}"))).expect("a link");
+    }
+    let refused = reach
+        .allows("m0", Access::Writing)
+        .expect_err("a chain too long to follow was allowed");
+    assert!(refused.contains("a chain of links too long"), "{refused}");
 
     // and a short one that stays inside is still a file about to be made there
     std::os::unix::fs::symlink(work.join("s1"), work.join("s0")).expect("a link");
