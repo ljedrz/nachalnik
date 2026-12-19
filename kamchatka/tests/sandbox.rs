@@ -697,16 +697,26 @@ fn a_command_cannot_read_private_files_outside_it() {
     }
     // outside the working directory *and* outside the system paths, which is the part somebody
     // installing this actually cares about
-    let (ok, said) = run(
-        &sandbox(common::workdir("read"), true, Network::Shut),
-        "cat /home/*/.bashrc",
+    //
+    // note: a file this test made, rather than whatever `/home` happens to hold: a glob that
+    // matched nothing failed with "No such file" whether or not anything was confined
+    let private = common::scratch("read-private").join("secret.txt");
+    std::fs::write(&private, "the secret").expect("a file to keep out");
+    let cmd = format!("cat {}", private.display());
+    let unconfined = std::process::Command::new("sh")
+        .args(["-c", &cmd])
+        .output()
+        .expect("sh is here");
+    assert!(
+        String::from_utf8_lossy(&unconfined.stdout).contains("the secret"),
+        "the file is readable unconfined, so a refusal below is the sandbox's"
     );
 
+    let (ok, said) = run(&sandbox(common::workdir("read"), true, Network::Shut), &cmd);
+
     assert!(!ok, "reading outside the sandbox should fail: {said}");
-    assert!(
-        said.contains("Permission denied") || said.contains("No such file"),
-        "{said}"
-    );
+    assert!(!said.contains("the secret"), "{said}");
+    assert!(said.contains("Permission denied"), "{said}");
 }
 
 #[test]
