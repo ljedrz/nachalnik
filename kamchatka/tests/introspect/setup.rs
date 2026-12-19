@@ -675,10 +675,12 @@ async fn setup_permissions_says_an_undecided_server_stops_a_call_whatever_its_ro
     let policy = Arc::new(Careful::new());
     policy.set(&Subject::parse("setup"), Verdict::Allow);
     // a server nobody has answered for, whose one tool's own row says allowed
-    kernel.add_tool(Arc::new(nachalnik::test::ConstTool::new(
-        "py__spew", "did it",
-    )));
+    let declared = nachalnik::Capability::of(nachalnik::Domain::Other("mcp".into()), "call");
+    kernel.add_tool(Arc::new(
+        nachalnik::test::ConstTool::new("py__spew", "did it").with_capabilities([declared.clone()]),
+    ));
     policy.came_from("py__spew", "py");
+    policy.set(&Subject::Capability(declared.clone()), Verdict::Allow);
     policy.set(&Subject::Server("py".to_owned()), Verdict::Ask);
     kernel.set_policy(policy.clone());
     let _anchor = introspect::install(
@@ -703,9 +705,18 @@ async fn setup_permissions_says_an_undecided_server_stops_a_call_whatever_its_ro
         said.contains("consulted beside the rows above"),
         "an undecided server is not answered by a row naming its operation: {said}"
     );
-    // the policy agrees with the sentence: the tool's own row allows it, and the server does not
+    // the policy agrees with the sentence: the tool's own row allows it, and a call of it is
+    // still a question, because the server has not been answered for
+    let asked = nachalnik::ToolCall::new("c9", "py__spew", json!({}));
+    let request = nachalnik::PermissionRequest {
+        id: nachalnik::PermissionId(9),
+        call: asked.id.clone(),
+        tool: "py__spew".to_owned(),
+        capabilities: vec![declared],
+        args: asked.args.clone(),
+    };
     assert_eq!(
-        policy.stance(&Subject::Server("py".to_owned())),
+        policy.verdict(&request),
         Verdict::Ask,
         "the report and the policy disagree about the same tool"
     );
