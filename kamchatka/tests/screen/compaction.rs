@@ -162,7 +162,7 @@ async fn a_compactor_with_nothing_left_to_elide_stops_asking() {
 
     let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
     assert!(
-        trim.should_compact(&budget()),
+        trim.wants_room(&budget()),
         "still over the threshold, which is the case this is about"
     );
     for _ in 0..5 {
@@ -217,7 +217,7 @@ async fn compaction_does_not_ask_for_a_result_that_is_pinned() {
     };
     let budget = || against(kernel, Some(1_000));
     assert!(
-        trim.should_compact(&budget()),
+        trim.wants_room(&budget()),
         "well over the threshold, which is the case this is about"
     );
 
@@ -320,7 +320,7 @@ async fn compaction_does_not_elide_a_result_smaller_than_the_marker_replacing_it
     let budget = || against(&kernel, Some(1_000));
 
     let before = budget().context_tokens;
-    assert!(trim.should_compact(&budget()), "over the threshold");
+    assert!(trim.wants_room(&budget()), "over the threshold");
     assert!(
         trim.plan(&kernel.items(), &budget()).await.is_none(),
         "there is nothing here worth eliding, so there is no plan"
@@ -435,7 +435,7 @@ async fn a_pass_that_would_grow_the_request_takes_nothing() {
 
     let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
     assert!(
-        trim.should_compact(&budget()),
+        trim.wants_room(&budget()),
         "over the threshold, which is the case this is about"
     );
     assert!(
@@ -796,10 +796,9 @@ async fn a_blob_goes_even_when_the_count_says_there_is_room() {
         budget().fraction_used().unwrap() < trim.threshold,
         "and the threshold is nowhere near, which is what a context of pictures always reports"
     );
-    // so the pass is only reached at all because the budget says something in it has no price
-    // on it. Without that, `should_compact` sleeps through the one state it is most needed in
+    // and the budget says something in it has no price on it, which is the state the pass has to
+    // act in with the threshold nowhere near
     assert_eq!(budget().uncounted, 1);
-    assert!(trim.should_compact(&budget()));
 
     let plan = trim
         .plan(&kernel.items(), &budget())
@@ -824,8 +823,8 @@ async fn a_blob_goes_even_when_the_count_says_there_is_room() {
     );
 }
 
-/// A picture the pass may not touch does not turn into a plan. `should_compact` now answers yes
-/// to anything unpriced, and a pinned one stays unpriced forever - so the pass is asked before
+/// A picture the pass may not touch does not turn into a plan. `should_compact` answers yes to
+/// every request, and a pinned picture stays unpriced forever - so the pass is asked before
 /// every request for the rest of the session, and each of those asks has to come back empty. A
 /// plan is not nothing: it is a summary in the context and an undo spent.
 #[tokio::test]
@@ -847,7 +846,7 @@ async fn an_unpriced_item_the_pass_may_not_take_produces_no_plan() {
         target: 0.5,
     };
     let budget = || against(kernel, Some(1_000_000));
-    assert!(trim.should_compact(&budget()), "something here is unpriced");
+    assert!(budget().uncounted > 0, "something here is unpriced");
 
     let (items, undo) = (kernel.items().len(), kernel.with_context(|c| c.undo_len()));
     for _ in 0..5 {
