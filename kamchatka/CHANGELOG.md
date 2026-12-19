@@ -76,6 +76,9 @@ minor bump may break you.
 
 ### fixed
 
+- **`pgup` and `pgdn` on the trace tab move a whole window of it.** They moved by the chat's
+  height as of its last frame, which is shorter than the trace's, so each page repeated the last
+  few lines of the one before.
 - **`log` names the entry in `kinds` that is not a name.** A refused `kinds` list said only that
   not every entry was one. It now quotes the entry and gives its position.
 - **`context look` samples a turn's reasoning and its blocks, as it does its content.** Without

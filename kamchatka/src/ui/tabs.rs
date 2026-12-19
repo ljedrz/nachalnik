@@ -1340,6 +1340,10 @@ pub(super) fn draw_trace(frame: &mut Frame, app: &mut App, inner: Rect) -> Scrol
     // it is a log, so it is read from the bottom; `trace_scroll` counts upwards from there
     let bottom = lines.len().saturating_sub(height);
     app.trace_scroll = app.trace_scroll.min(bottom);
+    // what `pgup` and `pgdn` move it by: this pane's height, and not the chat's from whenever that
+    // was last drawn, which is a window too many or too few wherever the two differ, as they do
+    // with the search box open over this one
+    app.viewport = height;
     let at = bottom - app.trace_scroll;
     let total = lines.len();
 
