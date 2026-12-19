@@ -924,6 +924,7 @@ async fn the_first_line_of_a_session_names_keys_that_do_what_it_says() {
     harness.app.greet();
     let screen = harness.screen();
     assert!(screen.contains("ctrl+t"), "{screen}");
+    let greeting = harness.flat();
 
     // it opened with `tab moves to the context`, which tab has never done: on the chat tab there
     // is nothing to move the focus to
@@ -964,6 +965,10 @@ async fn the_first_line_of_a_session_names_keys_that_do_what_it_says() {
     // and every key it names is one F1 lists, which is itself checked against the code
     let help = ui::everything();
     for key in ["ctrl+t", "alt+tab", "alt+1", "ctrl+p", "F1"] {
+        assert!(
+            greeting.contains(key),
+            "the greeting no longer offers `{key}`: {greeting}"
+        );
         assert!(
             help.contains(key) || help.contains(&key.to_lowercase()),
             "the greeting offers `{key}` and the help does not mention it"
