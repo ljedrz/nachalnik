@@ -1359,7 +1359,8 @@ async fn a_session_resumed_without_its_record_is_still_a_session() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// A load while calls are decided and waiting does not leave them to run against what it loaded.
+/// A load while calls are decided and waiting is refused, so they never run against what it would
+/// have loaded.
 #[tokio::test]
 async fn a_load_does_not_leave_the_set_aside_calls_waiting_to_run() {
     let dir = common::scratch("load-ready");
@@ -1398,10 +1399,15 @@ async fn a_load_does_not_leave_the_set_aside_calls_waiting_to_run() {
         .items()
         .iter()
         .any(|item| item.is_projected() && item.content.to_text().contains("4817"));
+    // refused, rather than loaded under them: the calls are still this session's to run or drop,
+    // and they are left as they were
+    assert!(!loaded, "the load went in under the waiting calls");
+    let screen = second.flat();
     assert!(
-        !loaded || second.app.kernel.pending_calls().is_empty(),
-        "the loaded context has the set-aside session's calls waiting to run"
+        screen.contains("not while the model's calls are decided and waiting to run"),
+        "{screen}"
     );
+    assert_eq!(second.app.kernel.pending_calls().len(), 1, "{screen}");
 
     let _ = std::fs::remove_dir_all(&dir);
 }
