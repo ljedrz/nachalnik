@@ -57,7 +57,7 @@ async fn a_line_that_never_ends_is_not_held_past_the_ceiling() {
     let args = json!({ "call": { "action": "run", "cmd": "head -c 2000000000 /dev/zero" } });
 
     let before = peak();
-    shell
+    let output = shell
         .invoke(&call("c1", "shell", args), OutputSink::disconnected())
         .await
         .expect("the tool answers either way");
@@ -68,6 +68,18 @@ async fn a_line_that_never_ends_is_not_held_past_the_ceiling() {
         "reading two gigabytes with no newline in them held {} MB",
         held >> 20
     );
+    // and it was read to its end: a ceiling is only worth something on a stream that was read
+    let said = output.content.to_text();
+    assert!(
+        said.starts_with("exit: 0"),
+        "{}",
+        &said[..said.len().min(200)]
+    );
+    let unkept: usize = said
+        .split_once(" more bytes of output were read and not kept")
+        .and_then(|(before, _)| before.rsplit_once('[')?.1.parse().ok())
+        .unwrap_or_else(|| panic!("{}", &said[..said.len().min(200)]));
+    assert!(unkept >= 2_000_000_000 - KEPT, "{unkept}");
 }
 
 /// Output that is not text is held to the ceiling as it is kept, not as it arrived.
