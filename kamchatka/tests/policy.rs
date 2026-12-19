@@ -988,6 +988,18 @@ fn a_path_allow_does_not_lift_the_question_the_operation_asks() {
     assert_eq!(asking_about(&policy, ".env"), Verdict::Ask);
     policy.set(&Subject::parse(".env*"), Verdict::Allow);
     assert_eq!(asking_about(&policy, ".env"), Verdict::Allow);
+
+    // nor does it reopen an operation refused outright, by its own rule or its domain's
+    for refused in ["fs:read", "fs"] {
+        let policy = Careful::new();
+        policy.set(&Subject::parse("*.rs"), Verdict::Allow);
+        policy.set(&Subject::parse(refused), Verdict::Deny);
+        assert_eq!(
+            asking_about(&policy, "src/main.rs"),
+            Verdict::Deny,
+            "a path allow reopened `{refused}`"
+        );
+    }
 }
 
 /// A call refused because nobody is here to answer says the refusal lasts the run, which is what
