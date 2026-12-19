@@ -2729,31 +2729,30 @@ fn restart_writes_the_session_out_and_starts_another() {
     assert_eq!(names.len(), 2, "both records have the same name: {logs:?}");
 
     // the line after the restart was read, and it went into the session that came after it
-    let mut snapshots: Vec<(std::time::SystemTime, String)> = names
+    //
+    // note: told apart by what they hold rather than by when they were written: two snapshots
+    // written in one tick of the clock the file system stamps them with have the same time
+    let snapshots: Vec<String> = names
         .iter()
         .map(|name| {
-            let at = dir.join("kamchatka").join(format!("{name}.json"));
-            let when = std::fs::metadata(&at)
-                .and_then(|it| it.modified())
-                .expect("a snapshot beside every log");
-
-            (when, std::fs::read_to_string(&at).expect("it is readable"))
+            std::fs::read_to_string(dir.join("kamchatka").join(format!("{name}.json")))
+                .expect("a snapshot beside every log")
         })
         .collect();
-    snapshots.sort_by_key(|(when, _)| *when);
-    let (first, second) = (&snapshots[0].1, &snapshots[1].1);
-
-    assert!(
-        first.contains("before the restart"),
-        "the session that was restarted did not keep what was said in it"
+    let (first, second): (Vec<&String>, Vec<&String>) = snapshots
+        .iter()
+        .partition(|snapshot| snapshot.contains("before the restart"));
+    assert_eq!(
+        first.len(),
+        1,
+        "the session that was restarted did not keep what was said in it, or the fresh one \
+         carried it over"
     );
+    let second = second[0];
+
     assert!(
         second.contains("after the restart"),
         "the line after /restart was swallowed with the old reader's buffer"
-    );
-    assert!(
-        !second.contains("before the restart"),
-        "the fresh session carried the old one's conversation into it"
     );
 }
 
