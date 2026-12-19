@@ -2501,6 +2501,10 @@ async fn a_ctrl_c_at_a_served_session_stops_the_turn_and_ends_it() {
         prose.push_str(&line);
         prose.push('\n');
     }
+    assert!(
+        prose.contains("wait"),
+        "the turn never reached its call: {prose}"
+    );
 
     let sent = std::process::Command::new("kill")
         .args(["-INT", &host.id().to_string()])
@@ -2522,6 +2526,24 @@ async fn a_ctrl_c_at_a_served_session_stops_the_turn_and_ends_it() {
         }
     };
     assert_eq!(status.code(), Some(130), "a `ctrl+c` leaves with 130");
+    // and the turn was stopped rather than left: the client, which leaves as the session ends, has
+    // the records of the interrupt and of the request it cut short
+    let mut records = String::new();
+    tokio::time::timeout(
+        PATIENCE,
+        tokio::io::AsyncReadExt::read_to_string(
+            client.stdout.as_mut().expect("a pipe"),
+            &mut records,
+        ),
+    )
+    .await
+    .expect("the client did not leave with the session")
+    .expect("the records are text");
+    assert!(records.contains("\"turn.interrupted\""), "{records}");
+    assert!(
+        records.contains("\"stop\":{\"other\":\"interrupted\"}"),
+        "{records}"
+    );
     drop(client);
 
     let _ = std::fs::remove_dir_all(&dir);
