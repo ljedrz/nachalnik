@@ -207,6 +207,30 @@ fn the_command_line_wins() {
     assert!(said.contains("of 4,000"), "{said}");
 }
 
+/// A number typed that happens to be the default still beats the file, and one not typed does not.
+///
+/// note: in process, because nothing the program prints says how many requests a turn may make,
+/// and this is the half of `the_command_line_wins` its note is about: a merge that compared values
+/// against the defaults would let the file's 3 win over a typed 8.
+#[test]
+fn a_typed_default_beats_the_file() {
+    use clap::{CommandFactory as _, FromArgMatches as _};
+    use kamchatka::args::Args;
+
+    let merged = |argv: &[&str]| {
+        let matches = Args::command().get_matches_from(argv);
+        let args = Args::from_arg_matches(&matches).expect("the arguments parse");
+        let settings: Settings = serde_json::from_value(json!({ "max-requests-per-turn": 3 }))
+            .expect("the settings parse");
+        args.under(settings, &matches)
+            .expect("the merge")
+            .max_requests_per_turn
+    };
+
+    assert_eq!(merged(&["kamchatka", "--max-requests-per-turn", "8"]), 8);
+    assert_eq!(merged(&["kamchatka"]), 3);
+}
+
 /// The environment beats the file, and the command line beats the environment.
 ///
 /// note: `--model` is the one argument with a variable behind it, so it is the only place the
