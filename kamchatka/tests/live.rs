@@ -1889,6 +1889,7 @@ fn one_word_pdf(word: &str) -> Vec<u8> {
 /// skipped when it is not set.
 #[tokio::test]
 async fn a_pdf_attached_at_the_prompt_is_read_by_the_model() {
+    let _serial = SERIAL.lock().await;
     let Ok(model) = std::env::var("KAMCHATKA_DOCUMENT_MODEL") else {
         eprintln!("no KAMCHATKA_DOCUMENT_MODEL in the environment; skipping");
         return;
@@ -1963,6 +1964,7 @@ async fn a_pdf_attached_at_the_prompt_is_read_by_the_model() {
 /// a question whose answer is only in the part that was carried.
 #[tokio::test]
 async fn a_resumed_session_carries_on_and_the_endpoint_accepts_it() {
+    let _serial = SERIAL.lock().await;
     let (mut app, mut finished) = live!();
 
     // a tool exchange, so the snapshot carries a call and its answer, and a spent identifier
@@ -2059,6 +2061,7 @@ async fn a_resumed_session_carries_on_and_the_endpoint_accepts_it() {
 #[cfg(feature = "mcp")]
 #[tokio::test]
 async fn a_foreign_server_s_tools_reach_a_real_model() {
+    let _serial = SERIAL.lock().await;
     let script = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../nachalnik-mcp/tests/foreign_server.py"
