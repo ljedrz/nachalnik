@@ -546,3 +546,32 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   `/slots` reports as that slot's `n_ctx`; the limit would then be too high, and the compactor
   would start too late. Unblocked by such a server, to compare the two numbers, and then reading
   `/slots` when they differ.
+
+- **Tests that take a mode `000` to mean unreadable fail when the suite runs as root.** Root reads,
+  writes and connects through mode `000` whatever it says: the stale-socket half of
+  `kamchatka/tests/remote/refused.rs`, `a_directory_that_may_only_be_searched_is_still_reached` in
+  `boundary.rs`, and the refusals in `files.rs` that shut a file or a directory all rest on it. CI
+  runs as an ordinary user, so none of them fails there. It waits on deciding whether a run as
+  root is one the suite owes an answer to; if it is, each would skip under an effective user id of
+  0, saying so, as the tests that need Landlock skip without it.
+
+- **`the_default_ladder_runs_the_whole_dossier_set` checks arithmetic no experiment does.** It sums
+  every dossier's battery of 7 and asserts at least 40 items, beside a comment naming a floor of
+  32 paired items. No experiment's default battery is 7 (`feedback` asks 6, `instrumented` 9,
+  `privilege` 5), and no default ladder is run. It waits on the person who preregistered the floor
+  saying which experiment's items it counts, so the test can sum that experiment's batteries at
+  their defaults.
+
+- **Two provider live tests check less than their names say.** In
+  `nachalnik-providers/tests/anthropic_live.rs`, `round_trip` checks the answer holds `kotelnaya`,
+  which the prompt and the echo both carry, so it does not show the tool's result was read; a tool
+  returning a word the prompt does not hold would. In the same file the cache half of
+  `an_instruction_added_later_is_followed_and_the_cache_kept` asserts only on the branch where the
+  instruction went in place, and `signed_thinking_goes_back_with_the_call_it_came_before` checks
+  the signature on the turn kept rather than on the request that sent it back. In
+  `responses_live.rs`, the sealed-reasoning test checks the kernel's context, not the second
+  request. Each change needs a run against the endpoint to check, and it waits on a key for it.
+
+- **`an_smc_socket_is_refused_under_a_refused_network` has not been seen to pass.** It needs a
+  machine where the network gate holds and the kernel has SMC, and it skips everywhere else. It
+  waits on a run on such a machine; a CI runner is one if its kernel has SMC.
