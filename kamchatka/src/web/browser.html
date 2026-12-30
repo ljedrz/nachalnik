@@ -352,7 +352,24 @@
   }
   button:disabled { opacity: .4; }
   #question { display: none; }
-  #question.open { display: block; }
+  /* note: what a question says has no length anybody can predict, since a call can hold a whole
+     script, and the page around it does not scroll. So the question has a ceiling, its text
+     scrolls inside `#reading`, and the answers keep their height below it. Without the ceiling a
+     long call pushes the answers off the bottom of the page, where nothing can reach them */
+  #question.open {
+    display: flex; flex-direction: column; max-height: calc(var(--tall, 100dvh) * 0.6);
+  }
+  /* the shade along the bottom is there only while there is more to read below: the first
+     background scrolls with the text and covers the second at its end. A phone draws no scrollbar
+     until something moves, and nobody should allow a command without knowing they saw part of it */
+  #reading {
+    flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin-bottom: 8px;
+    background:
+      linear-gradient(var(--bg), var(--bg)) bottom / 100% 20px no-repeat local,
+      linear-gradient(transparent, var(--line)) bottom / 100% 20px no-repeat scroll;
+  }
+  #reading > :last-child, #reading > :has(+ [hidden]:last-child) { margin-bottom: 0; }
   #question p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
   /* note: the band goes above the command rather than below it, which is where the terminal puts
      it and for the same reason: what it buys is the half-second before somebody reads the command,
@@ -362,7 +379,7 @@
   #rating .sure, #rating .why { font-weight: 400; color: var(--dim); }
   .reads { color: var(--reads); } .changes { color: var(--changes); } .grave { color: var(--bad); }
   /* every answer the same size, four to a row: the four answers to the call, then the ways out */
-  #answers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  #answers { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   #answers button { padding: 8px 4px; }
   /* a command that reached for the network has no tool to describe and no calls to drop */
   #question.reach #detail, #question.reach #drop { display: none; }
@@ -370,10 +387,10 @@
   #question.compaction #answers button:not(.compaction), #question:not(.compaction) .compaction {
     display: none;
   }
+  /* no scrolling of its own: a box that scrolls inside one that scrolls is hard to use by touch */
   #details {
     margin: 0 0 8px; padding: 8px; font: inherit; font-size: var(--small); white-space: pre-wrap;
-    overflow-wrap: anywhere; overflow: auto; border: 1px solid var(--line); border-radius: 6px;
-    max-height: calc(var(--tall, 100dvh) * 0.3);
+    overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: 6px;
   }
   .allow { border-color: var(--user); } .deny { border-color: var(--bad); }
   /* note: the corner a person's eye is already in, because the model's name is there and it is the
@@ -456,9 +473,11 @@
     <button id="send" type="submit">send</button>
   </form>
   <div id="question">
-    <p id="rating" hidden></p>
-    <p id="asked"></p>
-    <pre id="details" hidden></pre>
+    <div id="reading">
+      <p id="rating" hidden></p>
+      <p id="asked"></p>
+      <pre id="details" hidden></pre>
+    </div>
     <div id="answers">
       <button class="allow" data-grant="allow">allow</button>
       <button class="allow" data-grant="always"
@@ -486,6 +505,7 @@ const log = document.getElementById("log");
 const prompt = document.getElementById("prompt");
 const line = document.getElementById("line");
 const question = document.getElementById("question");
+const reading = document.getElementById("reading");
 const asked = document.getElementById("asked");
 const rating = document.getElementById("rating");
 const resume = document.getElementById("continue");
@@ -2029,7 +2049,7 @@ function showQuestion() {
       `${reached.cmd}\nis running and has reached for the network; the answer holds for the rest ` +
       "of it. \"always\" allows the network from now on, and \"never\" refuses it";
   } else if (compaction) {
-    // the list in the box the details use, which scrolls, so a long one leaves the answers in view
+    // the list goes in the box the details use
     asked.textContent =
       `compacting would take ${compaction.count} item(s), holding ` +
       `${compaction.holding.toLocaleString()} tokens - less what the markers cost. Nothing has ` +
@@ -2045,7 +2065,13 @@ function showQuestion() {
     details.hidden = true;
   }
   band(next);
-  attention.asked(next ? `q${next.id}` : reached ? `r${reached.id}` : null, asked.textContent);
+  const id = next ? `q${next.id}` : reached ? `r${reached.id}` : null;
+  // a new question is read from its start. The same one drawn again, as when its rating arrives,
+  // stays where the reader has scrolled it
+  const drawn = id ?? (compaction ? "compaction" : "");
+  if (drawn !== reading.dataset.drawn) reading.scrollTop = 0;
+  reading.dataset.drawn = drawn;
+  attention.asked(id, asked.textContent);
 }
 
 /**
@@ -2185,6 +2211,8 @@ detail.onclick = () => {
   if (!opening) return;
   // asked each time it opens rather than kept, because the tools a session offers can change
   described(undefined);
+  // they open below the call, which can be longer than the box shows
+  reading.scrollTop = details.offsetTop - reading.offsetTop;
   send({ do: "describe", tool: next.tool });
 };
 

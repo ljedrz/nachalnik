@@ -226,6 +226,11 @@ minor bump may break you.
   `--api anthropic`, with only that key set, was refused at startup with "set KAMCHATKA_API_KEY".
   The key is still sent nowhere else, and `--help` no longer says it is read only with
   `--api anthropic`.
+- **A long call no longer pushes the answers off the `--web` page.** The question was as tall as the
+  call it asked about, and the page around it does not scroll, so on a phone a long command left
+  no way to reach **allow**, **deny** or any other button. The question now takes at most
+  three fifths of the page and its text scrolls above the buttons, with a shade along the bottom
+  while there is more to read. The details scroll with it rather than in a box of their own.
 - **<kbd>enter</kbd> on the `--web` page no longer sends while an input method is composing.**
   Picking a word in a Japanese, Chinese or Korean input method sent the half-typed line.
 - **`/web` on the `--web` page draws its QR code as a picture**, black on white with the quiet zone
