@@ -77,9 +77,9 @@ impl Exit {
 /// panel would show a spelling nobody could act on. Colouring the joints in place says the same
 /// thing at a glance, in the command as the model wrote it.
 ///
-/// note: worked out here rather than from the highlighter. `synoptic`'s `sh` mode calls every
-/// flag's hyphen an operator - `-n`, `-u`, `-5` - and does not tokenise `|` or `;`, so painting its
-/// operators would colour noise and miss the joints.
+/// note: worked out here rather than from the highlighter. `synoptic`'s `sh` mode calls the hyphen of
+/// `-5` an operator and does not tokenise `;`, so painting its operators would colour something that
+/// is not a joint and miss one that is.
 ///
 /// note: quote-aware, and it gives up rather than guessing.
 /// [`reaches_the_network`](crate::tools::reaches_the_network) splits on these same characters

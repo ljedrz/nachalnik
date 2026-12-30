@@ -766,7 +766,12 @@ async fn a_language_named_in_words_is_coloured_as_the_language_it_names() {
         ("c#", "// a comment", "int x"),
         ("csharp", "// a comment", "int x"),
         ("golang", "// a comment", "var x"),
-        ("makefile", "# a comment", "echo x"),
+        ("makefile", "# a comment", "all: x"),
+        ("kotlin", "// a comment", "val x"),
+        ("haskell", "-- a comment", "module x"),
+        ("elixir", "# a comment", "def x"),
+        ("powershell", "# a comment", "function x"),
+        ("terraform", "# a comment", "resource x"),
     ] {
         let mut harness = Harness::new([]);
         harness.app.say(

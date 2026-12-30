@@ -19,7 +19,7 @@ ignore = [
 
 # note: only the licences the tree actually uses, so adding a new one is a deliberate decision.
 # Dual-licensed crates are covered by MIT or Apache-2.0; the rest are for crates without that
-# option: MPL-2.0 for `nucleo-matcher` and `char_index` (file-level copyleft, which puts no
+# option: MPL-2.0 for `nucleo-matcher` (file-level copyleft, which puts no
 # requirements on our code), CDLA-Permissive-2.0 for the root certificates in
 # `webpki-root-certs`, BSD-2-Clause for `syscalls`, ISC, BSD-3-Clause, Zlib and BSL-1.0 for
 # `ring`, `untrusted`, `rustls-webpki`, `subtle`, `foldhash` and `ryu`, and the Unicode licence for
