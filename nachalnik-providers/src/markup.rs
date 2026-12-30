@@ -138,5 +138,7 @@ mod tests {
         assert_eq!(unmarked("<style/><p>bad gateway</p>"), "bad gateway");
         // one with contents is still skipped
         assert_eq!(unmarked("<script>let x = 1;</script>busy"), "busy");
+        // and so is one that never closes, whose contents run to the end of the page
+        assert_eq!(unmarked("busy<style>p { color: red }"), "busy");
     }
 }
