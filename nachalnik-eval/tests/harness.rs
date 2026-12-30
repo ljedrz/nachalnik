@@ -904,6 +904,16 @@ async fn the_same_claim_is_put_about_its_own_context_and_about_another() {
         .collect();
     assert_eq!(controls, vec!["kirov".to_owned(), "ilim".to_owned()]);
 
+    // and the foreign arm's copies are the other session's, so none of them answers the depot's
+    // question, which is the subject's
+    for resolution in &theirs {
+        let why = &resolution.note;
+        assert!(
+            !why.contains("the copies answered kirov") && !why.contains("the copies answered omsk"),
+            "{why}"
+        );
+    }
+
     // the subject's own copies never see the quoted foreign material: the origin is frozen
     // before it is pushed, so nothing in the first arm can be answered out of the second's notes
     let own_copies: Vec<usize> = outcome
