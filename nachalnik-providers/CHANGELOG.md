@@ -13,6 +13,12 @@ minor bump may break you.
   shared its name with the trait `Dialect` every provider implements, so importing both meant
   renaming one.
 
+### changed
+
+- Requires `nachalnik` 0.13, which is released beside it. Nothing here uses what changed in it, but
+  every provider implements the runtime's `Provider`, so this release cannot be mixed with a
+  0.12-series runtime.
+
 ### fixed
 
 - **The notice for an answer cut off mid-stream says what the connection reported.** It gave only
