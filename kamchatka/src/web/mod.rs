@@ -782,7 +782,8 @@ async fn attach<W: AsyncWrite + Unpin>(
             return Ok(None);
         };
         let refused = first.get("is").and_then(serde_json::Value::as_str) == Some("failed")
-            && first.get("about").and_then(serde_json::Value::as_str) == Some("attach");
+            && first.get("about").and_then(serde_json::Value::as_str)
+                == Some(protocol::about::ATTACH);
         // `since` and not the refusal alone, so there are two attempts and not a loop: an attach
         // carrying no watermark cannot be refused for one
         if refused && since.is_some() {

@@ -40,12 +40,23 @@ pub use frames::{
 /// unrecognised message something a client survives rather than something that ends it.
 pub const VERSION: u32 = 2;
 
-/// What a [`Message::Failed`] is `about` when its client has been let go of for a newer one. A
-/// client takes it as the end rather than as a drop to come back from: coming back would take the
-/// session from whoever has just taken it.
-pub(crate) const REPLACED: &str = "replaced";
+/// What a [`Message::Failed`] is `about` where a client acts on which it is.
+///
+/// note: named once, so that the session and its clients cannot come to spell one differently. A
+/// client that did not recognise its refusal would try again for a minute instead of ending.
+pub(crate) mod about {
+    /// An attach that could not be done, which attaching afresh may mend.
+    pub(crate) const ATTACH: &str = "attach";
+    /// A client that speaks another version of the protocol.
+    pub(crate) const VERSION: &str = "version";
+    /// A projection too large to send in one frame.
+    pub(crate) const PROJECTION: &str = "projection";
+    /// A client let go of for a newer one. A client takes it as the end rather than as a drop to
+    /// come back from: coming back would take the session from whoever has just taken it.
+    pub(crate) const REPLACED: &str = "replaced";
+}
 
-/// Why, as a [`REPLACED`] refusal says it.
+/// Why, as an [`about::REPLACED`] refusal says it.
 pub(crate) const REPLACED_WHY: &str = "another client has attached to this session, and it serves \
                                        one at a time; attaching again takes it back";
 

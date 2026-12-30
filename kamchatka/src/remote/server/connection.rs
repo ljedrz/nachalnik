@@ -111,7 +111,7 @@ where
             () = replaced.notified() => {
                 flush(kernel, &mut last, write).await?;
 
-                return refuse(write, protocol::REPLACED, protocol::REPLACED_WHY.to_owned()).await;
+                return refuse(write, protocol::about::REPLACED, protocol::REPLACED_WHY.to_owned()).await;
             }
             command = protocol::read::<Command>(frames) => match command? {
                 None => return Ok(()),
@@ -344,7 +344,7 @@ impl From<String> for Refused {
     /// Anything else that stops an attach is the attach's.
     fn from(error: String) -> Self {
         Self {
-            about: "attach",
+            about: protocol::about::ATTACH,
             error,
         }
     }
@@ -378,7 +378,7 @@ async fn watermark<W: AsyncWrite + Unpin>(
     match version {
         Some(spoken) if spoken > protocol::VERSION => {
             return Err(Refused {
-                about: "version",
+                about: protocol::about::VERSION,
                 error: format!(
                     "you speak version {spoken} of this protocol and this session speaks {}; the \
                      older end is this one",
@@ -388,7 +388,7 @@ async fn watermark<W: AsyncWrite + Unpin>(
         }
         Some(spoken) if spoken < protocol::VERSION => {
             return Err(Refused {
-                about: "version",
+                about: protocol::about::VERSION,
                 error: format!(
                     "you speak version {spoken} of this protocol and this session speaks {}, \
                      whose records a client of version {spoken} cannot read; update the client",
@@ -434,7 +434,7 @@ async fn watermark<W: AsyncWrite + Unpin>(
         let line = protocol::framed(&projection)?;
         if let Some(bytes) = protocol::overlong(&line) {
             return Err(Refused {
-                about: "projection",
+                about: protocol::about::PROJECTION,
                 error: format!(
                     "this session cannot be attached: its projection is {bytes} bytes even with \
                      its longest lines cut down, more than a client reads in one line ({}). The \

@@ -33,14 +33,6 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   - `kamchatka::endpoint::responses::connect`
   - `kamchatka::endpoint::connect_with`, whose only caller is `endpoint::connect`
 
-- **The names a served session refuses a command by are bare strings at both ends.** A
-  refusal says which command it answers in `about`, as `"attach"`, `"version"` or `"projection"`,
-  and the `--connect` client (`remote/client.rs`) and the web page's server (`web/mod.rs`) each
-  match those literals to decide whether a refusal ends the connection. Only `replaced` is a
-  constant. One enum, serialised to the same strings, would make a renamed
-  command a build error rather than a client that stops recognising its refusal. It changes a
-  public field's type in kamchatka's library, so it waits on the next breaking release.
-
 - **Small helpers are written once per crate rather than shared.** How long a value is as JSON
   (`nachalnik`'s `json_len` and kamchatka's `abridge::measured`), the host of an address without
   its `user:password@` (`nachalnik-providers`' `host_of` and the splits in kamchatka's
