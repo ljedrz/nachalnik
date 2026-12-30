@@ -12,7 +12,6 @@ authors.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 rust-version.workspace = true
 
 # both features are off by default and the docs link to both, so docs.rs must build with them or
