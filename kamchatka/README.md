@@ -136,6 +136,18 @@ files` covers that one server and no other, so give each server a `name=`. The c
 whitespace and nothing is unquoted, so an argument cannot hold a space. A path with a space is two
 arguments; a script that starts the server works around that.
 
+Servers get all of `kamchatka`'s environment variables, but not every server uses them. `mcp-remote`,
+for example, only sends an API key if a `--header` names the variable it is in:
+
+```console
+$ export EXA_API_KEY=…
+$ kamchatka --mcp 'exa=mcp-remote https://mcp.exa.ai/mcp --header x-api-key:${EXA_API_KEY}'
+```
+
+Keep the single quotes, so that `mcp-remote` fills in the key and it doesn't show in the process
+list, and leave no space after the colon. Commands the model runs can read the variable too;
+`--shell-env-exclude` [hides it from them][run-keys].
+
 `fs`'s `grep` and `glob` use ripgrep's libraries directly instead of running `rg`. Without them,
 searching for a symbol would need `exec:run`, which implies every other permission. They need
 `fs:read`, as reading a file does, and are limited by the same path rules, so they let the model
@@ -218,5 +230,6 @@ MIT.
 [contributing]: https://github.com/ljedrz/nachalnik/blob/HEAD/CONTRIBUTING.md
 [guide-introspect]: https://github.com/ljedrz/nachalnik/blob/HEAD/kamchatka/GUIDE.md#-letting-the-agent-read-and-manage-its-own-context
 [advise]: https://github.com/ljedrz/nachalnik/blob/HEAD/kamchatka/RUNNING.md#a-colour-on-the-question
+[run-keys]: https://github.com/ljedrz/nachalnik/blob/HEAD/kamchatka/RUNNING.md#-a-toolchain-lives-in-your-home-directory
 [shot-chat]: https://github.com/ljedrz/nachalnik/raw/HEAD/kamchatka/assets/chat.jpg
 [shot-context]: https://github.com/ljedrz/nachalnik/raw/HEAD/kamchatka/assets/context.jpg
