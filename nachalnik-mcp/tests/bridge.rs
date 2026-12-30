@@ -1026,7 +1026,7 @@ async fn a_call_the_server_never_answers_is_stopped_by_an_interrupt() {
         .content
         .to_text()
         .into_owned();
-    assert!(said.contains("told to stop"), "{said}");
+    assert!(said.contains("was told to stop"), "{said}");
     let waited = std::time::Instant::now();
     while stopped.load(SeqCst) == 0 {
         assert!(
