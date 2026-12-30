@@ -127,7 +127,7 @@ impl Conformance {
     pub async fn check(&self) {
         // reqwest is built with `rustls-no-provider`, so a client cannot reach `https://` until
         // one is named; a caller who built their client by hand has not necessarily done it
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        crate::install_crypto();
 
         let cases: Vec<(&str, Outcome)> = vec![
             (
