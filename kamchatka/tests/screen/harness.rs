@@ -99,6 +99,14 @@ impl Harness {
             .await;
     }
 
+    /// The same key several times over in one read of the terminal, which is how a mouse wheel
+    /// arrives.
+    pub(crate) async fn run(&mut self, code: KeyCode, times: usize) {
+        self.app
+            .on_key_run(KeyEvent::new(code, KeyModifiers::NONE), times)
+            .await;
+    }
+
     /// Presses a key with alt held, which is how the tabs are reached.
     pub(crate) async fn alt(&mut self, code: KeyCode) {
         self.app

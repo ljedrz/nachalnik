@@ -17,6 +17,8 @@ minor bump may break you.
 
 ### added
 
+- **`App::on_key_run`** takes a key and how many times it arrived at once. A program that embeds the
+  `App` and reads the terminal itself can call it so that the mouse wheel scrolls.
 - **`--send-reasoning=turn` sends back only the thinking of the turn in progress**, the replies
   since your last message, with `--api chat-completions`. It is `"send-reasoning": "turn"` in a
   settings file, beside `true` and `false`. A model that needs its thinking only within its own
@@ -226,6 +228,19 @@ minor bump may break you.
   `--api anthropic`, with only that key set, was refused at startup with "set KAMCHATKA_API_KEY".
   The key is still sent nowhere else, and `--help` no longer says it is read only with
   `--api anthropic`.
+- **The mouse wheel scrolls the conversation from the first notch.** Terminals send the wheel as
+  arrow keys, and <kbd>up</kbd> in an empty prompt brings back the last message. So the first notch
+  put that message in the prompt, and nothing scrolled until the cursor had moved up through all of
+  it. Several arrows arriving at once now scroll the conversation by that many rows. If you are
+  writing a message, they still move the cursor first.
+- **A recalled message leaves the prompt when you scroll the conversation.** A long one covered up
+  to eight rows of it. While the conversation is scrolled back, <kbd>up</kbd> scrolls instead of
+  bringing the message back. A waiting message you took out of the queue stays in the prompt if a
+  later line was sent, because <kbd>up</kbd> could not bring it back.
+- **The conversation no longer jumps while you read an answer that is still arriving.** When the
+  answer ended, or a command's long output was cut to its first lines, the view could move by
+  hundreds of rows.
+- **<kbd>pgup</kbd> in a tall window no longer skips rows** when it passes over many short messages.
 - **A long call no longer pushes the answers off the `--web` page.** The question was as tall as the
   call it asked about, and the page around it does not scroll, so on a phone a long command left
   no way to reach **allow**, **deny** or any other button. The question now takes at most

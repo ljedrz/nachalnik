@@ -176,10 +176,10 @@ else on the screen is treated as markdown: a tool's output is shown exactly as t
 | key | what happens |
 | --- | --- |
 | <kbd>enter</kbd> / <kbd>shift+enter</kbd> | send / new line; also <kbd>alt+enter</kbd>, for terminals that send <kbd>shift+enter</kbd> as <kbd>enter</kbd> |
-| <kbd>up</kbd> | in an empty prompt, bring back the last message: the one still waiting to be sent, or a copy of the last one sent |
-| <kbd>down</kbd> | put a recalled message away again, if you haven't changed it |
+| <kbd>up</kbd> | in an empty prompt, bring back the last message: the one still waiting to be sent, or a copy of the last one sent. While the conversation is scrolled back, it scrolls instead |
+| <kbd>down</kbd> | put a recalled message away again, if you haven't changed it. Scrolling the conversation does this too |
 | <kbd>ctrl+l</kbd> | remove `kamchatka`'s own notes from the chat; the conversation stays |
-| <kbd>pgup</kbd> / <kbd>pgdn</kbd> | scroll the conversation |
+| <kbd>pgup</kbd> / <kbd>pgdn</kbd>, or the mouse wheel | scroll the conversation |
 | <kbd>ctrl+home</kbd> / <kbd>ctrl+end</kbd> | jump to the start / end of the conversation |
 | <kbd>home</kbd> / <kbd>end</kbd> | start / end of the prompt, as in any text field |
 | <kbd>ctrl+e</kbd> | follow the newest output again |
