@@ -77,6 +77,9 @@ minor bump may break you.
 - **`--mcp` servers are started together**, so a run with several waits for the slowest
   handshake rather than for each in turn. When two servers offer the same tool name, the one given
   later is still the one refused.
+- Requires `nachalnik` 0.13, `nachalnik-mcp` 0.14 and `nachalnik-providers` 0.13, which are released
+  beside it. `--send-reasoning=turn` uses the runtime's new
+  `LinearProjector::send_finished_reasoning`.
 
 ### fixed
 
