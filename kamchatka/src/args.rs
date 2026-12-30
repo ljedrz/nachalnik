@@ -372,6 +372,41 @@ impl Args {
     /// for every key is the only kind anybody can predict, and adding would leave no way to ask for
     /// fewer than the file says.
     pub fn under(mut self, settings: Settings, matches: &clap::ArgMatches) -> Result<Self> {
+        // note: unpacked with no `..`, so that a key added to `Settings` does not compile until it is
+        // used here. One left out was read from the file and dropped without a word
+        let Settings {
+            model,
+            api,
+            rate_shell_commands,
+            system_prompt,
+            mcp,
+            max_requests_per_turn,
+            compact_context_at,
+            parallel_tool_calls,
+            flat_tool_arguments,
+            send_reasoning,
+            tools,
+            no_sandbox,
+            sandbox_write,
+            sandbox_read,
+            shell_read,
+            shell_devices,
+            shell_env_exclude,
+            auto_allow,
+            auto_deny,
+            auto_allow_servers,
+            auto_deny_servers,
+            on_ask,
+            max_run_seconds,
+            max_silence_seconds,
+            mcp_timeout_seconds,
+            max_spend_tokens,
+            discard_cut_off_output,
+            send_oversized_requests,
+            response_stats,
+            no_record,
+            border_color,
+        } = settings;
         let typed =
             |name: &str| matches.value_source(name) == Some(clap::parser::ValueSource::CommandLine);
         // one macro rather than an `if` per field, and it names the argument once: clap knows the
@@ -379,7 +414,7 @@ impl Args {
         // than silently misbehaving
         macro_rules! fill {
             ($($field:ident),* $(,)?) => {$(
-                if !typed(stringify!($field)) && let Some(value) = settings.$field {
+                if !typed(stringify!($field)) && let Some(value) = $field {
                     self.$field = value.into();
                 }
             )*};
@@ -420,20 +455,20 @@ impl Args {
         // the way a typed `-m` does. Command line, then environment, then file, which is the order
         // everything else in this workspace reads in
         if self.model.is_none() {
-            self.model = settings.model;
+            self.model = model;
         }
         // note: not into a resumed session, whose context already holds the pinned system prompt
         // from the snapshot's first run. Pushed again on every `-r`, it would stack a copy per
         // resume beyond compaction's reach. A typed `-s` beside `-r` is still honoured
         if self.system_prompt.is_none() && self.resume.is_none() {
-            self.system_prompt = settings.system_prompt;
+            self.system_prompt = system_prompt;
         }
         // parsed here rather than where it is drawn, so a colour nobody can parse is a startup
         // error naming the file rather than a quietly default frame. There is no argument to lose
         // to, so nothing to ask `typed` about.
         //
         // note: a `null` is the terminal's colour, not a missing key
-        match settings.border_color {
+        match border_color {
             None => {}
             Some(None) => self.border_color = None,
             Some(Some(border)) => {
@@ -444,8 +479,8 @@ impl Args {
         }
         // the other one has no argument to lose to. `Setup::wire` checks the names, since the tools
         // it would check against are the ones it is about to build
-        self.tools = settings.tools;
-        if let Some(on_ask) = settings.on_ask.filter(|_| !typed("on_ask")) {
+        self.tools = tools;
+        if let Some(on_ask) = on_ask.filter(|_| !typed("on_ask")) {
             self.on_ask = OnAsk::from_str(&on_ask, true).map_err(|_| {
                 // validated strictly, not with clap's "invalid variant: maybe". A settings file has
                 // no `--help` beside it, and `deny` and `allow` are the only answers
@@ -465,7 +500,7 @@ impl Args {
                 ));
             }
         }
-        match settings.mcp {
+        match mcp {
             #[cfg(feature = "mcp")]
             Some(mcp) if !typed("mcp") => self.mcp = mcp,
             // note: a *server* that cannot be run is worth refusing over; an empty list asks for
@@ -481,7 +516,7 @@ impl Args {
 
         // the same rule for the same reason: a settings file that asked for its commands rated, in
         // a build with no advisor in it, would run every question uncoloured and say nothing
-        match settings.rate_shell_commands {
+        match rate_shell_commands {
             #[cfg(feature = "shell-advisor")]
             Some(rate) if !typed("rate_shell_commands") => self.rate_shell_commands = rate,
             #[cfg(not(feature = "shell-advisor"))]
