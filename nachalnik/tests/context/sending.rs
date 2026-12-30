@@ -240,6 +240,23 @@ fn only_the_turn_in_progress_keeps_its_thinking_when_finished_turns_lose_theirs(
     assert!(none.name().ends_with("(reasoning not sent back)"));
 }
 
+/// A context that starts with the model's turn and has no message of the person's is all the turn in
+/// progress, so that turn keeps its thinking with `send_finished_reasoning` off.
+#[test]
+fn a_context_with_no_message_from_the_person_has_no_finished_turn() {
+    let mut turn = ContextItem::assistant("an answer", Vec::new())
+        .with_reasoning(Some(nachalnik::Content::text("a thought")));
+    turn.id = nachalnik::ContextId(1);
+
+    let projection = nachalnik::LinearProjector {
+        send_finished_reasoning: false,
+        ..Default::default()
+    }
+    .project(&[Arc::new(turn)]);
+
+    assert!(projection.messages[0].reasoning.is_some());
+}
+
 #[test]
 fn a_result_nothing_asks_for_keeps_the_place_it_had() {
     let items: Vec<Arc<ContextItem>> = [
@@ -311,6 +328,39 @@ fn a_second_result_moved_to_the_end_is_said_to_have_moved() {
             .reordered
             .iter()
             .any(|line| line.contains("moved item 4 to the end")),
+        "{:?}",
+        projection.reordered
+    );
+}
+
+/// A second result for a call already answered that is the last item already is where it goes, so
+/// nothing is said to have moved.
+#[test]
+fn a_second_result_already_at_the_end_is_not_said_to_have_moved() {
+    let call = nachalnik::ToolCall::new("c1", "grep", serde_json::json!({}));
+    let items: Vec<Arc<ContextItem>> = [
+        ContextItem::user("look"),
+        ContextItem::assistant("", vec![call]),
+        ContextItem::tool_result("c1".into(), "grep", "first", false),
+        ContextItem::tool_result("c1".into(), "grep", "second", false),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, mut item)| {
+        item.id = nachalnik::ContextId(index as u64 + 1);
+        Arc::new(item)
+    })
+    .collect();
+
+    let projection = nachalnik::LinearProjector {
+        repair_orphans: false,
+        ..Default::default()
+    }
+    .project(&items);
+
+    assert_eq!(projection.included, [1, 2, 3, 4].map(nachalnik::ContextId));
+    assert!(
+        projection.reordered.is_empty(),
         "{:?}",
         projection.reordered
     );
