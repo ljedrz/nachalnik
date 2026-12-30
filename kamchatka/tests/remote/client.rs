@@ -1158,7 +1158,7 @@ async fn a_session_that_stays_gone_is_given_up_on() {
     });
 
     let (_feed, input) = tokio::io::duplex(256);
-    let mut client = Box::pin(async move {
+    let mut client = std::pin::pin!(async move {
         let (mut records, mut prose) = (Vec::new(), Vec::new());
         let mut client = kamchatka::remote::Client::new(Grant::Deny, &mut records, &mut prose);
         let left = client.run(&at, BufReader::new(input)).await;

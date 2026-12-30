@@ -68,7 +68,6 @@ authors = ["ljedrz <ljedrz@gmail.com>"]
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/ljedrz/nachalnik"
-homepage = "https://github.com/ljedrz/nachalnik"
 rust-version = "1.95"
 
 # note: declared here rather than in each crate, so members can't drift onto different versions of

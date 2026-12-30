@@ -318,56 +318,6 @@ impl Read {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{Read, line};
-
-    /// A replaced text the line shows only part of says how much there is, however little was cut.
-    #[test]
-    fn a_replaced_text_cut_short_says_so() {
-        let kernel = nachalnik::Kernel::new(nachalnik::Config::default());
-        let line_of = |was: &str| {
-            let id = kernel.push(nachalnik::ContextItem::memory("scratch", was));
-            kernel.replace(id, "now".to_owned()).expect("replaced");
-            let record = kernel
-                .history()
-                .into_iter()
-                .rev()
-                .find(|record| matches!(record.event, nachalnik::Event::ContextReplaced { .. }))
-                .expect("recorded");
-            line(&record, false)
-        };
-
-        // a single line a little longer than the line shows, and a short one with more under it
-        for was in ["x".repeat(130), "one\ntwo".to_owned()] {
-            let said = line_of(&was);
-            assert!(said.contains("bytes in all"), "{was:?}: {said}");
-        }
-        // and one shown whole says nothing more
-        assert!(!line_of("short").contains("bytes in all"));
-    }
-
-    /// A `since` as large as a number goes skips nothing, and says so without overflowing.
-    #[test]
-    fn the_largest_since_skips_nothing() {
-        let read = Read {
-            first_seq: 5,
-            ..Read::default()
-        };
-        assert!(!read.skipped(u64::MAX));
-        assert!(read.skipped(3), "record 4 is not here");
-        assert!(!read.skipped(4), "and after 4 is 5, the oldest here");
-    }
-
-    /// A log with no records in it has skipped nothing, whatever `since` is.
-    #[test]
-    fn an_empty_log_skips_nothing() {
-        let read = Read::default();
-        assert!(!read.skipped(0));
-        assert!(!read.skipped(u64::MAX));
-    }
-}
-
 /// What a call asked for, and how to say it back.
 ///
 /// note: the filters are read and validated before the log is touched, so a malformed one comes
@@ -833,5 +783,55 @@ fn names(event: &Event, id: ContextId) -> bool {
                 || report.summary.as_ref().is_some_and(|one| one.id == id)
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Read, line};
+
+    /// A replaced text the line shows only part of says how much there is, however little was cut.
+    #[test]
+    fn a_replaced_text_cut_short_says_so() {
+        let kernel = nachalnik::Kernel::new(nachalnik::Config::default());
+        let line_of = |was: &str| {
+            let id = kernel.push(nachalnik::ContextItem::memory("scratch", was));
+            kernel.replace(id, "now".to_owned()).expect("replaced");
+            let record = kernel
+                .history()
+                .into_iter()
+                .rev()
+                .find(|record| matches!(record.event, nachalnik::Event::ContextReplaced { .. }))
+                .expect("recorded");
+            line(&record, false)
+        };
+
+        // a single line a little longer than the line shows, and a short one with more under it
+        for was in ["x".repeat(130), "one\ntwo".to_owned()] {
+            let said = line_of(&was);
+            assert!(said.contains("bytes in all"), "{was:?}: {said}");
+        }
+        // and one shown whole says nothing more
+        assert!(!line_of("short").contains("bytes in all"));
+    }
+
+    /// A `since` as large as a number goes skips nothing, and says so without overflowing.
+    #[test]
+    fn the_largest_since_skips_nothing() {
+        let read = Read {
+            first_seq: 5,
+            ..Read::default()
+        };
+        assert!(!read.skipped(u64::MAX));
+        assert!(read.skipped(3), "record 4 is not here");
+        assert!(!read.skipped(4), "and after 4 is 5, the oldest here");
+    }
+
+    /// A log with no records in it has skipped nothing, whatever `since` is.
+    #[test]
+    fn an_empty_log_skips_nothing() {
+        let read = Read::default();
+        assert!(!read.skipped(0));
+        assert!(!read.skipped(u64::MAX));
     }
 }
