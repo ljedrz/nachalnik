@@ -16,6 +16,8 @@
 - `feature-gated`: in code the run's `--all-features` build leaves out, such as a
   `#[cfg(not(feature = ...))]` arm, so it survives whatever the tests are; checked by hand in a
   build without the feature, and `why` names the test that catches it there
+- `test-skipped`: caught by a test `shards.sh` skips, so it survives every run; checked with
+  `scripts/mutate.sh`, which skips nothing, and `why` names the test
 
 A mutant is keyed by what survives the code around it moving: the file, the enclosing function,
 the kind of mutation and its replacement, and the text of the line it starts on with where in that
@@ -29,7 +31,8 @@ import os
 import re
 
 LEDGER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "verdicts.jsonl")
-VERDICTS = ("equivalent", "not-pinned", "no-caller", "unsettled", "feature-gated")
+VERDICTS = ("equivalent", "not-pinned", "no-caller", "unsettled", "feature-gated",
+            "test-skipped")
 
 
 def line_at(diff, number):
