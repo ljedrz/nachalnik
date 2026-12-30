@@ -48,7 +48,7 @@ const CUT_OFF: &str = "cut off";
 /// rather than one body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Dialect {
+pub enum Wire {
     /// OpenAI chat-completions: `choices[].delta`, tool calls assembled from fragments.
     OpenAi,
     /// Google's `generateContent`: `candidates[].content.parts`, whole calls.
@@ -70,20 +70,20 @@ enum Outcome {
 /// A provider under test, and the suite it has to pass.
 pub struct Conformance {
     what: String,
-    dialect: Dialect,
+    wire: Wire,
     build: Box<dyn Fn(String) -> Arc<dyn Provider> + Send + Sync>,
 }
 
 impl Conformance {
-    /// A provider speaking `dialect`, which is what the four constructors below differ in.
+    /// A provider speaking `wire`, which is what the four constructors below differ in.
     fn speaking<P: Provider + 'static>(
-        dialect: Dialect,
+        wire: Wire,
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
         Self {
             what: what.into(),
-            dialect,
+            wire,
             build: Box::new(move |url| build(url) as Arc<dyn Provider>),
         }
     }
@@ -93,7 +93,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self::speaking(Dialect::OpenAi, what, build)
+        Self::speaking(Wire::OpenAi, what, build)
     }
 
     /// A provider speaking Google's own.
@@ -101,7 +101,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self::speaking(Dialect::Gemini, what, build)
+        Self::speaking(Wire::Gemini, what, build)
     }
 
     /// A provider speaking Anthropic's.
@@ -109,7 +109,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self::speaking(Dialect::Anthropic, what, build)
+        Self::speaking(Wire::Anthropic, what, build)
     }
 
     /// A provider speaking OpenAI's Responses API.
@@ -117,7 +117,7 @@ impl Conformance {
         what: impl Into<String>,
         build: impl Fn(String) -> Arc<P> + Send + Sync + 'static,
     ) -> Self {
-        Self::speaking(Dialect::Responses, what, build)
+        Self::speaking(Wire::Responses, what, build)
     }
 
     /// Runs every case and panics, naming every failed case.
@@ -211,7 +211,7 @@ impl Conformance {
             self.what,
             failed.len(),
             failed.join("\n"),
-            self.dialect,
+            self.wire,
             match skipped.is_empty() {
                 true => "  (nothing)".to_owned(),
                 false => skipped.join("\n"),
@@ -229,22 +229,22 @@ impl Conformance {
     /// proves only that one worked.
     async fn split_character(&self) -> Outcome {
         const SAID: &str = "zażółć — 大";
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"zażółć — 大\"},\"index\":0}]}\n\n",
                 "data: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"zażółć — 大\"}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}]}\n\n",
             ),
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"zażółć — 大\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
                 "data: [DONE]\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"zażółć — 大\"}}\n\n",
@@ -285,8 +285,8 @@ impl Conformance {
     /// note: the assertion is the relationship, not a fixture number: subtracting reasoning from
     /// output gives the answer's cost, which a provider reporting the two side by side fails.
     async fn reasoning_is_inside_what_was_generated(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"index\":0,",
                 "\"finish_reason\":\"stop\"}]}\n\n",
                 "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":11,",
@@ -294,7 +294,7 @@ impl Conformance {
                 "\"completion_tokens_details\":{\"reasoning_tokens\":20}}}\n\n",
                 "data: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}],",
                 "\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":10,",
@@ -302,7 +302,7 @@ impl Conformance {
             ),
             // `thinking_tokens` is OpenRouter's, beside a total that already counts them
             // `output_tokens` already counts the reasoning, as chat completions' does
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[]}}\n\n",
                 "data: {\"type\":\"response.reasoning_summary_text.delta\",\"output_index\":0,\"summary_index\":0,\"delta\":\"working it out\"}\n\n",
                 "data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[],\"encrypted_content\":\"gAAA\"}}\n\n",
@@ -310,7 +310,7 @@ impl Conformance {
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":1,\"delta\":\"ok\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null,\"usage\":{\"input_tokens\":11,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":30,\"output_tokens_details\":{\"reasoning_tokens\":20}}}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"working it out\"}}\n\n",
@@ -360,8 +360,8 @@ impl Conformance {
     /// field is these joined, so a provider that keeps one is answering a question its own dialect
     /// has already settled.
     async fn a_summary_is_read_as_thinking(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"9\"},\"index\":0}],",
                 "\"reasoning_summary\":null}\n\n",
                 "data: {\"choices\":[{\"delta\":{},\"index\":0}],\"reasoning_summary\":",
@@ -373,13 +373,13 @@ impl Conformance {
             ),
             // Google's dialect has no summary field: the thinking is parts of the turn, marked
             // `thought`, and `cut_off_while_thinking` above is where that shape is asked about
-            Dialect::Gemini => {
+            Wire::Gemini => {
                 return Outcome::Skipped(
                     "this dialect sends the thinking as parts of the turn, not as a summary",
                 );
             }
             // a summary in two parts, as this API sends one per stretch of reasoning
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[]}}\n\n",
                 "data: {\"type\":\"response.reasoning_summary_text.delta\",\"output_index\":0,\"summary_index\":0,\"delta\":\"all but 9 means 9 stay\"}\n\n",
                 "data: {\"type\":\"response.reasoning_summary_text.delta\",\"output_index\":0,\"summary_index\":1,\"delta\":\"so the answer is 9\"}\n\n",
@@ -388,7 +388,7 @@ impl Conformance {
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":1,\"delta\":\"9\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => {
+            Wire::Anthropic => {
                 return Outcome::Skipped(
                     "this dialect sends the thinking as blocks of the turn, not as a summary",
                 );
@@ -460,8 +460,8 @@ impl Conformance {
     /// the permission policy still decides whether it runs. A provider dropping it would be
     /// deciding that on the caller's behalf.
     async fn cut_off_midstream(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"the first half \"},\"index\":0}]}\n\n",
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\"call_1\",",
                 "\"type\":\"function\",\"function\":{\"name\":\"write\",",
@@ -469,7 +469,7 @@ impl Conformance {
                 "data: {\"choices\":[{\"delta\":{\"content\":\"NEVER-ARRIVED\"},\"index\":0}]}\n\n",
                 "data: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"the first half \"}],",
                 "\"role\":\"model\"}}]}\n\n",
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{",
@@ -478,7 +478,7 @@ impl Conformance {
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"NEVER-ARRIVED\"}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}]}\n\n",
             ),
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"the first half \"}\n\n",
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_1\",\"name\":\"write\",\"arguments\":\"\"}}\n\n",
@@ -488,7 +488,7 @@ impl Conformance {
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":2,\"delta\":\"NEVER-ARRIVED\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"the first half \"}}\n\n",
@@ -549,26 +549,26 @@ impl Conformance {
     /// thinking and the next request carries what the model worked out; not counted, the whole
     /// thing is an error and the most expensive part of the answer is thrown away.
     async fn cut_off_while_thinking(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"reasoning\":\"working it out\"},\"index\":0}]}\n\n",
                 "data: {\"choices\":[{\"delta\":{\"content\":\"NEVER-ARRIVED\"},\"index\":0}]}\n\n",
                 "data: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"working it out\",",
                 "\"thought\":true}],\"role\":\"model\"}}]}\n\n",
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"NEVER-ARRIVED\"}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}]}\n\n",
             ),
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"rs_1\",\"type\":\"reasoning\",\"summary\":[]}}\n\n",
                 "data: {\"type\":\"response.reasoning_summary_text.delta\",\"output_index\":0,\"summary_index\":0,\"delta\":\"working it out\"}\n\n",
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":1,\"delta\":\"NEVER-ARRIVED\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"working it out\"}}\n\n",
@@ -613,8 +613,8 @@ impl Conformance {
     /// so two `write`s become one call named `writewrite` with two JSON objects run together, and
     /// the model is told there is no such tool.
     async fn two_calls(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"id\":\"call_1\",",
                 "\"type\":\"function\",\"function\":{\"name\":\"write\",",
                 "\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}]},\"index\":0}]}\n\n",
@@ -623,7 +623,7 @@ impl Conformance {
                 "\"arguments\":\"{\\\"path\\\":\\\"b.txt\\\"}\"}}]},\"index\":0,",
                 "\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"functionCall\":{",
                 "\"name\":\"write\",\"args\":{\"path\":\"a.txt\"},\"id\":\"call_1\"}}],",
                 "\"role\":\"model\"}}]}\n\n",
@@ -631,14 +631,14 @@ impl Conformance {
                 "\"name\":\"write\",\"args\":{\"path\":\"b.txt\"},\"id\":\"call_2\"}}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}]}\n\n",
             ),
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_1\",\"name\":\"write\",\"arguments\":\"\"}}\n\n",
                 "data: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_1\",\"name\":\"write\",\"arguments\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}\n\n",
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_2\",\"name\":\"write\",\"arguments\":\"\"}}\n\n",
                 "data: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_2\",\"name\":\"write\",\"arguments\":\"{\\\"path\\\":\\\"b.txt\\\"}\"}}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"call_1\",\"caller\":{\"type\":\"direct\"},\"name\":\"write\",\"input\":{}}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\":\\\"a.txt\\\"}\"}}\n\n",
@@ -679,19 +679,19 @@ impl Conformance {
     /// at zero with no name or identifier, which the kernel repairs and hands to the model as a
     /// tool that does not exist. Google's dialect has no index, so there is nothing to ask it.
     async fn numbered_from_one(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":1,\"id\":\"call_a\",",
                 "\"function\":{\"name\":\"read\",\"arguments\":\"{}\"}}]},\"index\":0,",
                 "\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
             ),
             // items are numbered by `output_index`, and the first one a turn sends need not be 0
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_a\",\"name\":\"read\",\"arguments\":\"\"}}\n\n",
                 "data: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"call_id\":\"call_a\",\"name\":\"read\",\"arguments\":\"{}\"}}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Gemini | Dialect::Anthropic => {
+            Wire::Gemini | Wire::Anthropic => {
                 return Outcome::Skipped(
                     "this dialect files no calls by an index of their own, only blocks by theirs",
                 );
@@ -720,8 +720,8 @@ impl Conformance {
     /// matched calls by identifier alone would drop every fragment after the first. Google sends
     /// whole calls, so this does not apply to it.
     async fn fragmented_arguments(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",",
                 "\"function\":{\"name\":\"read\",\"arguments\":\"{\\\"pa\"}}]},\"index\":0}]}\n\n",
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,",
@@ -730,15 +730,15 @@ impl Conformance {
                 "\"function\":{\"arguments\":\"s.md\\\"}\"}}]},\"index\":0,",
                 "\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
             ),
-            Dialect::Gemini => return Outcome::Skipped("this dialect sends whole calls"),
-            Dialect::Responses => concat!(
+            Wire::Gemini => return Outcome::Skipped("this dialect sends whole calls"),
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"read\",\"arguments\":\"\"}}\n\n",
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"delta\":\"{\\\"pa\"}\n\n",
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"delta\":\"th\\\":\\\"note\"}\n\n",
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"delta\":\"s.md\\\"}\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"c1\",\"caller\":{\"type\":\"direct\"},\"name\":\"read\",\"input\":{}}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"pa\"}}\n\n",
@@ -777,8 +777,8 @@ impl Conformance {
     /// note: openers carry `"arguments": ""` because that is how these endpoints announce a call,
     /// and because an empty fragment is what `loose_fragment` tests.
     async fn fragmented_calls(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",",
                 "\"function\":{\"name\":\"read\",\"arguments\":\"\"}}]}}]}\n\n",
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,",
@@ -793,9 +793,9 @@ impl Conformance {
                 "\"function\":{\"arguments\":\".txt\\\"}\"}}]},",
                 "\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
             ),
-            Dialect::Gemini => return Outcome::Skipped("this dialect sends whole calls"),
+            Wire::Gemini => return Outcome::Skipped("this dialect sends whole calls"),
             // the shape a real turn asking for two files at once was streamed in
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"read\",\"arguments\":\"\"}}\n\n",
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"delta\":\"{\\\"path\\\":\\\"a\"}\n\n",
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"delta\":\".txt\\\"}\"}\n\n",
@@ -804,7 +804,7 @@ impl Conformance {
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":1,\"delta\":\".txt\\\"}\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"c1\",\"caller\":{\"type\":\"direct\"},\"name\":\"read\",\"input\":{}}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"path\\\": \\\"a\"}}\n\n",
@@ -843,7 +843,7 @@ impl Conformance {
     /// announces a call rather than writing to one, so a provider that counted it would mark a call
     /// nothing was streamed to as last written to and fail, just as the list position did.
     async fn loose_fragment(&self) -> Outcome {
-        let Dialect::OpenAi = self.dialect else {
+        let Wire::OpenAi = self.wire else {
             return Outcome::Skipped(
                 "this dialect names the block or item every fragment belongs to",
             );
@@ -878,21 +878,21 @@ impl Conformance {
     /// Google's dialect sends arguments as an object, not a string, so it cannot express the
     /// question.
     async fn broken_arguments(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",",
                 "\"function\":{\"name\":\"read\",\"arguments\":\"{path: notes\"}}]},\"index\":0,",
                 "\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
             ),
-            Dialect::Gemini => {
+            Wire::Gemini => {
                 return Outcome::Skipped("this dialect sends arguments as an object");
             }
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"call_id\":\"c1\",\"name\":\"read\",\"arguments\":\"\"}}\n\n",
                 "data: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"delta\":\"{path: notes\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"c1\",\"caller\":{\"type\":\"direct\"},\"name\":\"read\",\"input\":{}}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{path: notes\"}}\n\n",
@@ -924,14 +924,14 @@ impl Conformance {
 
     /// A sentence arriving in pieces is one sentence, in the order the pieces came.
     async fn fragments(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"one \"},\"index\":0}]}\n\n",
                 "data: {\"choices\":[{\"delta\":{\"content\":\"two \"},\"index\":0}]}\n\n",
                 "data: {\"choices\":[{\"delta\":{\"content\":\"three\"},\"index\":0,",
                 "\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"one \"}],",
                 "\"role\":\"model\"}}]}\n\n",
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"two \"}],",
@@ -939,14 +939,14 @@ impl Conformance {
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"three\"}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}]}\n\n",
             ),
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"one \"}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"two \"}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"three\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"one \"}}\n\n",
@@ -1014,24 +1014,24 @@ impl Conformance {
     /// the kernel's own estimate. A provider that dropped it would leave a caller with two
     /// estimates and no measurement.
     async fn usage(&self) -> Outcome {
-        let body = match self.dialect {
-            Dialect::OpenAi => concat!(
+        let body = match self.wire {
+            Wire::OpenAi => concat!(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"index\":0,",
                 "\"finish_reason\":\"stop\"}]}\n\n",
                 "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":11,",
                 "\"completion_tokens\":3,\"total_tokens\":14}}\n\ndata: [DONE]\n\n",
             ),
-            Dialect::Gemini => concat!(
+            Wire::Gemini => concat!(
                 "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}],",
                 "\"role\":\"model\"},\"finishReason\":\"STOP\"}],",
                 "\"usageMetadata\":{\"promptTokenCount\":11,\"candidatesTokenCount\":3}}\n\n",
             ),
-            Dialect::Responses => concat!(
+            Wire::Responses => concat!(
                 "data: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"message\",\"role\":\"assistant\",\"content\":[]}}\n\n",
                 "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"ok\"}\n\n",
                 "data: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\",\"output\":[],\"error\":null,\"usage\":{\"input_tokens\":11,\"output_tokens\":3}}}\n\n",
             ),
-            Dialect::Anthropic => concat!(
+            Wire::Anthropic => concat!(
                 "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":11,\"output_tokens\":1}}}\n\n",
                 "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
                 "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}\n\n",
