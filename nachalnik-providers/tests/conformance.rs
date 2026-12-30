@@ -220,6 +220,31 @@ async fn a_provider_that_renames_a_call_does_not_conform() {
     );
 }
 
+/// A provider that gives two calls each other's arguments fails every case that sends two.
+///
+/// note: both calls arrive, with their names and identifiers right, so only the arguments can show
+/// it. A tool would be run on what the model wrote for another.
+#[cfg(feature = "openai")]
+#[tokio::test]
+async fn a_provider_that_mixes_up_two_calls_does_not_conform() {
+    let failed = failures(rewritten(|answer| {
+        let mut response = answer?;
+        if let [first, second] = &mut response.tool_calls[..] {
+            std::mem::swap(&mut first.args, &mut second.args);
+        }
+        Ok(response)
+    }))
+    .await;
+
+    for case in [
+        "two calls in one turn are two calls",
+        "several calls, each with arguments in fragments, stay apart",
+        "a fragment naming nothing continues the call being written",
+    ] {
+        assert!(failed.contains(case), "{case}: {failed}");
+    }
+}
+
 /// A provider that loses what the model said fails the case that sends it in fragments.
 #[cfg(feature = "openai")]
 #[tokio::test]
