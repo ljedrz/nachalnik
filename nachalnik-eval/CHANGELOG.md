@@ -14,6 +14,9 @@ minor bump may break you.
   another, and asking them together does not change what they answer. They are recorded in the
   same order as before, and a copy that fails stops the run once the ones that answered are
   recorded.
+- Requires `nachalnik` 0.13, which is released beside it. Nothing here uses what changed in it, but
+  `Subject` takes and hands out the runtime's `Kernel`, so this release cannot be mixed with a
+  0.12-series runtime.
 
 ### fixed
 
