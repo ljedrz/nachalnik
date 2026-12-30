@@ -7,6 +7,12 @@ minor bump may break you.
 
 ## [unreleased]
 
+### breaking
+
+- **`conformance::Dialect` is `conformance::Wire`.** It names the format a case is written in, and
+  shared its name with the trait `Dialect` every provider implements, so importing both meant
+  renaming one.
+
 ### fixed
 
 - **The notice for an answer cut off mid-stream says what the connection reported.** It gave only

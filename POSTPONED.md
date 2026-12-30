@@ -18,12 +18,6 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
   the record format may change that way, and how a client that starts reading mid-session would
   get the whole list.
 
-- **Two public items in `nachalnik-providers` are called `Dialect`.** `conformance::Dialect` is
-  the wire format a case is written in, and the crate root's `Dialect` is the trait every provider
-  implements. A caller of the conformance kit who imports both has to rename one. Calling the enum
-  `Wire` would end it, but it is a breaking change to a published crate, so it waits on the next
-  breaking release of `nachalnik-providers`.
-
 - **Public items that nothing in the workspace calls.** Each is part of a published crate's API,
   so removing one is a breaking change, and keeping one keeps it to maintain and test. It waits on
   deciding, for each, whether code outside the workspace is meant to use it; the next breaking
