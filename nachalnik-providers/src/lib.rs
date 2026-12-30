@@ -496,6 +496,11 @@ pub(crate) fn recorded(url: &str) -> String {
 /// available". Every constructor here calls this, so a test or example that never reaches `main`
 /// does not find out. It is public for a caller building its own [`reqwest::Client`], and for a
 /// program that installs a different provider before any of this runs.
+///
+/// note: `ring`, though `rustls` deprecates it for having no post-quantum key exchange. The workspace
+/// manifest says why it was chosen. A program that wants the exchange installs `aws-lc-rs`'s provider
+/// first, and this leaves it in place.
+#[allow(deprecated)]
 pub fn install_crypto() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }

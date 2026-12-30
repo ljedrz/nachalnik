@@ -575,3 +575,10 @@ removes it. A fix that closes part of an entry leaves only the remaining part.
 - **`an_smc_socket_is_refused_under_a_refused_network` has not been seen to pass.** It needs a
   machine where the network gate holds and the kernel has SMC, and it skips everywhere else. It
   waits on a run on such a machine; a CI runner is one if its kernel has SMC.
+
+- **TLS here has no post-quantum key exchange.** `rustls` deprecated its `ring` provider for that
+  reason, and `install_crypto` allows the deprecation. Traffic recorded today could be read once a
+  quantum computer can break the exchange, and it holds whole conversations and an API key. The
+  other provider, `aws-lc-rs`, has the exchange, and `reqwest` uses it by default. It is over a
+  thousand C files and needs cmake or NASM on some platforms, which is why the workspace manifest
+  chose `ring`. It waits on deciding whether the exchange is worth that build.

@@ -268,6 +268,13 @@ minor bump may break you.
   every client, each answer carries that number, and a connection sends the answer after what was
   said before it and before what was said after it.
 
+### security
+
+- **The binaries are built with `serde_json` 1.0.157.** Earlier versions have three reported flaws:
+  RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659. None of them affects this program.
+  Two need a feature that is not turned on here, and the third needs a map with `bool` keys, which
+  nothing here reads.
+
 ## [0.24.0] - 2026-11-26
 
 ### breaking
