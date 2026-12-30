@@ -1948,6 +1948,202 @@ async fn a_page_while_the_transcript_is_counted_is_half_a_screen_of_it() {
     );
 }
 
+/// The chat's rows, without the borders; the scrollbar is on the right-hand one.
+fn chat_rows(harness: &mut Harness, width: u16, height: u16) -> Vec<String> {
+    let screen = harness.sized(width, height);
+    screen
+        .lines()
+        .skip(1)
+        .take(harness.app.viewport)
+        .map(|line| {
+            let mut chars = line.chars();
+            chars.next();
+            chars.next_back();
+            chars.as_str().trim_end().to_owned()
+        })
+        .collect()
+}
+
+/// What is being read stays where it is when the words around it change: an answer still being
+/// written that ends as something else starts, and becomes an item after that.
+///
+/// note: each of those is a new block for the same words, and the view is held by a block. One it
+/// could not find was counted afresh from an estimate, a row for each of these lines taken for a
+/// tenth of one, and the view went from the middle of the answer to the end of the conversation.
+#[tokio::test]
+async fn an_answer_scrolled_back_stays_put_when_it_ends() {
+    let mut harness = long_session(5);
+    for n in 0..200 {
+        harness.app.on_event(Event::ModelDelta {
+            delta: Delta::Text(format!("line {n}\n\n")),
+        });
+    }
+    harness.sized(100, 30);
+    for _ in 0..10 {
+        harness.press(KeyCode::PageUp).await;
+    }
+    let before = chat_rows(&mut harness, 100, 30);
+    assert!(before.iter().any(|row| row.starts_with("line ")));
+
+    // a tool's output starts, which ends the answer above it
+    harness.app.on_event(Event::ToolOutput {
+        call: "call".into(),
+        tool: "shell".to_owned(),
+        chunk: "output\n".repeat(50),
+    });
+    assert_eq!(before, chat_rows(&mut harness, 100, 30));
+}
+
+/// A page is half a screen however many blocks that is, on the first frames of a session too.
+///
+/// note: a frame measures a few dozen blocks beyond the ones on it, and a page of a tall window
+/// passes over more where they are short. Counted at their estimates, half their rows were
+/// skipped.
+#[tokio::test]
+async fn a_page_over_blocks_no_frame_has_drawn_is_half_a_screen() {
+    let mut harness = Harness::new([]);
+    for n in 0..400 {
+        let lines: String = (0..3).map(|line| format!("{n}.{line}\n")).collect();
+        harness.app.kernel.push(ContextItem::user(lines));
+    }
+    harness.drain();
+
+    let mut before = chat_rows(&mut harness, 100, 400);
+    for _ in 0..4 {
+        harness.press(KeyCode::PageUp).await;
+        let after = chat_rows(&mut harness, 100, 400);
+        let half = harness.app.viewport / 2;
+        assert_eq!(after[half..], before[..after.len() - half]);
+        before = after;
+    }
+}
+
+/// A mouse wheel scrolls the conversation from an empty prompt, by a row for each arrow, and puts
+/// nothing in the prompt.
+///
+/// note: the wheel is a run of arrow keys by the time it gets here. Taken one at a time, the first
+/// brought the last message back and the rest moved the cursor through it.
+#[tokio::test]
+async fn a_run_of_arrows_scrolls_the_conversation_and_recalls_nothing() {
+    let mut harness = Harness::new([ModelResponse::text("an answer\n\n".repeat(80))]);
+    harness.send("the question").await;
+    harness.settle().await;
+    harness.screen();
+    let bottom = harness.app.scroll;
+
+    harness.run(KeyCode::Up, 3).await;
+    harness.screen();
+    assert_eq!(harness.app.input.lines(), [""]);
+    assert_eq!(harness.app.scroll, bottom - 3);
+
+    harness.run(KeyCode::Down, 3).await;
+    harness.screen();
+    assert_eq!(harness.app.input.lines(), [""]);
+    assert!(harness.app.follow, "back at the end, it follows");
+}
+
+/// A run of arrows in a message being written moves the cursor, as the keys do one at a time.
+#[tokio::test]
+async fn a_run_of_arrows_moves_the_cursor_in_a_message_being_written() {
+    let mut harness = Harness::new([ModelResponse::text("an answer\n\n".repeat(80))]);
+    harness.send("the question").await;
+    harness.settle().await;
+    harness.app.paste("one\ntwo\nthree\nfour");
+    harness.screen();
+
+    harness.run(KeyCode::Up, 2).await;
+    assert_eq!(harness.app.input.cursor().0, 1);
+    assert!(harness.app.follow, "the conversation stays where it was");
+}
+
+/// A recalled message leaves the prompt once the conversation scrolls, stays away while it is
+/// scrolled back, and is there again for `up` at the end.
+#[tokio::test]
+async fn a_recalled_line_goes_when_the_conversation_scrolls() {
+    let mut harness = Harness::new([ModelResponse::text("an answer\n\n".repeat(80))]);
+    let message = "a long question ".repeat(40).trim_end().to_owned();
+    harness.app.paste(&message);
+    harness.press(KeyCode::Enter).await;
+    harness.settle().await;
+    harness.screen();
+    let tall = harness.app.viewport;
+
+    harness.press(KeyCode::Up).await;
+    harness.screen();
+    assert_eq!(harness.app.input.lines(), [message.as_str()]);
+    assert!(harness.app.viewport < tall, "it covers rows of the chat");
+
+    harness.press(KeyCode::PageUp).await;
+    harness.screen();
+    assert_eq!(harness.app.input.lines(), [""]);
+    assert_eq!(harness.app.viewport, tall);
+
+    // and the arrows are the conversation's from here, one row each
+    for _ in 0..5 {
+        let was = harness.app.scroll;
+        harness.press(KeyCode::Up).await;
+        harness.screen();
+        assert_eq!(harness.app.input.lines(), [""]);
+        assert_eq!(harness.app.scroll, was - 1);
+    }
+
+    harness.chord(KeyCode::Char('e')).await;
+    harness.screen();
+    harness.press(KeyCode::Up).await;
+    assert_eq!(harness.app.input.lines(), [message.as_str()]);
+}
+
+/// The arrow that scrolls past the top of a recalled message is the first of the ones that scroll,
+/// rather than one that brings the message back.
+///
+/// note: the message going gives the chat its rows back, which brings the end of the conversation
+/// up past where that arrow left the view. A view left past the end went back to following it on
+/// the next arrow, and the one after that recalled the message again.
+#[tokio::test]
+async fn arrows_past_the_top_of_a_recalled_line_go_on_scrolling() {
+    let mut harness = Harness::new([ModelResponse::text("an answer\n\n".repeat(80))]);
+    harness.app.paste("a long question ".repeat(40).trim_end());
+    harness.press(KeyCode::Enter).await;
+    harness.settle().await;
+    harness.screen();
+
+    harness.press(KeyCode::Up).await;
+    harness.screen();
+    while harness.app.follow {
+        harness.press(KeyCode::Up).await;
+        harness.screen();
+    }
+    for _ in 0..4 {
+        let was = harness.app.scroll;
+        harness.press(KeyCode::Up).await;
+        harness.screen();
+        assert_eq!(harness.app.input.lines(), [""]);
+        assert_eq!(harness.app.scroll, was - 1);
+    }
+}
+
+/// A waiting message taken out of the queue stays in the prompt when the conversation scrolls, if
+/// a later line was sent: `up` could not bring it back.
+#[tokio::test]
+async fn a_message_only_the_prompt_holds_stays_when_the_conversation_scrolls() {
+    let mut harness = Harness::new([ModelResponse::text("an answer\n\n".repeat(80))]);
+    harness.send("the question").await;
+    harness.settle().await;
+    harness.app.busy = true;
+    harness.send("the first to wait").await;
+    harness.send("the second to wait").await;
+
+    harness.press(KeyCode::Up).await;
+    harness.press(KeyCode::Down).await;
+    harness.press(KeyCode::Up).await;
+    assert_eq!(harness.app.input.lines(), ["the first to wait"]);
+    harness.screen();
+
+    harness.press(KeyCode::PageUp).await;
+    assert!(!harness.app.follow);
+    assert_eq!(harness.app.input.lines(), ["the first to wait"]);
+}
+
 #[tokio::test]
 async fn a_message_of_your_own_takes_you_back_to_the_bottom() {
     let mut harness = Harness::new([]);

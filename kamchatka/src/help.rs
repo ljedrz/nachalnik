@@ -122,11 +122,13 @@ pub const CHAT: &str =
                         shift+enter from enter
     up                  in an empty prompt, the last message back: the one
                         still waiting, if one is, and otherwise a copy of the
-                        last one sent. With anything typed it moves the cursor
+                        last one sent. With anything typed it moves the cursor.
+                        While the conversation is scrolled back, it scrolls
     down                puts a recalled line away again, while the prompt still
                         says exactly what `up` put there
                         (on the first line typed and the last, up and down go
-                         on to scroll the conversation)
+                         on to scroll the conversation. The mouse wheel scrolls
+                         it too. Scrolling it puts a recalled line away)
     pgup / pgdn         scroll the conversation; where you leave it is where
                         it stays, however much arrives underneath
     ctrl+home           the beginning of the conversation

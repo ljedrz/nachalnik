@@ -3,7 +3,7 @@
 //! note: one handler per tab because the same key means different things on different tabs.
 //! [`super::App::on_key`] is the dispatcher.
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use nachalnik::{ContextId, ContextItem, ContextState, Grant, Verdict};
 use ratatui_textarea::CursorMove;
 
@@ -74,16 +74,14 @@ impl App {
             // `up` there puts the last line back rather than scrolling the conversation by one.
             // With nothing to put back it falls through and scrolls, as at the top of any prompt,
             // rather than being a key that does nothing
-            KeyCode::Up
-                if self.input.lines().iter().all(|line| line.is_empty()) && self.recallable() =>
-            {
-                self.put_back()
-            }
+            //
+            // note: only from the end of the conversation. Somebody who has scrolled back is
+            // reading. A message put in the box would cover part of what they are reading, and the
+            // next arrows would move the cursor in it instead of scrolling
+            KeyCode::Up if self.follow && self.blank() && self.recallable() => self.put_back(),
             // `down` undoes `up` while the prompt still holds what `up` put there. Typed over, it
             // is a new message, not a recall, so `down` moves the cursor
-            KeyCode::Down if self.recalled.as_deref() == Some(self.draft().as_str()) => {
-                self.clear_input()
-            }
+            KeyCode::Down if self.holds_recalled() => self.clear_input(),
             // at the edges of the prompt, the arrows go on to the conversation
             //
             // note: an edge is where the cursor stops moving, not the first or last line typed.
@@ -102,6 +100,43 @@ impl App {
             KeyCode::PageUp => self.scroll_by(-(self.viewport as isize / 2)),
             KeyCode::PageDown => self.scroll_by(self.viewport as isize / 2),
             _ => self.edit(key),
+        }
+    }
+
+    /// Takes in a key that arrived `times` times at once.
+    ///
+    /// note: this is how a mouse wheel arrives. Most terminals send it to a full-screen program as
+    /// arrow keys, several for each notch, faster than anybody presses a key. So several arrows at
+    /// once scroll the conversation. Handled one at a time, the first would bring back the last
+    /// message and the rest would move the cursor through it. In a message being written they
+    /// still move the cursor, because a key held down over a slow connection can look the same.
+    ///
+    /// note: the mouse itself is not asked for, because a terminal that reports it to the program
+    /// no longer selects text with it.
+    pub async fn on_key_run(&mut self, key: KeyEvent, times: usize) {
+        let lines = match key.code {
+            KeyCode::Up => -(times as isize),
+            KeyCode::Down => times as isize,
+            _ => 0,
+        };
+        let wheel = times > 1
+            && lines != 0
+            && key.kind == KeyEventKind::Press
+            && key.modifiers.is_empty()
+            && self.tab == Tab::Chat
+            && self.focus == Focus::Input
+            && self.overlay.is_none()
+            && self.search.is_none()
+            && self.editing.is_none()
+            && (self.blank() || self.holds_recalled());
+        if wheel {
+            self.put_away();
+            self.scroll_by(lines);
+            return;
+        }
+
+        for _ in 0..times {
+            self.on_key(key).await;
         }
     }
 
@@ -193,6 +228,26 @@ impl App {
     /// Whether there is a line for `up` to put back.
     fn recallable(&self) -> bool {
         !self.typed_ahead.is_empty() || self.last_sent.is_some()
+    }
+
+    /// Whether the prompt has nothing in it.
+    fn blank(&self) -> bool {
+        self.input.lines().iter().all(|line| line.is_empty())
+    }
+
+    /// Whether the prompt still says exactly what [`App::put_back`] put there.
+    fn holds_recalled(&self) -> bool {
+        self.recalled.as_deref() == Some(self.draft().as_str())
+    }
+
+    /// Takes a recalled line out of the prompt, where `up` would bring it back.
+    ///
+    /// note: a message taken out of the queue stays if it is not the last line sent here. `up`
+    /// could not bring it back, so the prompt holds the only copy.
+    fn put_away(&mut self) {
+        if self.holds_recalled() && self.recalled == self.last_sent {
+            self.clear_input();
+        }
     }
 
     /// Empties the prompt, wherever what was in it has just gone.
@@ -888,9 +943,15 @@ impl App {
     }
 
     /// Moves the transcript, and stops following the bottom if it moved up.
+    ///
+    /// note: this also puts a recalled line away, because a long one covers part of what somebody
+    /// is scrolling to read. `up` at the end of the conversation brings it back.
     fn scroll_by(&mut self, lines: isize) {
         let bottom = self.rendered.saturating_sub(self.viewport);
         let at = (self.scroll as isize + lines).clamp(0, bottom as isize) as usize;
+        if at != self.scroll {
+            self.put_away();
+        }
 
         self.scroll = at;
         self.follow = at >= bottom;

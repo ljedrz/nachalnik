@@ -24,7 +24,7 @@ use clap::CommandFactory as _;
 #[cfg(feature = "tui")]
 use crossterm::{
     event::{
-        DisableBracketedPaste, EnableBracketedPaste, Event as TerminalEvent, EventStream,
+        DisableBracketedPaste, EnableBracketedPaste, Event as TerminalEvent, EventStream, KeyCode,
         KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
     },
     execute,
@@ -1105,6 +1105,24 @@ async fn drawn(
     outcome
 }
 
+/// The next thing the terminal has already sent, or `None` rather than a wait for it.
+///
+/// note: polled with this task's own waker, not `now_or_never`, whose waker does nothing. The
+/// stream keeps the waker of the poll that found it empty until something arrives, so the loop
+/// would never hear about the next key.
+#[cfg(feature = "tui")]
+async fn waiting(keys: &mut EventStream) -> Option<std::io::Result<TerminalEvent>> {
+    use tokio_stream::Stream as _;
+
+    std::future::poll_fn(|cx| {
+        std::task::Poll::Ready(match std::pin::Pin::new(&mut *keys).poll_next(cx) {
+            std::task::Poll::Ready(event) => event,
+            std::task::Poll::Pending => None,
+        })
+    })
+    .await
+}
+
 /// Draws, waits for whichever of the things that can happen happens first, and does it again.
 ///
 /// note: `server` makes this the same session from two places at once. The keys and the socket are
@@ -1127,6 +1145,8 @@ async fn run(
     use tokio_stream::StreamExt as _;
 
     let mut keys = EventStream::new();
+    // what was read from the terminal behind a run of arrows and is not part of it
+    let mut ahead = None;
     let mut ticks = tokio::time::interval(TICK);
     // raw mode makes `ctrl+c` a key, so these are the only signals this loop is sent
     let mut terminations =
@@ -1159,7 +1179,30 @@ async fn run(
         }
 
         tokio::select! {
-            key = keys.next() => match key {
+            key = async {
+                match ahead.take() {
+                    Some(event) => Some(event),
+                    None => keys.next().await,
+                }
+            } => match key {
+                // with the rest of its run, which is how a mouse wheel arrives; see
+                // `App::on_key_run`. One frame for all of it, too: a frame for each arrow left a
+                // long session scrolling after the wheel had stopped
+                Some(Ok(TerminalEvent::Key(key)))
+                    if matches!(key.code, KeyCode::Up | KeyCode::Down) =>
+                {
+                    let mut times = 1;
+                    while let Some(next) = waiting(&mut keys).await {
+                        match next {
+                            Ok(TerminalEvent::Key(next)) if next == key => times += 1,
+                            other => {
+                                ahead = Some(other);
+                                break;
+                            }
+                        }
+                    }
+                    app.on_key_run(key, times).await
+                }
                 Some(Ok(TerminalEvent::Key(key))) => app.on_key(key).await,
                 // without this, a pasted newline would be an enter press and would send half of
                 // what was pasted

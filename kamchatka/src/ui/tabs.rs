@@ -164,33 +164,41 @@ pub(super) fn draw_chat(frame: &mut Frame, app: &mut App, going: &Going, inner: 
     // asks for, and a top reached by counting from a block below it is off by every estimate in
     // between
     //
-    // note: the block it was held in is drawn first, so that the offset into it is counted against
-    // what it takes. After a resize its height is the last count scaled by the widths, and for
-    // short lines in a wider window that is a fraction of it: an offset past the estimate was
-    // walked on into the blocks after it, and the view moved down by as many of them
+    // note: the block it was held in is drawn first, and so is every block a key moved it over, so
+    // that the move is counted in real rows. An estimate can be far too low: for a block of short
+    // lines it is a fraction of the rows, and the view would skip the rest
+    //
+    // note: not held to the bottom here, which is a count of estimates until the blocks on screen
+    // are drawn. The rows are held to the bottom once they are counted, below
     let held = match follow {
         true => None,
-        false => {
-            let top = match ANCHOR.take().and_then(|anchor| anchor.found(&keys)) {
-                Some((at, offset, was)) if scroll != 0 => {
+        false => match ANCHOR.take().and_then(|anchor| anchor.found(&keys)) {
+            Some((mut at, offset, was)) if scroll != 0 => {
+                draw(at, &mut heights);
+                // no further in than the block goes, which may have been drawn taller last time
+                let offset = offset.min(heights[at].0.saturating_sub(1));
+                let mut into = offset as i128 + (scroll as i128 - was as i128);
+                while into < 0 && at > 0 {
+                    at -= 1;
                     draw(at, &mut heights);
-                    let anchored = start(at, &heights) + offset;
-                    let moved = scroll as i128 - was as i128;
-                    (anchored as i128 + moved).max(0) as usize
+                    into += heights[at].0 as i128;
                 }
-                _ => scroll,
-            };
-            // note: not held to the bottom here, which is a count of estimates until the blocks
-            // on screen are drawn: a block still being written is estimated from its length, and
-            // short lines made that a tenth of what it was, so the view went to the top. The rows
-            // are held to the bottom once they are counted, below
-            let (mut at, mut begins) = (0, 0);
-            while at + 1 < blocks.len() && begins + heights[at].0 <= top {
-                begins += heights[at].0;
-                at += 1;
+                while into >= heights[at].0 as i128 && at + 1 < blocks.len() {
+                    into -= heights[at].0 as i128;
+                    at += 1;
+                    draw(at, &mut heights);
+                }
+                Some((at, into.max(0) as usize))
             }
-            Some((at, top - begins))
-        }
+            _ => {
+                let (mut at, mut begins) = (0, 0);
+                while at + 1 < blocks.len() && begins + heights[at].0 <= scroll {
+                    begins += heights[at].0;
+                    at += 1;
+                }
+                Some((at, scroll - begins))
+            }
+        },
     };
 
     // the blocks on screen first, measured from the end the view is held to: the bottom when it
@@ -251,7 +259,10 @@ pub(super) fn draw_chat(frame: &mut Frame, app: &mut App, going: &Going, inner: 
     if follow {
         scroll = bottom;
     }
-    let at = scroll.min(bottom);
+    // written back held to the bottom, so that the next key moves the view from where it is. The
+    // bottom comes up when the prompt shrinks and gives the chat its rows
+    scroll = scroll.min(bottom);
+    let at = scroll;
 
     // the rows on screen, from the block the top row is in
     let (mut block, mut begins) = (0, 0);
@@ -259,10 +270,10 @@ pub(super) fn draw_chat(frame: &mut Frame, app: &mut App, going: &Going, inner: 
         begins += heights[block].0;
         block += 1;
     }
-    ANCHOR.set(keys.get(block).map(|&key| Anchor {
+    ANCHOR.set((block < keys.len()).then(|| Anchor {
         scroll,
         block,
-        key,
+        keys: keys.clone(),
         offset: at - begins,
     }));
     let mut lines: Vec<Line<'static>> = Vec::with_capacity(viewport);
@@ -517,32 +528,56 @@ thread_local! {
 /// of them - would move what somebody is reading by as much, frame after frame. A key that moved
 /// `scroll` since moves the view by as many rows from where it was held, so a page is half a screen
 /// of what is on it rather than of a count that has changed under it.
-#[derive(Clone, Copy)]
 struct Anchor {
     scroll: usize,
     block: usize,
-    key: Key,
+    /// Every block of that frame, so that this one's place among them is known when its own words
+    /// have changed.
+    keys: Vec<Key>,
     offset: usize,
 }
 
 impl Anchor {
-    /// Its block in this frame's blocks, the offset into it, and the `scroll` it was taken at: at
-    /// the same place if it still has the same key there, or the nearest block that has it, where
-    /// something was added or taken away above it.
+    /// Its block in this frame's blocks, the offset into it, and the `scroll` it was taken at;
+    /// `None` only where there are no blocks.
+    ///
+    /// The blocks both frames start with and the ones both end with are where they were, counted
+    /// from that end. Between them, it is the nearest block with the same key, or else the one in
+    /// the same place.
+    ///
+    /// note: the same place, because a block's words change under the person reading it. A streamed
+    /// answer is a new block with every fragment, another when it ends and an item after that, and
+    /// what a command printed is cut to its first lines. Falling back on `scroll` instead, a row
+    /// number, counted the new block at its estimate and landed hundreds of rows away.
+    ///
+    /// note: the key is not looked for outside what changed, since two blocks can say the same
+    /// thing: every `cargo test` a session runs is the same call.
     fn found(self, keys: &[Key]) -> Option<(usize, usize, usize)> {
-        if keys.get(self.block) == Some(&self.key) {
-            return Some((self.block, self.offset, self.scroll));
-        }
-        (1..keys.len())
-            .flat_map(|distance| {
-                [
-                    self.block.checked_sub(distance),
-                    Some(self.block + distance),
-                ]
-            })
-            .flatten()
-            .find(|at| keys.get(*at) == Some(&self.key))
-            .map(|at| (at, self.offset, self.scroll))
+        let last = keys.len().checked_sub(1)?;
+        let same = |(was, is): &(&Key, &Key)| was == is;
+        let before = self.keys.iter().zip(keys).take_while(same).count();
+        let room = self.keys.len().min(keys.len()) - before;
+        let after = (self.keys.iter().rev().zip(keys.iter().rev()))
+            .take(room)
+            .take_while(same)
+            .count();
+
+        let at = if self.block < before {
+            self.block
+        } else if self.block >= self.keys.len() - after {
+            keys.len() - (self.keys.len() - self.block)
+        } else {
+            let changed = before..keys.len() - after;
+            let key = self.keys[self.block];
+            changed
+                .clone()
+                .filter(|at| keys[*at] == key)
+                .min_by_key(|at| at.abs_diff(self.block))
+                .unwrap_or_else(|| self.block.min(changed.end.saturating_sub(1)).max(before))
+                .min(last)
+        };
+
+        Some((at, self.offset, self.scroll))
     }
 }
 
