@@ -7,6 +7,12 @@ minor bump may break you.
 
 ## [unreleased]
 
+### changed
+
+- Requires `nachalnik` 0.13, which is released beside it. Nothing here uses what changed in it, but
+  the tools a server offers are the runtime's `Tool`, so this release cannot be mixed with a
+  0.12-series runtime.
+
 ### fixed
 
 - **A call given up on at its `answering_within` limit, or interrupted, returns even when its
