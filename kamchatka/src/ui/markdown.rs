@@ -38,13 +38,27 @@ fn extension(language: &str) -> &str {
         "python" => "py",
         "javascript" | "node" => "js",
         "typescript" => "ts",
-        "shell" | "console" | "zsh" | "fish" => "sh",
+        "shell" | "console" => "sh",
         "yaml" => "yml",
         "c++" => "cpp",
         "c#" | "csharp" => "cs",
         "golang" => "go",
         "rb" | "ruby" => "rb",
-        "makefile" | "make" => "sh",
+        "make" => "makefile",
+        "kotlin" => "kt",
+        "haskell" => "hs",
+        "elixir" => "ex",
+        "erlang" => "erl",
+        "clojure" => "clj",
+        "ocaml" => "ml",
+        "f#" | "fsharp" => "fs",
+        "julia" => "jl",
+        "objective-c" => "objc",
+        "powershell" => "ps1",
+        "terraform" => "tf",
+        "protobuf" => "proto",
+        "solidity" => "sol",
+        "latex" => "tex",
         _ => language,
     }
 }
@@ -667,7 +681,7 @@ mod tests {
             // and its added line, so the two halves of a diff are told apart
             ("diff", "+added", "+added", Color::Green),
             // markdown's link and list markers: the names that mean cyan here
-            ("md", "- item", "-", Color::Cyan),
+            ("md", "- item", "- ", Color::Cyan),
             ("md", "[text](url)", "[text]", Color::Cyan),
         ] {
             let drawn: Vec<(String, Style)> = highlighted(language, body, 80)

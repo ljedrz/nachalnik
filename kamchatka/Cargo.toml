@@ -132,7 +132,7 @@ pulldown-cmark = { version = "0.13", default-features = false, optional = true }
 # highlights code blocks by token type (`comment`, `string`, `keyword`), so we can use our own
 # colours. syntect, used by `tui-markdown`'s `highlight-code`, has 24-bit themes made for a known
 # background, and drops the marker that tells us a line is code
-synoptic = { version = "2.2", optional = true }
+synoptic = { version = "3", optional = true }
 
 # `next()` on the terminal's key stream, so only needed with a screen
 tokio-stream = { version = "0.1.1", optional = true }

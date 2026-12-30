@@ -72,6 +72,8 @@ minor bump may break you.
 
 ### changed
 
+- **Code blocks are coloured in more languages**, among them Kotlin, Haskell, Elixir, Terraform and
+  Makefiles, by `synoptic` 3. A shell command's options have a colour of their own.
 - **`--mcp` servers are started together**, so a run with several waits for the slowest
   handshake rather than for each in turn. When two servers offer the same tool name, the one given
   later is still the one refused.
