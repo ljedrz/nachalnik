@@ -1934,6 +1934,68 @@ mod tests {
         assert_eq!(serving.seated, Some(3));
     }
 
+    /// The voice counts what it hands over and what it lost, so that what was said before an
+    /// answer goes out before it and what was said since does not.
+    #[tokio::test]
+    async fn the_voice_counts_what_it_handed_over_and_what_it_lost() {
+        let busy = || {
+            Arc::new(Message::Busy {
+                busy: false,
+                paused: false,
+            })
+        };
+        let say = |to: &broadcast::Sender<Arc<Message>>, times: usize| {
+            for _ in 0..times {
+                let _ = to.send(busy());
+            }
+        };
+
+        // waiting for each: one handed over, then three lost and the two still held handed over
+        let (to, heard) = broadcast::channel(2);
+        let mut voice = Voice::new(heard, 0);
+        say(&to, 1);
+        assert!(voice.recv().await.is_ok());
+        say(&to, 1);
+        assert!(voice.before(1).is_none(), "one said since the first");
+        assert!(voice.before(2).is_some());
+        say(&to, 5);
+        assert!(matches!(
+            voice.recv().await,
+            Err(broadcast::error::RecvError::Lagged(3))
+        ));
+        assert!(voice.before(5).is_none(), "the three lost were said before");
+        assert!(voice.before(6).is_some());
+
+        // and without waiting, the same
+        let (to, heard) = broadcast::channel(2);
+        let mut voice = Voice::new(heard, 0);
+        say(&to, 5);
+        assert!(matches!(
+            voice.before(5),
+            Some(Err(broadcast::error::TryRecvError::Lagged(3)))
+        ));
+        assert!(voice.before(3).is_none(), "the three lost were said before");
+        assert!(voice.before(5).is_some());
+        assert!(voice.before(5).is_some());
+        say(&to, 1);
+        assert!(voice.before(5).is_none(), "one said since");
+    }
+
+    /// An answer says how much the session had said when it was made, a line of the program's own
+    /// included.
+    #[tokio::test]
+    async fn an_answer_counts_what_was_said_before_it() {
+        let Wired { mut app, .. } = session();
+        let mut serving = Serving::new(&app);
+        attach(&mut serving, &mut app, 1).await;
+
+        let first = spoken(&mut serving, &mut app).await;
+        app.say(Speaker::Note, "one");
+        app.say(Speaker::Note, "two");
+        serving.pump(&app);
+        assert_eq!(spoken(&mut serving, &mut app).await, first + 2);
+    }
+
     /// A connection that fell behind is given the state said only when it changes - the model,
     /// a network question, and whether the session is busy - as a resume is.
     #[tokio::test]
@@ -2024,6 +2086,22 @@ mod tests {
         let asked = serving.asked().await.expect("something to answer");
         serving.answer(app, asked).await;
         answered.await.expect("the command was answered");
+    }
+
+    /// How much the session had said when it answered a client that asked for the projection.
+    async fn spoken(serving: &mut Serving, app: &mut App) -> u64 {
+        let (answer, answered) = oneshot::channel();
+        serving
+            .asks
+            .send(FromClient::Asked {
+                client: 1,
+                command: Command::Project,
+                answer,
+            })
+            .expect("the session is still listening");
+        let asked = serving.asked().await.expect("something to answer");
+        serving.answer(app, asked).await;
+        answered.await.expect("the command was answered").spoken
     }
 
     /// One client going, which is what its connection says on the way out.

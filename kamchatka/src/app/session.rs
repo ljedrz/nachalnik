@@ -651,7 +651,60 @@ pub(crate) fn talked_to(records: &[nachalnik::Record]) -> Option<nachalnik::Mode
 
 #[cfg(test)]
 mod tests {
-    use super::unclaim;
+    use std::sync::Arc;
+
+    use nachalnik::{
+        Config, ContextItem, Event, Kernel, ModelInfo, ModelResponse, test::ScriptedProvider,
+    };
+
+    use super::{last_model, unclaim};
+
+    /// The model a session carries on with is the one its record names last, whether a request or
+    /// a switch names it, and none where the last switch was to no model.
+    #[tokio::test]
+    async fn the_last_model_is_the_last_one_the_record_names() {
+        let kernel = Kernel::new(Config::default());
+        kernel.set_provider(Arc::new(ScriptedProvider::new([ModelResponse::text("hi")])));
+        kernel.push(ContextItem::user("hello"));
+        kernel.step().await.expect("a request");
+        let requested = kernel
+            .history()
+            .into_iter()
+            .find(|record| matches!(record.event, Event::ModelRequested { .. }))
+            .expect("the request is on the record");
+        let Event::ModelRequested { model, .. } = &requested.event else {
+            unreachable!()
+        };
+        let model = model.model.clone();
+        let switched = |to: Option<&str>| {
+            let mut record = requested.clone();
+            record.event = Event::ModelChanged {
+                from: None,
+                to: to.map(|name| ModelInfo::new("scripted", name)),
+            };
+            record
+        };
+
+        let path = std::env::temp_dir().join(format!("last-model-{}.json", std::process::id()));
+        let named = |records: &[nachalnik::Record]| {
+            let lines: Vec<String> = records
+                .iter()
+                .map(|record| serde_json::to_string(record).expect("a line"))
+                .collect();
+            std::fs::write(path.with_extension("jsonl"), lines.join("\n")).expect("written");
+            last_model(&path)
+        };
+        let before = switched(Some("before"));
+        assert_eq!(named(&[before.clone(), requested.clone()]), Some(model));
+        assert_eq!(
+            named(&[requested.clone(), before]).as_deref(),
+            Some("before")
+        );
+        assert_eq!(named(&[requested.clone(), switched(None)]), None);
+
+        let _ = std::fs::remove_file(path.with_extension("jsonl"));
+        assert_eq!(last_model(&path), None, "a record that is not there");
+    }
 
     /// A claimed name is given back while it is the claim's empty file, and kept once the records
     /// are in it.

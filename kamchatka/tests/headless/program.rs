@@ -2966,6 +2966,9 @@ fn told(run: &crate::Run) -> String {
 /// session with none. The run's parting line said `kamchatka -r …` carries on from it, and a
 /// headless resume given a message then said nothing is sent until there is a model, sent
 /// nothing, and exited `0`. Found against a live model, resuming a saved session.
+///
+/// note: a model the endpoint does not list. It lists one, and a session with no model takes the
+/// only one there is, so a resume that read nothing from its record would find the same name.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_resume_carries_on_with_the_model_its_record_names() {
     let dir = common::scratch("resume-model");
@@ -2984,7 +2987,7 @@ async fn a_resume_carries_on_with_the_model_its_record_names() {
             .expect("the binary under test is built")
     };
 
-    let out = run(&["-m", "nothing", "go"]);
+    let out = run(&["-m", "unlisted", "go"]);
     let said = String::from_utf8_lossy(&out.stderr);
     assert_eq!(out.status.code(), Some(0), "{said}");
     let state = said
@@ -3004,7 +3007,7 @@ async fn a_resume_carries_on_with_the_model_its_record_names() {
     let records = String::from_utf8_lossy(&out.stdout);
     assert!(
         records.contains(
-            r#""event":"model.requested","model":{"provider":"openai-compatible","model":"nothing""#
+            r#""event":"model.requested","model":{"provider":"openai-compatible","model":"unlisted""#
         ),
         "to the model it was talking to before: {records}"
     );

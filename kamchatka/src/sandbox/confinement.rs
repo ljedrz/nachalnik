@@ -1072,3 +1072,31 @@ mod asked {
         assert!(parts[3].parse::<u64>().is_ok(), "{name}");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sandlock_core::protection::ProtectionState;
+
+    use super::*;
+
+    /// Each protection both layers can do without is asked for as one that may be missing, so that
+    /// an older kernel still gets a sandbox with the rest.
+    ///
+    /// note: read off the builder, because a kernel that has them all builds either way.
+    #[test]
+    fn a_protection_an_older_kernel_lacks_does_not_stop_the_sandbox() {
+        let builder = degradable(sandlock_core::Sandbox::builder());
+        for protection in [
+            Protection::FsRefer,
+            Protection::FsTruncate,
+            Protection::NetTcp,
+            Protection::FsIoctlDev,
+        ] {
+            assert_eq!(
+                builder.protection_policy.state(protection),
+                ProtectionState::Degradable,
+                "{protection:?}"
+            );
+        }
+    }
+}

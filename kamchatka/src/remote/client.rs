@@ -1495,7 +1495,21 @@ mod tests {
             dir.join(".hidden")
         );
 
+        // a name that is all extension is numbered at its end, not in front of its dot
+        assert_eq!(
+            save(&dir, ".hidden", &data).expect("saved").0,
+            dir.join(".hidden (1)")
+        );
+        // and one that would write to the terminal that lists it is not used
+        assert_eq!(
+            save(&dir, "red\u{1b}[31m.txt", &data).expect("saved").0,
+            dir.join("download (1)")
+        );
+
         assert!(save(&dir, "bad.bin", "not base64!").is_err());
+        // a directory that is not there is said, rather than every name in it being called taken
+        let refused = save(&dir.join("missing"), "report.pdf", &data).expect_err("nowhere to save");
+        assert!(!refused.contains("all taken"), "{refused}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

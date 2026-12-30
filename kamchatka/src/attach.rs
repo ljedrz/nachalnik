@@ -423,7 +423,11 @@ mod tests {
 
         let over = STANDARD.encode(vec![0u8; most + 3]);
         let refused = uploaded("big.png", &over).expect_err("a file over the limit is refused");
-        assert!(refused.to_string().contains("over 16 MB"), "{refused}");
+        assert!(
+            refused.to_string().contains("big.png is 17 MB")
+                && refused.to_string().contains("over 16 MB"),
+            "{refused}"
+        );
 
         // before it is decoded: text that is not base64 at all is refused for its size, which only
         // a check on the encoded length can do
@@ -472,7 +476,7 @@ mod tests {
         assert!(
             refused
                 .to_string()
-                .contains("will not send anything over 16 MB"),
+                .contains("is 17 MB, and this will not send anything over 16 MB"),
             "{refused}"
         );
 

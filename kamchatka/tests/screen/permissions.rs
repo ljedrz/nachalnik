@@ -3809,6 +3809,37 @@ async fn nothing_confined_says_which_tools_reach_everything() {
     );
 }
 
+/// The file tool counts as usable while either half of it may run, and only the program's own tool
+/// does, whatever another one may do.
+#[tokio::test]
+async fn the_file_tool_is_usable_while_reading_or_writing_is() {
+    let live = |id: &str, capabilities: &[&str], denied: &[&str]| {
+        let harness = Harness::new([]);
+        harness
+            .app
+            .kernel
+            .add_tool(Arc::new(ConstTool::new(id, "read").with_capabilities(
+                capabilities.iter().map(|it| Capability::fs(*it)),
+            )));
+        for it in denied {
+            harness
+                .app
+                .policy
+                .set(&Subject::Capability(Capability::fs(*it)), Verdict::Deny);
+        }
+        harness.app.fs_is_live()
+    };
+
+    assert!(live("fs", &["read", "write"], &[]));
+    assert!(live("fs", &["read", "write"], &["read"]));
+    assert!(live("fs", &["read", "write"], &["write"]));
+    assert!(!live("fs", &["read", "write"], &["read", "write"]));
+    // a tool that offers one half is still the file tool
+    assert!(live("fs", &["read"], &[]));
+    // and an MCP server's tool that reads files is not
+    assert!(!live("files", &["read", "write"], &[]));
+}
+
 /// The sandbox is listed only while the file tools or a shell are offered, and what the tab says
 /// names only the ones that are: with neither, a session that would be confined lists no sandbox
 /// and says nothing of the file tools or of a sandbox below.

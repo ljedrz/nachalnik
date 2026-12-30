@@ -129,6 +129,46 @@ async fn calls_running_side_by_side_are_counted_apart() {
     assert_eq!(lines, ["shell, 26 bytes so far", "fs, 2 bytes so far"]);
 }
 
+/// A call's line keeps counting up after other events have been traced below it, and theirs are
+/// left as they were.
+#[tokio::test]
+async fn an_output_count_goes_on_past_the_events_after_it() {
+    let mut harness = Harness::new([]);
+    let output = || Event::ToolOutput {
+        call: nachalnik::ToolCallId("c1".to_owned()),
+        tool: "shell".to_owned(),
+        chunk: "a line of it\n".to_owned(),
+    };
+    let started = |call: &str| Event::ToolStarted {
+        call: nachalnik::ToolCallId(call.to_owned()),
+        tool: "shell".to_owned(),
+    };
+
+    harness.app.on_event(started("c1"));
+    harness.app.on_event(output());
+    for call in ["c2", "c3", "c4"] {
+        harness.app.on_event(started(call));
+    }
+    harness.app.on_event(output());
+
+    let lines: Vec<(&str, bool)> = harness
+        .app
+        .trace
+        .iter()
+        .map(|line| (line.name.as_str(), line.detail.contains("26 bytes so far")))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            ("tool.started", false),
+            ("tool.output", true),
+            ("tool.started", false),
+            ("tool.started", false),
+            ("tool.started", false),
+        ]
+    );
+}
+
 /// Two calls streaming at once keep a line each, however often their chunks alternate.
 ///
 /// note: a call's line used to count up only while its chunks came one after another, so two

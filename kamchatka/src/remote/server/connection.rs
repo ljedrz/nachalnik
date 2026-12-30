@@ -873,6 +873,28 @@ mod tests {
         assert_eq!(missed[1], 1, "{missed:?}");
     }
 
+    /// A client that fell behind what a turn is saying is told how much of it went past.
+    #[tokio::test]
+    async fn fragments_that_went_past_are_said_to_be_missed() {
+        let kernel = Kernel::new(nachalnik::Config::default());
+        let (to, mut events) = broadcast::channel(2);
+        for n in 0..5 {
+            let _ = to.send(Event::ModelDelta {
+                delta: nachalnik::Delta::Text(n.to_string()),
+            });
+        }
+
+        let mut written = Vec::new();
+        let mut last = kernel.last_seq();
+        caught_up(&mut events, &kernel, &mut last, &mut written, false)
+            .await
+            .expect("written");
+
+        let first = written.split(|it| *it == b'\n').next().expect("a frame");
+        let said: Message = serde_json::from_slice(first).expect("a message");
+        assert!(matches!(said, Message::Missed { frames: 3 }), "{said:?}");
+    }
+
     /// A command's answer reaches the client after what the session said to everybody before
     /// it answered and before what it said after, so neither overrules the answer's `busy`.
     ///
