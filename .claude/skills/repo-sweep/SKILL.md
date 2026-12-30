@@ -451,7 +451,8 @@ disk; keep it there rather than on `/tmp`, which is a tmpfs.
    pinned.
 5. **Record what survives** in `$SKILL/verdicts.jsonl`, so that the next sweep does not spend a
    session on it again: every mutant left equivalent, not pinned, dead (`no-caller`, with its
-   POSTPONED entry), unsettled or compiled out (`feature-gated`), with the reason:
+   POSTPONED entry), unsettled, compiled out (`feature-gated`) or caught only by a test the
+   shards skip (`test-skipped`), with the reason:
    `python3 $SKILL/ledger.py add target/agents/out/X-merged/mutants.out equivalent "<why>" "<name>"...`,
    the names as `outcomes.json` gives them. `ledger.py` says how an entry is keyed - the
    file, the function, the mutation and the text of its line, never the line number - and
