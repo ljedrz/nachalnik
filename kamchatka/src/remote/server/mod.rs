@@ -1070,7 +1070,7 @@ impl Serving {
                 if !matches!(command, Command::Attach { .. }) && self.seated != Some(client) {
                     let _ = answer.send(Answered {
                         message: Some(Message::Failed {
-                            about: protocol::REPLACED.to_owned(),
+                            about: protocol::about::REPLACED.to_owned(),
                             error: protocol::REPLACED_WHY.to_owned(),
                         }),
                         voice: None,
@@ -1353,7 +1353,7 @@ async fn apply(app: &mut App, command: Command) -> Option<Message> {
         Command::Attach { since, .. } => Some(match since {
             None => Message::Attached(Box::new(project(app))),
             Some(_) => Message::Done {
-                about: "attach".to_owned(),
+                about: protocol::about::ATTACH.to_owned(),
                 busy: app.working(),
             },
         }),
@@ -1731,7 +1731,7 @@ fn tracing(app: &App) -> Vec<Tracing> {
 /// What a command is called, for the message that says it could not be done.
 fn name(command: &Command) -> &'static str {
     match command {
-        Command::Attach { .. } => "attach",
+        Command::Attach { .. } => protocol::about::ATTACH,
         Command::Submit { .. } => "submit",
         Command::Interrupt => "interrupt",
         Command::Decide { .. } => "decide",

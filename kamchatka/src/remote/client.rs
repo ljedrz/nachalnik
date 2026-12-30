@@ -745,7 +745,9 @@ impl<'a> Client<'a> {
                 // clients each reconnecting would trade it back and forth for a minute
                 if matches!(
                     about.as_str(),
-                    "version" | "projection" | protocol::REPLACED
+                    protocol::about::VERSION
+                        | protocol::about::PROJECTION
+                        | protocol::about::REPLACED
                 ) {
                     self.prose.fresh_line()?;
 
@@ -754,7 +756,7 @@ impl<'a> Client<'a> {
                 // a resume refused by a session that has not ended is a different session at the
                 // same address; see `Client::session`. One that has ended was cut short by the
                 // ending, and the close that follows is read as the ending it is
-                if about == "attach"
+                if about == protocol::about::ATTACH
                     && !self.over
                     && let Some(followed) = self.session.take()
                 {
