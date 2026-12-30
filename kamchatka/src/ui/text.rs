@@ -393,6 +393,9 @@ mod tests {
         // no room for a grapheme and an ellipsis both: the ellipsis is what a reader can act on
         assert_eq!(clip("一丁", 2), "…");
         assert_eq!(clip("一丁", 0), "");
+        // nor for one grapheme that is all the text there is
+        assert_eq!(clip("一", 1), "…");
+        assert_eq!(clip("一", 0), "");
         // and nothing changes for text a cell wide
         assert_eq!(clip("hello", 4), "hel…");
         assert_eq!(clip("hi", 5), "hi");

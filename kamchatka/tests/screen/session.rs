@@ -159,6 +159,28 @@ async fn a_session_is_saved_to_a_path_and_comes_back_from_it() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A save that fails leaves a file already at the name it was given, an empty one too.
+///
+/// note: a save into a directory claims a name with an empty file and removes it again when the
+/// save fails. A name somebody gave is not claimed, so an empty file there is theirs. The name here
+/// is as long as a filename may be, and the temporary one the save writes first is longer.
+#[tokio::test]
+async fn a_failed_save_leaves_an_empty_file_that_was_there() {
+    let dir = common::scratch("save-failed-empty");
+    let stem = dir.join("n".repeat(255 - ".jsonl".len()));
+    let log = stem.with_extension("jsonl");
+    std::fs::write(&log, "").expect("a file of somebody's");
+
+    let mut harness = Harness::new([ModelResponse::text("noted")]);
+    harness.send("remember 4817").await;
+    harness.settle().await;
+    harness.send(&format!("/save {}", stem.display())).await;
+
+    let screen = harness.flat();
+    assert!(screen.contains("could not write"), "{screen}");
+    assert!(log.exists(), "the file that was there is gone");
+}
+
 /// A saved session is its owner's to read, whatever the umask and whatever was there before.
 ///
 /// note: the save is written beside the target and renamed over it, so the mode is the new file's

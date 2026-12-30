@@ -1473,6 +1473,52 @@ async fn a_turn_sent_without_its_thinking_comes_off_without_it() {
     );
 }
 
+/// A turn whose thinking was in the request comes off the anchored figure with it, since the
+/// provider charged for both.
+#[tokio::test]
+async fn a_turn_sent_with_its_thinking_comes_off_with_it() {
+    let mut harness = Harness::new([
+        ModelResponse {
+            reasoning: Some(Content::text("let me think about this. ".repeat(200))),
+            ..ModelResponse::text("done")
+        },
+        ModelResponse {
+            usage: Some(Usage {
+                input_tokens: Some(9_000),
+                ..Default::default()
+            }),
+            ..ModelResponse::text("ok")
+        },
+    ]);
+    harness.send("go").await;
+    harness.settle().await;
+    let thought = harness
+        .app
+        .kernel
+        .items()
+        .into_iter()
+        .find(|item| item.thinking().next().is_some())
+        .expect("a turn that thought");
+    harness.send("again").await;
+    harness.settle().await;
+    let anchored = |harness: &Harness| {
+        harness
+            .app
+            .anchored(&harness.app.going(), &harness.app.kernel.budget())
+            .expect("anchored")
+    };
+
+    let before = anchored(&harness);
+    harness
+        .app
+        .kernel
+        .set_state([thought.id], ContextState::Excluded, Some("by hand".into()));
+    let after = anchored(&harness);
+    // read again, since the answer above corrected the counter
+    let held = harness.app.kernel.item(thought.id).unwrap().tokens;
+    assert_eq!(before - after, held, "{before} -> {after}");
+}
+
 /// An item elided since the request it was in comes off the anchored figure by what it holds.
 ///
 /// note: the third of [`App::valued`]'s three answers, and the one the other two cannot reach. An

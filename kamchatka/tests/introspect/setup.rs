@@ -453,6 +453,10 @@ async fn a_run_nobody_answers_says_ask_is_refused() {
     assert!(said.contains("`ask` is refused in this run"), "{said}");
     assert!(!said.contains("somebody is asked"), "{said}");
     assert!(!said.contains("stop and ask"), "{said}");
+    assert!(
+        said.contains("anything done in them will be refused, since nobody is here to answer"),
+        "{said}"
+    );
 }
 
 /// An undecided domain is not the last word, and an undecided server is; the report says which.
@@ -488,7 +492,9 @@ async fn an_undecided_domain_says_that_a_row_above_it_can_answer_for_one_operati
 
     let said = answered(&kernel);
     assert!(
-        said.contains("unless a row above names that operation"),
+        said.contains(
+            "anything done in them will stop and ask unless a row above names that operation"
+        ),
         "an undecided domain is answerable by an exact rule: {said}"
     );
     assert!(
