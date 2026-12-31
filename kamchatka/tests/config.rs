@@ -3181,7 +3181,7 @@ fn a_wired_session_knows_which_actions_each_subject_covers() {
 fn tool_output_limits_in_a_file_are_where_the_limits_start() {
     let path = settings(
         "tool-output-limits",
-        r#"{ "tool-output-limits": { "fs:read": 64000 } }"#,
+        r#"{ "tool-output-limits": { "fs:read": 50000 } }"#,
     );
     let row = |said: &str, subject: &str| {
         said.lines()
@@ -3192,7 +3192,7 @@ fn tool_output_limits_in_a_file_are_where_the_limits_start() {
 
     let (ok, said) = run(&["--config-file", &path], "/limit\n");
     assert!(ok, "{said}");
-    assert!(row(&said, "fs:read").contains("64,000"), "{said}");
+    assert!(row(&said, "fs:read").contains("50,000"), "{said}");
     assert!(row(&said, "exec:run").contains("32,000"), "{said}");
 
     let small = [("KAMCHATKA_CONTEXT_LIMIT", "10000")];
@@ -3202,7 +3202,7 @@ fn tool_output_limits_in_a_file_are_where_the_limits_start() {
         &small,
     );
     assert!(ok, "{said}");
-    assert!(row(&said, "fs:read").contains("64,000"), "{said}");
+    assert!(row(&said, "fs:read").contains("50,000"), "{said}");
     assert!(row(&said, "exec:run").contains("4,000"), "{said}");
 }
 

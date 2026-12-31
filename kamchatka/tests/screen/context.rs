@@ -1812,23 +1812,24 @@ async fn the_output_limit_can_be_raised_without_restarting() {
         let call = nachalnik::ToolCall::new("c", tool, json!({ "action": action }));
         harness.app.kernel.tool(tool).and_then(|it| it.limit(&call))
     };
-    assert_eq!(declared(&harness, "fs", "read"), Some(32_000));
+    // held to a tenth of this model's 128,000 tokens, which is less than the 64,000 it starts at
+    assert_eq!(declared(&harness, "fs", "read"), Some(51_200));
 
-    harness.send("/limit fs:read 64000").await;
+    harness.send("/limit fs:read 100000").await;
     assert_eq!(
         declared(&harness, "fs", "read"),
-        Some(64_000),
+        Some(100_000),
         "the tool has to declare the new one, or the command changed nothing"
     );
     // and the operations reading under the same subject move with it, while the rest of `fs` is
     // untouched: one subject was named, one subject moved
-    assert_eq!(declared(&harness, "fs", "grep"), Some(64_000));
+    assert_eq!(declared(&harness, "fs", "grep"), Some(100_000));
     assert_eq!(declared(&harness, "fs", "write"), Some(8_000));
     // the one place a tool and its domain are spelled differently: `shell` runs `exec:run`
     assert_eq!(declared(&harness, "shell", "run"), Some(32_000));
 
     let screen = harness.flat();
-    assert!(screen.contains("was cut at 32,000"), "{screen}");
+    assert!(screen.contains("was cut at 51,200"), "{screen}");
     assert!(
         screen.contains("from its next call"),
         "it has to say which call it applies to: {screen}"
@@ -1846,7 +1847,7 @@ async fn the_output_limit_can_be_raised_without_restarting() {
         "one row moved"
     );
     assert!(
-        harness.flat().contains("`fs:read` was cut at 64,000"),
+        harness.flat().contains("`fs:read` was cut at 100,000"),
         "the answer names the tool, not the row: {}",
         harness.flat()
     );

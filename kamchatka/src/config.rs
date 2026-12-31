@@ -86,7 +86,7 @@ pub struct Settings {
     #[serde(default, deserialize_with = "not_null")]
     pub tools: Option<Vec<String>>,
     /// How many bytes of a call's output the model is shown, by the subject the call needs, as in
-    /// `{"fs:read": 64000}`. A subject left out keeps its default.
+    /// `{"fs:read": 100000}`. A subject left out keeps its default.
     ///
     /// note: a key with no argument behind it, as `tools` is: `/limit` changes one during a
     /// session, and this says where they start.

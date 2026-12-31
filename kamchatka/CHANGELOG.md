@@ -15,7 +15,7 @@ minor bump may break you.
 ### added
 
 - **`tool-output-limits` in a settings file sets how much of a call's output the model is shown**,
-  per permission, as in `{"fs:read": 64000}`. Until now only `/limit` could change these, and only
+  per permission, as in `{"fs:read": 100000}`. Until now only `/limit` could change these, and only
   for one session. A small context window lowers the default limits, but not one you change. The
   shipped file lists every default. `0` and unknown names are refused at startup.
 - **`--silence-notice-seconds`, and `silence-notice-seconds` in a settings file, set how long a model
@@ -24,6 +24,9 @@ minor bump may break you.
 
 ### changed
 
+- **The model is shown up to 64,000 bytes of a file it reads, or of a `grep`**, up from 32,000. This
+  is the default limit for `fs:read`. More files fit in one read, and a small context window still
+  lowers it.
 - **The shipped settings file gives `max-silence-seconds` and `mcp-timeout-seconds` their defaults**,
   150 and 600, where it had `null`. Nothing behaves differently.
 

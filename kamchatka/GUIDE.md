@@ -460,11 +460,13 @@ including logs too large to hold in memory. The alternative, `sed -n` through `s
 `exec:run`, even for a file the session is already allowed to read.
 
 **The output limit is set per permission**, so `fs:read` and `exec:run` each have their own. It
-starts at 32,000 bytes, and at 8,000 for fixed-format reports rather than session content:
-`fs:write`, `context:note`, `context:revise` and `context:revise_reasoning`. On a small model each limit is lower still, a tenth
-of the context window at about four bytes a token, so one answer cannot fill it. A limit set with
-`/limit`, or changed from its default by `tool-output-limits` in a settings file, is kept whatever
-the window. `/limit` lists the limits numbered and changes one from its next call on, e.g. `/limit fs:read 64000`. A truncated result keeps the full version next to it,
+limits what the model is shown of an answer, not what it can write to a file. It starts at 64,000
+bytes for `fs:read` and at 32,000 for most others. `fs:write`, `context:note`, `context:revise` and
+`context:revise_reasoning` answer in a line or two, and start at 8,000. On a small model each limit
+is lower still, a tenth of the context window at about four bytes a token, so one answer cannot fill
+it. A limit set with `/limit`, or changed from its default by `tool-output-limits` in a settings
+file, is kept whatever the window. `/limit` lists the limits numbered and changes one from its next
+call on, e.g. `/limit fs:read 100000`. A truncated result keeps the full version next to it,
 excluded, unless the session was started with `--discard-cut-off-output`; <kbd>space</kbd> on it
 sends the full version instead. `fs read` and `grep` truncate
 nothing: a read stops at a line and says where to read on from, and a `grep` too long for its limit

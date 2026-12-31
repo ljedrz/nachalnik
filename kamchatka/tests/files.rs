@@ -978,7 +978,7 @@ async fn a_line_longer_than_the_limit_is_shown_from_its_start() {
     // three bytes a character, so a cut at an arbitrary byte lands inside one two times in three
     std::fs::write(
         dir.join("wide.txt"),
-        format!("{}\nnext\n", "€".repeat(20_000)),
+        format!("{}\nnext\n", "€".repeat(40_000)),
     )
     .expect("a file");
 
@@ -988,7 +988,7 @@ async fn a_line_longer_than_the_limit_is_shown_from_its_start() {
         header.contains("line 1 of 2 is too long to show"),
         "{header}"
     );
-    assert!(said.len() <= 32_000, "{} bytes", said.len());
+    assert!(said.len() <= 64_000, "{} bytes", said.len());
     assert!(
         !body.is_empty() && body.chars().all(|c| c == '€'),
         "{}",
