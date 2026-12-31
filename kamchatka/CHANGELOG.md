@@ -9,15 +9,15 @@ minor bump may break you.
 
 ### breaking
 
-- **`wiring::Setup` has a new `output_limits` field**, for the settings file's `output-limits`. A
-  struct built without `..Default::default()` needs it.
+- **`wiring::Setup` has a new `tool_output_limits` field**, for the settings file's
+  `tool-output-limits`. A struct built without `..Default::default()` needs it.
 
 ### added
 
-- **`output-limits` in a settings file sets how much of a call's output the model is shown**, per
-  permission, as in `{"fs:read": 64000}`. Until now only `/limit` could change these, and only for
-  one session. As with `/limit`, a limit you set is not lowered on a small context window. `0` and
-  unknown names are refused at startup.
+- **`tool-output-limits` in a settings file sets how much of a call's output the model is shown**,
+  per permission, as in `{"fs:read": 64000}`. Until now only `/limit` could change these, and only
+  for one session. A small context window lowers the default limits, but not one you change. The
+  shipped file lists every default. `0` and unknown names are refused at startup.
 - **`--silence-notice-seconds`, and `silence-notice-seconds` in a settings file, set how long a model
   may be silent before a line such as `has said nothing for 10s` appears.** The default is still 10,
   and `0` turns the line off. `--max-silence-seconds` still decides when the request is given up on.
