@@ -28,7 +28,8 @@ use serde::{Deserialize, Serialize};
 /// file is reading `--help`. The ones left out are the ones that are not settings: a message, a
 /// session to resume and a file to attach belong to an invocation rather than to a project, and
 /// `--headless` decides itself from whether stdout is a terminal. `border-color`, `tools` and
-/// `output-limits` go the other way - settings with no argument - and the notes on them say why.
+/// `tool-output-limits` go the other way - settings with no argument - and the notes on them say
+/// why.
 ///
 /// note: it serializes as well as deserializes, and every field is written even when it is `null`,
 /// so a settings file is something a program can produce rather than only consume. `kamchatka.json`
@@ -91,9 +92,9 @@ pub struct Settings {
     /// session, and this says where they start.
     ///
     /// note: a limit named here is used as it is, as one set with `/limit` is, and is not lowered
-    /// on a small context window. That is why the shipped file has an empty map rather than the
-    /// defaults written out: a copy of them would stop the window from lowering any.
-    pub output_limits: Option<BTreeMap<String, usize>>,
+    /// on a small context window. One that equals the default is the exception: it counts as not
+    /// set. The shipped file writes every default out, and a copy of it must change nothing.
+    pub tool_output_limits: Option<BTreeMap<String, usize>>,
     /// Whether to run with no confinement at all, as `--no-sandbox` does: the shell unconfined,
     /// and `fs` no longer held to the working directory.
     pub no_sandbox: Option<bool>,

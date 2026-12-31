@@ -804,6 +804,10 @@ fn the_shipped_file_is_complete_and_grants_nothing() {
         );
     }
     assert_eq!(shipped["max-requests-per-turn"], json!(8));
+    assert_eq!(shipped["silence-notice-seconds"], json!(10));
+    let limits: std::collections::BTreeMap<String, usize> =
+        kamchatka::tools::Limits::new().all().into_iter().collect();
+    assert_eq!(shipped["tool-output-limits"], json!(limits));
     // and the session is written out and speaks the API it speaks unless told, as without the file
     assert_eq!(shipped["no-record"], json!(false));
     assert_eq!(shipped["api"], json!("chat-completions"));
@@ -3169,13 +3173,13 @@ fn a_wired_session_knows_which_actions_each_subject_covers() {
     );
 }
 
-/// `output-limits` sets the limits a session starts with, and leaves the rest at their defaults. A
+/// `tool-output-limits` sets the limits a session starts with, and leaves the rest at their defaults. A
 /// limit from the file is used as it is on a small context window, as one set with `/limit` is.
 #[test]
-fn output_limits_in_a_file_are_where_the_limits_start() {
+fn tool_output_limits_in_a_file_are_where_the_limits_start() {
     let path = settings(
-        "output-limits",
-        r#"{ "output-limits": { "fs:read": 64000 } }"#,
+        "tool-output-limits",
+        r#"{ "tool-output-limits": { "fs:read": 64000 } }"#,
     );
     let row = |said: &str, subject: &str| {
         said.lines()
@@ -3200,23 +3204,51 @@ fn output_limits_in_a_file_are_where_the_limits_start() {
     assert!(row(&said, "exec:run").contains("4,000"), "{said}");
 }
 
+/// The shipped file writes every default limit out, and a small context window still lowers them.
+#[test]
+fn the_shipped_limits_are_still_lowered_on_a_small_window() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/kamchatka.json");
+    let small = [("KAMCHATKA_CONTEXT_LIMIT", "10000")];
+
+    let (ok, without) = run_with(&["-m", "a-model"], "/limit\n", &small);
+    assert!(ok, "{without}");
+    let (ok, with) = run_with(
+        &["-m", "a-model", "--config-file", path],
+        "/limit\n",
+        &small,
+    );
+    assert!(ok, "{with}");
+
+    let rows = |said: &str| -> Vec<String> {
+        said.lines()
+            .filter(|line| line.contains(" bytes") && line.contains('['))
+            .map(str::to_owned)
+            .collect()
+    };
+    assert!(
+        rows(&without).iter().any(|row| row.contains("4,000")),
+        "{without}"
+    );
+    assert_eq!(rows(&with), rows(&without));
+}
+
 /// A limit for something that has none, or a limit of nothing, is refused at startup by a message
 /// naming the file.
 #[test]
-fn output_limits_nothing_can_use_are_refused() {
+fn tool_output_limits_nothing_can_use_are_refused() {
     for (name, json, why) in [
         (
             "unknown",
-            r#"{ "output-limits": { "shell": 9 } }"#,
+            r#"{ "tool-output-limits": { "shell": 9 } }"#,
             "exec:run",
         ),
         (
             "zero",
-            r#"{ "output-limits": { "fs:read": 0 } }"#,
+            r#"{ "tool-output-limits": { "fs:read": 0 } }"#,
             "limit of `0`",
         ),
     ] {
-        let path = settings(&format!("output-limits-{name}"), json);
+        let path = settings(&format!("tool-output-limits-{name}"), json);
         let (ok, said) = run(&["--config-file", &path], "");
         assert!(!ok, "{said}");
         assert!(said.contains(why), "{said}");

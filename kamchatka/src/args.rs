@@ -365,9 +365,9 @@ pub struct Args {
     pub tools: Option<Vec<String>>,
 
     /// The output limits a session starts with, by subject, which only a settings file can say.
-    /// See `Settings::output_limits`.
+    /// See `Settings::tool_output_limits`.
     #[arg(skip)]
-    pub output_limits: std::collections::BTreeMap<String, usize>,
+    pub tool_output_limits: std::collections::BTreeMap<String, usize>,
 }
 
 impl Args {
@@ -397,7 +397,7 @@ impl Args {
             flat_tool_arguments,
             send_reasoning,
             tools,
-            output_limits,
+            tool_output_limits,
             no_sandbox,
             sandbox_write,
             sandbox_read,
@@ -493,7 +493,7 @@ impl Args {
         }
         // the other two have no argument to lose to. `Setup::check` checks the names in both
         self.tools = tools;
-        self.output_limits = output_limits.unwrap_or_default();
+        self.tool_output_limits = tool_output_limits.unwrap_or_default();
         if let Some(on_ask) = on_ask.filter(|_| !typed("on_ask")) {
             self.on_ask = OnAsk::from_str(&on_ask, true).map_err(|_| {
                 // validated strictly, not with clap's "invalid variant: maybe". A settings file has
@@ -853,7 +853,7 @@ impl Args {
                 .chain(self.auto_deny_servers.iter().cloned().map(Subject::Server))
                 .collect(),
             tools: self.tools.clone(),
-            output_limits: self.output_limits.clone(),
+            tool_output_limits: self.tool_output_limits.clone(),
             system: self.system_prompt.clone(),
             files: self.file.clone(),
             #[cfg(feature = "shell-advisor")]

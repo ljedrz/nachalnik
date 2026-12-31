@@ -126,9 +126,9 @@ pub struct Setup {
     /// names nothing here can know in advance, and they are offered as they arrive; `/tools toggle`
     /// turns one off like any other.
     pub tools: Option<Vec<String>>,
-    /// The output limits to start with, in bytes, by subject; one left out keeps its default. See
-    /// [`Limits`].
-    pub output_limits: std::collections::BTreeMap<String, usize>,
+    /// The output limits to start with, in bytes, by subject; one left out keeps its default, and
+    /// one equal to its default counts as left out. See [`Limits`].
+    pub tool_output_limits: std::collections::BTreeMap<String, usize>,
     /// Whether to confine what the tools can reach.
     ///
     /// note: the tools, not the shell alone. It is `Reach::confined` as well as the Landlock
@@ -205,7 +205,7 @@ impl Default for Setup {
             spend: None,
             response_stats: false,
             tools: None,
-            output_limits: Default::default(),
+            tool_output_limits: Default::default(),
             confine: true,
             writable: Vec::new(),
             readable: Vec::new(),
@@ -626,13 +626,13 @@ impl Setup {
 
         // note: refused for the same reason, and `0` because `/limit` refuses it
         let limited = Limits::new();
-        for (subject, bytes) in &self.output_limits {
+        for (subject, bytes) in &self.tool_output_limits {
             if limited.of(subject).is_none() {
                 let subjects: Vec<String> = limited.all().into_iter().map(|(it, _)| it).collect();
                 return Err(refused(
-                    "output-limits",
+                    "tool-output-limits",
                     format!(
-                        "`output-limits` names `{subject}`, which has no output limit; the ones \
+                        "`tool-output-limits` names `{subject}`, which has no output limit; the ones \
                          that do are {}",
                         subjects.join(", ")
                     ),
@@ -640,9 +640,9 @@ impl Setup {
             }
             if *bytes == 0 {
                 return Err(refused(
-                    "output-limits",
+                    "tool-output-limits",
                     format!(
-                        "`output-limits` gives `{subject}` a limit of `0`, which would show the \
+                        "`tool-output-limits` gives `{subject}` a limit of `0`, which would show the \
                          model nothing but a truncation marker; leave a tool out of `tools` to \
                          stop offering it"
                     ),
@@ -872,8 +872,12 @@ impl Setup {
 
         // one table, shared by the tools that declare a limit and the `/limit` that changes them
         let limits = Limits::new();
-        for (subject, bytes) in &self.output_limits {
-            limits.set(subject, *bytes);
+        for (subject, bytes) in &self.tool_output_limits {
+            // note: a default written out is left as a default, so that the context window can
+            // still lower it. The shipped settings file writes all of them out
+            if limits.of(subject) != Some(*bytes) {
+                limits.set(subject, *bytes);
+            }
         }
         // note: ask only if there is a `shell` to confine. Asking is not free: finding out whether
         // a sandbox starts here means running a command in one. It is settled once here, not per

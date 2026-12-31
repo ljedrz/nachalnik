@@ -600,9 +600,10 @@ Three keys have no command-line equivalent:
 - **`tools`** sets which of the six tools a session starts with; all of them if omitted. `[]` offers
   none; `null` and unknown names are refused. `/tools toggle ID` turns one off or on during a
   session.
-- **`output-limits`** sets how many bytes of a call's output the model is shown, per permission, as
-  in `{"fs:read": 64000, "exec:run": 16000}`. Permissions you leave out keep their default. `0` and
-  unknown names are refused. `/limit` lists the limits and changes one during a session.
+- **`tool-output-limits`** sets how many bytes of a call's output the model is shown, per
+  permission, as in `{"fs:read": 64000, "exec:run": 16000}`. Permissions you leave out keep their
+  default. A small context window lowers the default limits, but not one you change. `0` and unknown
+  names are refused. `/limit` lists the limits and changes one during a session.
 
 **Without `--config-file`, two places are checked**: `./kamchatka.json`, then
 `kamchatka/kamchatka.json` under `XDG_CONFIG_HOME` or `~/.config`. A file found this way is named
