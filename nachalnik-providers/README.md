@@ -70,7 +70,8 @@ three are handled separately, the same way for every client:
 
 - **A stalled stream can be interrupted**, so a server that accepts a connection and then goes
   silent does not hang the program.
-- **Silence is reported** through `Endpoint::take_notice`, and the attempt is abandoned after 150
+- **Silence is reported** through `Endpoint::take_notice` after 10 seconds, which
+  `with_notice_after` and `Dialect::set_notice_after` change. The attempt is abandoned after 150
   seconds, or the patience a caller gives with `with_patience` or `Dialect::set_patience`. If the
   stream had already sent something, that part is kept as an interrupted turn. A request that
   reached the server is not sent again, since the server may still be working on it and a second

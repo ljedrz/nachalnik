@@ -499,6 +499,50 @@ async fn every_dialect_waits_as_long_as_it_was_told() {
     }
 }
 
+/// Every dialect says a model is silent when it was told to, and not before.
+#[tokio::test(start_paused = true)]
+async fn every_dialect_mentions_a_silence_when_it_was_told_to() {
+    use nachalnik_providers::Dialect;
+
+    async fn mentions_it_at_60s(provider: impl Dialect + 'static) {
+        let provider = Arc::new(provider);
+        provider.set_notice_after(Duration::from_secs(60));
+        let kernel = Kernel::new(Config::default());
+        kernel.set_provider(provider.clone());
+        kernel.push(ContextItem::user("are you there?"));
+
+        let mut turn = Box::pin(kernel.turn());
+        let _ = tokio::time::timeout(Duration::from_secs(50), &mut turn).await;
+        assert_eq!(provider.take_notice(), None, "it was said too early");
+        let _ = tokio::time::timeout(Duration::from_secs(15), &mut turn).await;
+        let said = provider.take_notice().expect("the silence is mentioned");
+        assert!(said.contains("has not answered for 60s"), "{said}");
+    }
+
+    #[cfg(feature = "openai")]
+    {
+        use nachalnik_providers::OpenAiCompatible;
+
+        mentions_it_at_60s(OpenAiCompatible::new("deaf", deaf_server().await, "k")).await;
+        mentions_it_at_60s(OpenAiCompatible::new("deaf", deaf_server().await, "k").responses(true))
+            .await;
+    }
+    #[cfg(feature = "gemini")]
+    mentions_it_at_60s(nachalnik_providers::Gemini::new(
+        "deaf",
+        deaf_server().await,
+        "k",
+    ))
+    .await;
+    #[cfg(feature = "anthropic")]
+    mentions_it_at_60s(nachalnik_providers::Anthropic::new(
+        "deaf",
+        deaf_server().await,
+        "k",
+    ))
+    .await;
+}
+
 /// A client whose DNS never answers, so that every attempt fails before a connection is made.
 ///
 /// note: a resolver that hangs rather than one that fails, because the answer has to be the one a
@@ -936,6 +980,43 @@ async fn a_finish_waits_out_an_ordinary_pause_for_the_usage() {
         .expect("an answer");
     let kept = kernel.last_response().expect("a response");
     assert_eq!(kept.usage.and_then(|usage| usage.input_tokens), Some(3));
+}
+
+/// A finished answer on a connection left open ends after the usual ten seconds, however late or
+/// early the silence notice is set to come, and with no notice about it.
+///
+/// note: the two were one figure, so a notice put off for two minutes would have held every turn
+/// from such a server for two minutes.
+#[cfg(feature = "openai")]
+#[tokio::test(start_paused = true)]
+async fn a_finished_answer_does_not_wait_for_the_silence_notice() {
+    for notice_after in [0, 1, 120] {
+        let provider = Arc::new(
+            nachalnik_providers::OpenAiCompatible::new(
+                "paused",
+                paused(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"all of it\"},\
+                     \"finish_reason\":\"stop\"}]}\n\n",
+                    Duration::from_secs(5),
+                    "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2}}\n\n",
+                )
+                .await,
+                "no key needed",
+            )
+            .with_notice_after(Duration::from_secs(notice_after)),
+        );
+        let kernel = Kernel::new(Config::default());
+        kernel.set_provider(provider.clone());
+        kernel.push(ContextItem::user("are you there?"));
+
+        tokio::time::timeout(Duration::from_secs(30), kernel.step())
+            .await
+            .expect("the quiet after the usage ends the wait")
+            .expect("an answer");
+        let kept = kernel.last_response().expect("a response");
+        assert_eq!(kept.usage.and_then(|usage| usage.input_tokens), Some(3));
+        assert_eq!(provider.take_notice(), None);
+    }
 }
 
 /// A stream that never says anything at all is a stall, and is reported as one.

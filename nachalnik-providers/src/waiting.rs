@@ -34,7 +34,9 @@ pub(crate) const LINGER: Duration = Duration::from_secs(60);
 /// asked to stop.
 pub(crate) const HEARTBEAT: Duration = Duration::from_millis(120);
 
-/// How long a stream may say nothing before the person watching is told about it.
+/// How long a stream may say nothing before the person watching is told about it, unless the caller
+/// says otherwise; see [`Dialect::set_notice_after`](crate::Dialect::set_notice_after). It is also
+/// how long a finished answer's connection may stay open and quiet, which nothing changes.
 pub(crate) const QUIET: Duration = Duration::from_secs(10);
 
 /// How much longer it has to keep saying nothing before being mentioned again.
@@ -88,17 +90,21 @@ pub(crate) struct Vigil {
     last: Instant,
     /// The silence already mentioned, in whole seconds; zero when there is nothing to mention.
     said: u64,
+    /// How long a silence may run before it is mentioned; zero when it never is.
+    notice_after: Duration,
     /// How long a silence may run before this gives up on it.
     patience: Duration,
 }
 
 impl Vigil {
-    /// Starts watching, now, giving up on a silence of `patience`: the caller's for a stream, and
-    /// [`WHOLE_ANSWER`] for an answer that is not streamed.
-    pub(crate) fn waiting(patience: Duration) -> Self {
+    /// Starts watching, now, mentioning a silence of `notice_after` and giving up on one of
+    /// `patience`: the caller's for a stream, and [`WHOLE_ANSWER`] for an answer that is not
+    /// streamed.
+    pub(crate) fn waiting(notice_after: Duration, patience: Duration) -> Self {
         Self {
             last: Instant::now(),
             said: 0,
+            notice_after,
             patience,
         }
     }
@@ -112,9 +118,14 @@ impl Vigil {
         mentioned
     }
 
+    /// How long it has been since anything arrived.
+    pub(crate) fn silent(&self) -> Duration {
+        self.last.elapsed()
+    }
+
     /// Nothing has arrived; what that has come to mean.
     pub(crate) fn waited(&mut self) -> Silence {
-        self.judge(self.last.elapsed())
+        self.judge(self.silent())
     }
 
     /// Judges a silence of a given length.
@@ -125,11 +136,16 @@ impl Vigil {
         if silent >= self.patience {
             return Silence::Enough;
         }
+        if self.notice_after.is_zero() {
+            return Silence::Ordinary;
+        }
 
         // once, and then at intervals: a line a second for two and a half minutes would bury the
         // conversation it was reporting on
         let due = match self.said {
-            0 => QUIET.as_secs(),
+            // at least one, since silences are counted in whole seconds and `said` at zero means
+            // nothing was mentioned: less than a second would be mentioned on every heartbeat
+            0 => self.notice_after.as_secs().max(1),
             said => said + AGAIN.as_secs(),
         };
         let seconds = silent.as_secs();
@@ -261,6 +277,9 @@ pub(crate) struct Asking<'a> {
     /// How many times the request may be sent while the server is busy, the first included; see
     /// [`Dialect::set_tries`](crate::Dialect::set_tries).
     pub(crate) tries: usize,
+    /// How long it may say nothing before a notice says so; see
+    /// [`Dialect::set_notice_after`](crate::Dialect::set_notice_after).
+    pub(crate) notice_after: Duration,
     /// How long a stream may say nothing before it is given up on; see
     /// [`Dialect::set_patience`](crate::Dialect::set_patience).
     pub(crate) patience: Duration,
@@ -575,7 +594,7 @@ async fn body(
     patience: Duration,
 ) -> Result<Option<String>, BoxError> {
     let mut body = Vec::new();
-    let mut vigil = Vigil::waiting(patience);
+    let mut vigil = Vigil::waiting(asking.notice_after, patience);
 
     // note: the same refusal as the streaming path. This covers the two bodies nothing else does: a
     // whole answer and the body of a refusal. Both are read as text below, and the bytes of a
@@ -638,7 +657,7 @@ async fn watched(
     patience: Duration,
 ) -> Result<reqwest::Response, Unsent> {
     let mut sending = std::pin::pin!(sending);
-    let mut vigil = Vigil::waiting(patience);
+    let mut vigil = Vigil::waiting(asking.notice_after, patience);
 
     loop {
         if let Ok(sent) = tokio::time::timeout(HEARTBEAT, &mut sending).await {
@@ -756,7 +775,7 @@ mod tests {
 
     #[test]
     fn a_stream_that_goes_quiet_is_mentioned_once_and_then_occasionally() {
-        let mut vigil = Vigil::waiting(PATIENCE);
+        let mut vigil = Vigil::waiting(QUIET, PATIENCE);
 
         // a gap short enough to be a model thinking is not news
         assert_eq!(judged(&mut vigil, 0), "waited");
@@ -781,9 +800,34 @@ mod tests {
         assert_eq!(judged(&mut vigil, PATIENCE.as_secs() + 60), "gave up");
     }
 
+    /// The first notice comes when the caller asked for it, not at all for zero, and a notice due
+    /// after the request is given up on never comes.
+    #[test]
+    fn a_silence_is_mentioned_when_the_caller_said() {
+        let mut vigil = Vigil::waiting(Duration::from_secs(60), PATIENCE);
+        assert_eq!(judged(&mut vigil, 59), "waited");
+        assert_eq!(judged(&mut vigil, 60), "said");
+        assert_eq!(judged(&mut vigil, 60 + AGAIN.as_secs() - 1), "waited");
+        assert_eq!(judged(&mut vigil, 60 + AGAIN.as_secs()), "said");
+
+        let mut never = Vigil::waiting(Duration::ZERO, PATIENCE);
+        assert_eq!(judged(&mut never, PATIENCE.as_secs() - 1), "waited");
+        assert_eq!(judged(&mut never, PATIENCE.as_secs()), "gave up");
+
+        let mut late = Vigil::waiting(PATIENCE * 2, PATIENCE);
+        assert_eq!(judged(&mut late, PATIENCE.as_secs() - 1), "waited");
+        assert_eq!(judged(&mut late, PATIENCE.as_secs()), "gave up");
+
+        // less than a second is a second, not every heartbeat
+        let mut hasty = Vigil::waiting(Duration::from_millis(1), PATIENCE);
+        assert_eq!(judged(&mut hasty, 0), "waited");
+        assert_eq!(judged(&mut hasty, 1), "said");
+        assert_eq!(judged(&mut hasty, 2), "waited");
+    }
+
     #[test]
     fn a_stream_that_starts_talking_again_starts_the_count_over() {
-        let mut vigil = Vigil::waiting(PATIENCE);
+        let mut vigil = Vigil::waiting(QUIET, PATIENCE);
         assert_eq!(judged(&mut vigil, QUIET.as_secs()), "said");
 
         // it came back, and the quiet before it had been mentioned - so the next one is news

@@ -210,6 +210,7 @@ impl Provider for OpenAiCompatible {
             deltas: &deltas,
             notice: &self.notice,
             tries: self.tries(),
+            notice_after: self.notice_after(),
             patience: self.patience(),
         };
         if batch::batched(&endpoint, &model) {

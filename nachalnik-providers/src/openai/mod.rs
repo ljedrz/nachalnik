@@ -71,6 +71,9 @@ pub struct OpenAiCompatible {
     /// How long a stream may say nothing before the request is given up on; see
     /// [`Dialect::set_patience`].
     patience: Mutex<std::time::Duration>,
+    /// How long an answer may say nothing before a notice says so; see
+    /// [`Dialect::set_notice_after`].
+    notice_after: Mutex<std::time::Duration>,
     /// What the last retry was about, taken by [`Endpoint::take_notice`], for a client with
     /// somewhere to put it and no stderr to spare.
     notice: Mutex<Option<String>>,
@@ -129,6 +132,7 @@ impl OpenAiCompatible {
             attempts: AtomicUsize::new(0),
             tries: AtomicUsize::new(RETRIES),
             patience: Mutex::new(crate::waiting::PATIENCE),
+            notice_after: Mutex::new(crate::waiting::QUIET),
             notice: Mutex::new(None),
             app: Attribution::default(),
             label: LABEL.to_owned(),
@@ -309,6 +313,11 @@ impl OpenAiCompatible {
         *self.patience.lock()
     }
 
+    /// How long an answer may say nothing before a notice; see [`Dialect::set_notice_after`].
+    fn notice_after(&self) -> std::time::Duration {
+        *self.notice_after.lock()
+    }
+
     /// Says which app these requests are being made on behalf of, all of it at once.
     ///
     /// note: the way to hand over one [`Attribution`] built for several clients, which is what a
@@ -354,6 +363,14 @@ impl OpenAiCompatible {
     #[must_use]
     pub fn with_patience(self, patience: std::time::Duration) -> Self {
         *self.patience.lock() = patience;
+        self
+    }
+
+    /// Reports a silence once it has lasted this long, rather than ten seconds;
+    /// `Duration::ZERO` never does. See [`Dialect::set_notice_after`].
+    #[must_use]
+    pub fn with_notice_after(self, silence: std::time::Duration) -> Self {
+        *self.notice_after.lock() = silence;
         self
     }
 
@@ -803,6 +820,10 @@ impl Endpoint for OpenAiCompatible {
 impl Dialect for OpenAiCompatible {
     fn set_patience(&self, patience: std::time::Duration) {
         *self.patience.lock() = patience;
+    }
+
+    fn set_notice_after(&self, silence: std::time::Duration) {
+        *self.notice_after.lock() = silence;
     }
 
     fn set_tries(&self, tries: usize) {
