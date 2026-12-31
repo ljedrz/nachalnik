@@ -257,6 +257,13 @@ pub(crate) fn yes_or_no(args: &Value, name: &str) -> Result<bool, String> {
 /// to this in `wiring` and held to the window with the rows; see [`Limits::held`].
 pub(crate) const CEILING: usize = 32_000;
 
+/// The limit for `fs:read`, in bytes: twice [`CEILING`].
+///
+/// note: a source file is often longer than 32,000 bytes, and one read in parts costs a request
+/// for each part. A `grep` whose lines do not fit answers with a list of files instead, which
+/// costs another request too.
+pub(crate) const READING: usize = 64_000;
+
 /// The most of one call's output a tool keeps here, in bytes: what a command writes to each of its
 /// two streams, and the largest file `fs` edits. [`COUNTED`] is how far `read` counts lines;
 /// counting keeps nothing.
@@ -358,10 +365,11 @@ impl Default for Limits {
 
 impl Limits {
     /// The default limits for this program's tools: every subject they declare starts at 32,000
-    /// bytes, or 8,000 where the answer is a report rather than a piece of the session.
+    /// bytes, except `fs:read` at 64,000 and the subjects whose answer is a report rather than a
+    /// piece of the session at 8,000.
     ///
     /// note: 32,000 bytes is about a screenful of a large file or the tail of a long build, and it
-    /// is the cut-off for an answer made from what the session holds. Two tiers rather than a
+    /// is the cut-off for an answer made from what the session holds. A few tiers rather than a
     /// number per row: a number per row would be a set of opinions nobody asked for, and one number
     /// for every row would treat a line confirming a write and a whole log as the same kind of
     /// answer. The tier is decided by whether the answer grows with the session, not by importance:
@@ -390,12 +398,15 @@ impl Limits {
             .chain([domains::setup("read")])
             .map(|subject| {
                 let subject = subject.to_string();
-                let bounded = matches!(
-                    subject.as_str(),
-                    "fs:write" | "context:note" | "context:revise" | "context:revise_reasoning"
-                );
+                let bytes = match subject.as_str() {
+                    "fs:read" => READING,
+                    "fs:write" | "context:note" | "context:revise" | "context:revise_reasoning" => {
+                        REPORT
+                    }
+                    _ => CEILING,
+                };
 
-                (subject, if bounded { REPORT } else { CEILING })
+                (subject, bytes)
             });
 
         Self(Arc::new(Mutex::new(Table {
@@ -490,7 +501,7 @@ pub fn builtin(shell: Shell, reach: Reach, limits: Limits) -> Vec<Arc<dyn Tool>>
 mod tests {
     use serde_json::json;
 
-    use super::{CEILING, FLOOR, Limits, REPORT, arg, number, words, yes_or_no};
+    use super::{CEILING, FLOOR, Limits, READING, REPORT, arg, number, words, yes_or_no};
 
     /// A wrong-typed argument is quoted back cut short, whatever the model put in it.
     ///
@@ -519,7 +530,7 @@ mod tests {
     #[test]
     fn every_row_is_held_to_a_small_window_until_somebody_sets_it() {
         let limits = Limits::new();
-        assert_eq!(limits.of("fs:read"), Some(CEILING), "no window known");
+        assert_eq!(limits.of("fs:read"), Some(READING), "no window known");
         assert_eq!(limits.of("context:revise"), Some(REPORT));
 
         // 14,000 tokens: a tenth is 1,400, at four bytes a token

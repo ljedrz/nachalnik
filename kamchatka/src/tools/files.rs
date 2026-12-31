@@ -20,7 +20,7 @@ use nachalnik::{BoxError, Capability, OutputSink, ToolOutput, Verdict};
 use serde_json::Value;
 
 use crate::tools::{
-    CEILING, Careful, KEPT, Limits, arg,
+    Careful, KEPT, Limits, READING, arg,
     names::{self, Names, Other},
     number,
 };
@@ -70,7 +70,7 @@ impl Read {
             Err(refusal) => return Ok(ToolOutput::error(refusal)),
         };
         // the row `/limit fs:read` changes, read afresh for every call as the kernel reads it
-        let budget = self.1.of("fs:read").unwrap_or(CEILING);
+        let budget = self.1.of("fs:read").unwrap_or(READING);
 
         let (reach, opened, policy) = (self.0.clone(), path.clone(), self.2.clone());
         let read =
@@ -255,7 +255,7 @@ impl Span {
 /// note: its own bound rather than [`KEPT`], because counting keeps nothing: it is a pass over the
 /// bytes, and what `KEPT` bounds is what this program holds. Bounded by `KEPT`, a 9 MB log said
 /// which lines it was showing and not how many there were, so a model asked for its last line
-/// could only page forward 32 KB a request until the turn's budget ran out; told `of 120000`, it
+/// could only page forward 64 KB a request until the turn's budget ran out; told `of 120000`, it
 /// reads `from: 120000`. Past this a pass is long enough to be worth not taking unasked.
 pub const COUNTED: u64 = 64 * 1024 * 1024;
 
