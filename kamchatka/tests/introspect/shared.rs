@@ -434,6 +434,104 @@ async fn the_answers_on_the_lower_limit_do_not_grow_with_the_session() {
     }
 }
 
+/// A call that puts a file's contents where they do not go is refused in a few lines, which still
+/// say what to do about it.
+///
+/// note: these refusals repeat what the model sent. Whole, that was tens of kilobytes in the
+/// context, and where the limit cut it, the advice at the end was lost.
+#[tokio::test]
+async fn a_refusal_does_not_repeat_a_whole_file() {
+    let dir = common::scratch("short-refusals");
+    std::fs::write(dir.join("a.txt"), "hello").expect("a file to act on");
+    let (kernel, _provider, _anchor) = agent(Vec::new());
+    for tool in common::builtin(&dir, true, Limits::default()) {
+        kernel.add_tool(tool);
+    }
+
+    let text = "a line of code;\n".repeat(3_000);
+    let object: serde_json::Value = (0..1_500)
+        .map(|n| (format!("node_modules/package-{n}"), json!("1.0.0")))
+        .collect::<serde_json::Map<_, _>>()
+        .into();
+    let mut spread = object.clone();
+    spread["cmd"] = json!("ls");
+
+    let calls = [
+        (
+            "fs",
+            json!({"action": "write", "path": "p.json", "content": object}),
+            "beside the others",
+        ),
+        (
+            "fs",
+            json!({"action": "edit", "path": "a.txt", "old": "h", "new": object}),
+            "beside the others",
+        ),
+        (
+            "fs",
+            json!({"action": "write", "path": text, "content": "x"}),
+            "do not go in `path`",
+        ),
+        (
+            "fs",
+            json!({"action": "write", "path": format!("{text}/"), "content": "x"}),
+            "do not go in `path`",
+        ),
+        (
+            "fs",
+            json!({"action": "edit", "path": text, "old": "x", "new": "y"}),
+            "do not go in `path`",
+        ),
+        (
+            "fs",
+            json!({"action": "read", "path": text}),
+            "do not go in `path`",
+        ),
+        (
+            "fs",
+            json!({"action": text, "path": "a.txt"}),
+            "it does read",
+        ),
+        ("fs", object.clone(), "and 1492 more"),
+        (
+            "fs",
+            json!({"action": "write", "path": "a.txt", (text.as_str()): "x"}),
+            "It takes `path`",
+        ),
+        ("shell", json!({"action": text, "cmd": "ls"}), "it does run"),
+        ("shell", spread, "It takes `cmd`"),
+        ("context", json!({"action": text}), "this tool does"),
+        ("log", json!({"action": text}), "this tool does"),
+    ];
+    for (id, args, advice) in calls {
+        for args in [args.clone(), json!({ "call": args })] {
+            let made = call("m", id, args);
+            let tool = kernel.tool(id).expect("a registered tool");
+            let said =
+                match nachalnik::Tool::invoke(&*tool, &made, nachalnik::OutputSink::disconnected())
+                    .await
+                {
+                    Ok(out) => {
+                        assert!(out.is_error, "{id}: {}", out.content.to_text());
+                        out.content.to_text().into_owned()
+                    }
+                    Err(e) => e.to_string(),
+                };
+            assert!(said.len() < 2_000, "{id} answered {} bytes", said.len());
+            assert!(said.contains(advice), "{id}: {said}");
+        }
+    }
+
+    // arguments inside `call` and beside it, which is refused by naming the ones beside it
+    let mut both = object;
+    both["call"] = json!({ "action": "read", "path": "a.txt" });
+    let made = call("m", "fs", both);
+    let tool = kernel.tool("fs").expect("a registered tool");
+    let refused = nachalnik::Tool::malformed(&*tool, &made).expect("it is refused");
+    assert!(refused.len() < 2_000, "{} bytes", refused.len());
+    assert!(refused.contains("goes inside `call`"), "{refused}");
+}
+
 /// `shell` says where its output is cut off, and says the number this session is holding.
 ///
 /// note: it said "long output is cut off at the end", which a model finds the edge of by spending

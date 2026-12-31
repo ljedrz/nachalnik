@@ -99,10 +99,7 @@ fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, BoxError> {
         Value::Object(held) if !held.is_empty() => Err(format!(
             "`{name}` is text, and this one is an object holding {}: every argument goes beside \
              the others rather than inside one, and nothing was done",
-            held.keys()
-                .map(|key| format!("`{key}`"))
-                .collect::<Vec<_>>()
-                .join(", ")
+            listed(held.keys().map(String::as_str))
         )
         .into()),
         other => Err(format!(
@@ -120,14 +117,40 @@ fn arg<'a>(args: &'a Value, name: &str) -> Result<&'a str, BoxError> {
 /// Quoted whole, a two-hundred-kilobyte string passed as a number went into the context, the
 /// record and every save as the error about it.
 pub(crate) fn quoted(value: &Value) -> String {
-    let text = value.to_string();
+    clipped(&value.to_string())
+}
+
+/// Text the model passed, cut as [`quoted`] cuts a value.
+pub(crate) fn clipped(text: &str) -> String {
     match text.chars().nth(ops::SHOWN) {
-        None => text,
+        None => text.to_owned(),
         Some(_) => format!(
             "{}... ({} bytes)",
             text.chars().take(ops::SHOWN).collect::<String>(),
             text.len()
         ),
+    }
+}
+
+/// The names a model gave its arguments, as a refusal lists them: the first few, each cut as
+/// [`clipped`] cuts it, and how many more there were.
+///
+/// note: a model that writes a JSON file as an object rather than as text passes the file's own
+/// keys as names, and a lock file has thousands. Listed whole, they filled the answer up to its
+/// limit, and what to do about it came after them and was cut off.
+pub(crate) fn listed<'a>(names: impl IntoIterator<Item = &'a str>) -> String {
+    const MOST: usize = 8;
+
+    let mut names = names.into_iter();
+    let shown: Vec<String> = names
+        .by_ref()
+        .take(MOST)
+        .map(|name| format!("`{}`", clipped(name)))
+        .collect();
+    let shown = shown.join(", ");
+    match names.count() {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
     }
 }
 

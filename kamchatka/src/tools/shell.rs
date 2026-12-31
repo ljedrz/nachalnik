@@ -618,7 +618,8 @@ impl Tool for Shell {
                 .as_str()
                 .map_or_else(|| named.to_string(), str::to_owned);
             return Some(format!(
-                "`{named}` is not something `shell` does; it does run"
+                "`{}` is not something `shell` does; it does run",
+                crate::tools::clipped(&named)
             ));
         }
         // the rule the other tools hold to: an ignored argument comes back as a real answer - the
