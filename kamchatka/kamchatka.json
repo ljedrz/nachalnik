@@ -39,9 +39,9 @@
   "auto-deny-servers": [],
   "on-ask": "deny",
   "max-run-seconds": null,
-  "max-silence-seconds": null,
+  "max-silence-seconds": 150,
   "silence-notice-seconds": 10,
-  "mcp-timeout-seconds": null,
+  "mcp-timeout-seconds": 600,
   "max-spend-tokens": null,
   "no-record": false,
   "border-color": "#1A936F"
