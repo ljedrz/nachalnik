@@ -62,6 +62,11 @@ limit for `--max-spend-tokens` and `--max-requests-per-turn`.
 given up on: before its first word, or between two. The default is 150. A free endpoint under load
 can hold a request in its queue for longer than that and then answer it normally.
 
+`--silence-notice-seconds 60` is how long an answer may say nothing before a line says so. The
+default is 10, and `0` turns the line off. It only changes when the line first appears: after that
+it is repeated every 30 seconds, and `--max-silence-seconds` still decides when the request is given
+up on. It helps with a local model that takes a while to read a long prompt.
+
 `--max-spend-tokens 50000` stops a run, because a model stuck in a loop stays within any deadline.
 The unit is tokens (`input + output`, as the provider reports them, including `fork`s); there are no
 prices. It is a stopping point rather than a hard cap, because a response's cost is known only once
@@ -586,7 +591,7 @@ does a key that does not apply to the current run: `max-run-seconds` and `on-ask
 `deny`) with `--serve` or `--web`. Things that only apply to one run (a message, `-r`, `-f`,
 `--headless`) have no key.
 
-Two keys have no command-line equivalent:
+Three keys have no command-line equivalent:
 
 - **`border-color`**, six hex digits, is the colour of the window border and of the marker showing
   which part of the screen has the keys. The default is `#1A936F`; `null` uses the terminal's own
@@ -595,6 +600,9 @@ Two keys have no command-line equivalent:
 - **`tools`** sets which of the six tools a session starts with; all of them if omitted. `[]` offers
   none; `null` and unknown names are refused. `/tools toggle ID` turns one off or on during a
   session.
+- **`output-limits`** sets how many bytes of a call's output the model is shown, per permission, as
+  in `{"fs:read": 64000, "exec:run": 16000}`. Permissions you leave out keep their default. `0` and
+  unknown names are refused. `/limit` lists the limits and changes one during a session.
 
 **Without `--config-file`, two places are checked**: `./kamchatka.json`, then
 `kamchatka/kamchatka.json` under `XDG_CONFIG_HOME` or `~/.config`. A file found this way is named
