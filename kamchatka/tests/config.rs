@@ -805,6 +805,8 @@ fn the_shipped_file_is_complete_and_grants_nothing() {
     }
     assert_eq!(shipped["max-requests-per-turn"], json!(8));
     assert_eq!(shipped["silence-notice-seconds"], json!(10));
+    assert_eq!(shipped["max-silence-seconds"], json!(150));
+    assert_eq!(shipped["mcp-timeout-seconds"], json!(600));
     let limits: std::collections::BTreeMap<String, usize> =
         kamchatka::tools::Limits::new().all().into_iter().collect();
     assert_eq!(shipped["tool-output-limits"], json!(limits));

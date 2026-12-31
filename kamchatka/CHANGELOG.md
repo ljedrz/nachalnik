@@ -22,6 +22,11 @@ minor bump may break you.
   may be silent before a line such as `has said nothing for 10s` appears.** The default is still 10,
   and `0` turns the line off. `--max-silence-seconds` still decides when the request is given up on.
 
+### changed
+
+- **The shipped settings file gives `max-silence-seconds` and `mcp-timeout-seconds` their defaults**,
+  150 and 600, where it had `null`. Nothing behaves differently.
+
 ## [0.25.0] - 2026-12-30
 
 ### breaking
