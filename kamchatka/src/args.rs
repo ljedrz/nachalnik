@@ -311,6 +311,12 @@ pub struct Args {
     #[arg(long, value_name = "SECONDS")]
     pub max_silence_seconds: Option<u64>,
 
+    /// How many seconds the model's answer may say nothing before a line says so; 10 unless given,
+    /// and `0` never says it. For a model that is always slow to start. It gives nothing up:
+    /// `--max-silence-seconds` does that.
+    #[arg(long, value_name = "SECONDS")]
+    pub silence_notice_seconds: Option<u64>,
+
     /// How many seconds a call to an MCP server's tool may wait for its answer before it is given
     /// up on. 600 unless given. `0` waits as long as the server takes.
     #[arg(long, value_name = "SECONDS")]
@@ -357,6 +363,11 @@ pub struct Args {
     /// session starts.
     #[arg(skip)]
     pub tools: Option<Vec<String>>,
+
+    /// The output limits a session starts with, by subject, which only a settings file can say.
+    /// See `Settings::output_limits`.
+    #[arg(skip)]
+    pub output_limits: std::collections::BTreeMap<String, usize>,
 }
 
 impl Args {
@@ -386,6 +397,7 @@ impl Args {
             flat_tool_arguments,
             send_reasoning,
             tools,
+            output_limits,
             no_sandbox,
             sandbox_write,
             sandbox_read,
@@ -399,6 +411,7 @@ impl Args {
             on_ask,
             max_run_seconds,
             max_silence_seconds,
+            silence_notice_seconds,
             mcp_timeout_seconds,
             max_spend_tokens,
             discard_cut_off_output,
@@ -439,6 +452,7 @@ impl Args {
             auto_deny_servers,
             max_run_seconds,
             max_silence_seconds,
+            silence_notice_seconds,
             mcp_timeout_seconds,
             max_spend_tokens,
             discard_cut_off_output,
@@ -477,9 +491,9 @@ impl Args {
                 self.border_color = Some(border);
             }
         }
-        // the other one has no argument to lose to. `Setup::wire` checks the names, since the tools
-        // it would check against are the ones it is about to build
+        // the other two have no argument to lose to. `Setup::check` checks the names in both
         self.tools = tools;
+        self.output_limits = output_limits.unwrap_or_default();
         if let Some(on_ask) = on_ask.filter(|_| !typed("on_ask")) {
             self.on_ask = OnAsk::from_str(&on_ask, true).map_err(|_| {
                 // validated strictly, not with clap's "invalid variant: maybe". A settings file has
@@ -839,6 +853,7 @@ impl Args {
                 .chain(self.auto_deny_servers.iter().cloned().map(Subject::Server))
                 .collect(),
             tools: self.tools.clone(),
+            output_limits: self.output_limits.clone(),
             system: self.system_prompt.clone(),
             files: self.file.clone(),
             #[cfg(feature = "shell-advisor")]
@@ -1026,6 +1041,9 @@ impl Args {
         .context("could not reach the model")?;
         if let Some(seconds) = self.max_silence_seconds {
             provider.set_patience(std::time::Duration::from_secs(seconds));
+        }
+        if let Some(seconds) = self.silence_notice_seconds {
+            provider.set_notice_after(std::time::Duration::from_secs(seconds));
         }
 
         Ok(provider)

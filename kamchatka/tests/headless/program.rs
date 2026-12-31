@@ -2331,7 +2331,7 @@ async fn the_deadline_ends_the_program_itself() {
 }
 
 /// `--max-silence-seconds` is how long the program waits on an answer that says nothing, and `0` is
-/// refused.
+/// refused. `silence-notice-seconds`, here from a settings file, is when a line says so.
 ///
 /// note: it was a fixed two and a half minutes, and a free endpoint under load can queue a request
 /// for longer than that before answering it, so every request was given up on. The listener takes
@@ -2360,14 +2360,19 @@ async fn the_patience_given_is_how_long_a_silent_answer_is_waited_on() {
         }
     });
 
+    let file = common::scratch("silence-notice").join("kamchatka.json");
+    std::fs::write(&file, r#"{ "silence-notice-seconds": 1 }"#).expect("a settings file");
+
     let output = common::command()
+        .arg("--config-file")
+        .arg(&file)
         .args([
             "--headless",
             "--no-record",
             "-m",
             "nothing",
             "--max-silence-seconds",
-            "2",
+            "3",
             "--max-run-seconds",
             "60",
         ])
@@ -2385,7 +2390,8 @@ async fn the_patience_given_is_how_long_a_silent_answer_is_waited_on() {
         .expect("the binary under test is built");
     let said = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(1), "{said}");
-    assert!(said.contains("2s"), "it says how long it waited: {said}");
+    assert!(said.contains("3s"), "it says how long it waited: {said}");
+    assert!(said.contains("has not answered for 1s"), "{said}");
 
     let (ok, said) = {
         let output = common::command()

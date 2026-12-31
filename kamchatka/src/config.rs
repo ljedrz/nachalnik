@@ -15,7 +15,10 @@
 //! nothing is the failure this format is most likely to have, and serde names the offending field
 //! and lists the ones it knows, which is a better error than anything worth writing by hand.
 
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -24,8 +27,8 @@ use serde::{Deserialize, Serialize};
 /// note: the names are the arguments' own, with `-` where the argument has one, so that reading a
 /// file is reading `--help`. The ones left out are the ones that are not settings: a message, a
 /// session to resume and a file to attach belong to an invocation rather than to a project, and
-/// `--headless` decides itself from whether stdout is a terminal. `border-color` and `tools` go the
-/// other way - settings with no argument - and the notes on them say why.
+/// `--headless` decides itself from whether stdout is a terminal. `border-color`, `tools` and
+/// `output-limits` go the other way - settings with no argument - and the notes on them say why.
 ///
 /// note: it serializes as well as deserializes, and every field is written even when it is `null`,
 /// so a settings file is something a program can produce rather than only consume. `kamchatka.json`
@@ -81,6 +84,16 @@ pub struct Settings {
     /// shipped file lists every tool instead; all of them is leaving the key out.
     #[serde(default, deserialize_with = "not_null")]
     pub tools: Option<Vec<String>>,
+    /// How many bytes of a call's output the model is shown, by the subject the call needs, as in
+    /// `{"fs:read": 64000}`. A subject left out keeps its default.
+    ///
+    /// note: a key with no argument behind it, as `tools` is: `/limit` changes one during a
+    /// session, and this says where they start.
+    ///
+    /// note: a limit named here is used as it is, as one set with `/limit` is, and is not lowered
+    /// on a small context window. That is why the shipped file has an empty map rather than the
+    /// defaults written out: a copy of them would stop the window from lowering any.
+    pub output_limits: Option<BTreeMap<String, usize>>,
     /// Whether to run with no confinement at all, as `--no-sandbox` does: the shell unconfined,
     /// and `fs` no longer held to the working directory.
     pub no_sandbox: Option<bool>,
@@ -108,6 +121,8 @@ pub struct Settings {
     pub max_run_seconds: Option<u64>,
     /// Seconds a model's answer may say nothing before the request is given up on.
     pub max_silence_seconds: Option<u64>,
+    /// Seconds a model's answer may say nothing before a line says so; `0` never says it.
+    pub silence_notice_seconds: Option<u64>,
     /// Seconds a call to an MCP server's tool may wait for its answer; `0` waits for ever.
     pub mcp_timeout_seconds: Option<u64>,
     /// Tokens the provider may charge for the session before it stops.
