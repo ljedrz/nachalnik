@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::{
     markup::{quoted, status_and_words, unmarked},
-    waiting::{Asking, HEARTBEAT, LARGEST, Silence, Vigil, gone_quiet, stalled, too_large},
+    waiting::{Asking, HEARTBEAT, LARGEST, QUIET, Silence, Vigil, gone_quiet, stalled, too_large},
 };
 
 /// What one dialect makes of the events in a stream.
@@ -163,7 +163,7 @@ pub(crate) async fn read(
     let mut stopped = Stopped::Done;
     // whether that marker arrived, which a clean close is told apart from below
     let mut marked = false;
-    let mut vigil = Vigil::waiting(asking.patience);
+    let mut vigil = Vigil::waiting(asking.notice_after, asking.patience);
 
     if let Some(encoded) = compressed(asking.model, response.headers()) {
         return Err(encoded);
@@ -227,15 +227,18 @@ pub(crate) async fn read(
                     stopped = interrupted(&*events);
                     break;
                 }
-                let silence = vigil.waited();
                 // note: a finish followed by quiet means the server has said all it will and kept
                 // the connection open without a `[DONE]`. Usage may follow a finish, with it or
-                // straight after, so the first silence worth mentioning is enough to stop waiting
-                // for it
-                if events.finished() && !matches!(silence, Silence::Ordinary) {
-                    break;
+                // straight after, so a short silence is enough to stop waiting for it. `QUIET` and
+                // not the caller's `notice_after`, which is about what a person is told: a notice
+                // put off for minutes would hold a finished turn for as long
+                if events.finished() {
+                    if vigil.silent() >= QUIET.min(asking.patience) {
+                        break;
+                    }
+                    continue;
                 }
-                match silence {
+                match vigil.waited() {
                     Silence::Enough if seen.is_empty() => {
                         return Err(stalled(asking.model, asking.patience));
                     }

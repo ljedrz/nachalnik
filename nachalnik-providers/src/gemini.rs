@@ -56,6 +56,9 @@ pub struct Gemini {
     /// How long a stream may say nothing before the request is given up on; see
     /// [`Dialect::set_patience`].
     patience: Mutex<std::time::Duration>,
+    /// How long an answer may say nothing before a notice says so; see
+    /// [`Dialect::set_notice_after`].
+    notice_after: Mutex<std::time::Duration>,
     notice: Mutex<Option<String>>,
     /// What the model's listing published about the parameters it takes.
     listed: Mutex<Listed>,
@@ -137,6 +140,7 @@ impl Gemini {
             attempts: AtomicUsize::new(0),
             tries: AtomicUsize::new(RETRIES),
             patience: Mutex::new(crate::waiting::PATIENCE),
+            notice_after: Mutex::new(crate::waiting::QUIET),
             notice: Mutex::new(None),
             listed: Mutex::new(Listed::default()),
         }
@@ -163,6 +167,14 @@ impl Gemini {
     #[must_use]
     pub fn with_patience(self, patience: std::time::Duration) -> Self {
         *self.patience.lock() = patience;
+        self
+    }
+
+    /// Reports a silence once it has lasted this long, rather than ten seconds;
+    /// `Duration::ZERO` never does. See [`Dialect::set_notice_after`].
+    #[must_use]
+    pub fn with_notice_after(self, silence: std::time::Duration) -> Self {
+        *self.notice_after.lock() = silence;
         self
     }
 
@@ -585,6 +597,7 @@ impl Provider for Gemini {
             deltas: &deltas,
             notice: &self.notice,
             tries: self.tries.load(Ordering::SeqCst),
+            notice_after: *self.notice_after.lock(),
             patience: *self.patience.lock(),
         };
 
@@ -855,6 +868,10 @@ impl Endpoint for Gemini {
 impl Dialect for Gemini {
     fn set_patience(&self, patience: std::time::Duration) {
         *self.patience.lock() = patience;
+    }
+
+    fn set_notice_after(&self, silence: std::time::Duration) {
+        *self.notice_after.lock() = silence;
     }
 
     fn set_tries(&self, tries: usize) {

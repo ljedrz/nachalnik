@@ -5,6 +5,14 @@ All notable changes to this crate are recorded here. The format follows
 [semantic versioning](https://semver.org/spec/v2.0.0.html) - with the usual pre-1.0 caveat that a
 minor bump may break you.
 
+## [unreleased]
+
+### added
+
+- **You can set how long a model may be silent before a notice says so.** Use `with_notice_after`
+  on a provider, or `Dialect::set_notice_after`. The default is still 10 seconds, and
+  `Duration::ZERO` turns these notices off.
+
 ## [0.13.0] - 2026-12-30
 
 ### breaking

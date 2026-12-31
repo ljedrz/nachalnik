@@ -266,6 +266,7 @@ pub(super) async fn respond(
         deltas: &deltas,
         notice: &provider.notice,
         tries: provider.tries(),
+        notice_after: provider.notice_after(),
         patience: provider.patience(),
     };
 

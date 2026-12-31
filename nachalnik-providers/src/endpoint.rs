@@ -136,6 +136,19 @@ pub trait Dialect: Endpoint + Provider {
         let _ = patience;
     }
 
+    /// How long an answer may say nothing before [`Endpoint::take_notice`] has a line saying so.
+    /// Ten seconds unless set, and `Duration::ZERO` never says it. Counted in whole seconds.
+    ///
+    /// note: it changes only when the first notice comes. Later ones follow every thirty seconds,
+    /// and [`Self::set_patience`] decides when the request is given up on, so a notice due after
+    /// that never comes. A local model that takes a minute to read a long prompt is silent for all
+    /// of it, and a notice on every turn is not useful there.
+    ///
+    /// note: defaults to doing nothing, for a dialect that reports no silence.
+    fn set_notice_after(&self, silence: std::time::Duration) {
+        let _ = silence;
+    }
+
     /// The projection this dialect can carry.
     ///
     /// note: here beside `to_wire`, which must honour it, because decided in two places they drift.

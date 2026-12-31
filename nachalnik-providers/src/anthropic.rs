@@ -103,6 +103,9 @@ pub struct Anthropic {
     /// How long a stream may say nothing before the request is given up on; see
     /// [`Dialect::set_patience`].
     patience: Mutex<std::time::Duration>,
+    /// How long an answer may say nothing before a notice says so; see
+    /// [`Dialect::set_notice_after`].
+    notice_after: Mutex<std::time::Duration>,
     /// Whether an instruction added mid-session is sent where it stands, as a `system` message,
     /// rather than joined into `system` at the top: until the model says it takes no such message.
     in_place: AtomicBool,
@@ -151,6 +154,7 @@ impl Anthropic {
             attempts: AtomicUsize::new(0),
             tries: AtomicUsize::new(RETRIES),
             patience: Mutex::new(crate::waiting::PATIENCE),
+            notice_after: Mutex::new(crate::waiting::QUIET),
             in_place: AtomicBool::new(true),
             notice: Mutex::new(None),
             app: Attribution::default(),
@@ -189,6 +193,14 @@ impl Anthropic {
     #[must_use]
     pub fn with_patience(self, patience: std::time::Duration) -> Self {
         *self.patience.lock() = patience;
+        self
+    }
+
+    /// Reports a silence once it has lasted this long, rather than ten seconds;
+    /// `Duration::ZERO` never does. See [`Dialect::set_notice_after`].
+    #[must_use]
+    pub fn with_notice_after(self, silence: std::time::Duration) -> Self {
+        *self.notice_after.lock() = silence;
         self
     }
 
@@ -751,6 +763,7 @@ impl Anthropic {
             deltas,
             notice: &self.notice,
             tries: self.tries.load(Ordering::SeqCst),
+            notice_after: *self.notice_after.lock(),
             patience: *self.patience.lock(),
         };
 
@@ -1048,6 +1061,10 @@ impl Endpoint for Anthropic {
 impl Dialect for Anthropic {
     fn set_patience(&self, patience: std::time::Duration) {
         *self.patience.lock() = patience;
+    }
+
+    fn set_notice_after(&self, silence: std::time::Duration) {
+        *self.notice_after.lock() = silence;
     }
 
     fn set_tries(&self, tries: usize) {
