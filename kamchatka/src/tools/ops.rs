@@ -718,13 +718,13 @@ impl Misread {
                 "arguments inside `{WRAPPER}` and beside it ({}), and nothing was done. This tool \
                  takes no `{WRAPPER}`: every argument goes at the top level, beside `action`, and \
                  reading one of the two places would have answered a call nobody made.",
-                named(&beside.iter().map(String::as_str).collect::<Vec<_>>())
+                super::listed(beside.iter().map(String::as_str))
             ),
             (Self::Both(beside), _) => format!(
                 "arguments inside `{WRAPPER}` and beside it ({}), and nothing was done. Every \
                  argument goes inside `{WRAPPER}`, `action` included: reading one of the two \
                  places would have answered a call nobody made.",
-                named(&beside.iter().map(String::as_str).collect::<Vec<_>>())
+                super::listed(beside.iter().map(String::as_str))
             ),
         }
     }
@@ -774,20 +774,16 @@ pub(crate) fn unplaced(given: &Value, args: &Value, ops: &[&str]) -> String {
             None => String::new(),
         },
         Value::Null => {
-            let keys: Vec<String> = args
+            let keys = args
                 .as_object()
-                .map(|it| it.keys().map(|key| format!("`{key}`")).collect())
+                .map(|it| super::listed(it.keys().map(String::as_str)))
                 .unwrap_or_default();
             match (keys.is_empty(), given.get(WRAPPER).is_some()) {
                 (true, _) => String::new(),
-                (false, true) => format!(
-                    " Its `{WRAPPER}` holds {} and no `action`.",
-                    keys.join(", ")
-                ),
-                (false, false) => format!(
-                    " Its arguments are {}, and none of them is `action`.",
-                    keys.join(", ")
-                ),
+                (false, true) => format!(" Its `{WRAPPER}` holds {keys} and no `action`."),
+                (false, false) => {
+                    format!(" Its arguments are {keys}, and none of them is `action`.")
+                }
             }
         }
         _ => String::new(),
@@ -847,8 +843,9 @@ pub(crate) fn unread(op: &str, args: &Value, ops: &[Op]) -> Option<String> {
         .collect();
 
     Some(format!(
-        "`{op}` does not take `{stray}`{whose}. It takes {}, and nothing was done: a call that \
+        "`{op}` does not take `{}`{whose}. It takes {}, and nothing was done: a call that \
          ignored an argument would have answered as if you had never given it.",
+        super::clipped(stray),
         // note: what it *offers*, so a tolerated argument is not named here. `label` is read by the
         // four that move an item only so that a call giving one can be told what it meant, and
         // listing it among the arguments they take would be the advertisement `Arg::tolerated`

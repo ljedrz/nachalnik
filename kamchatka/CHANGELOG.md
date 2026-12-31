@@ -27,6 +27,14 @@ minor bump may break you.
 - **The shipped settings file gives `max-silence-seconds` and `mcp-timeout-seconds` their defaults**,
   150 and 600, where it had `null`. Nothing behaves differently.
 
+### fixed
+
+- **A refused call no longer repeats everything the model sent.** When a model put a file's contents
+  in `path` or `action`, or wrote a JSON file as an object instead of text, the refusal repeated all
+  of it. That could fill the answer up to its limit and cut off the advice at the end. Refusals now
+  show the first 200 characters, and the first eight names of a long list. A `path` of 4,096 bytes
+  or more is refused before you are asked about the call.
+
 ## [0.25.0] - 2026-12-30
 
 ### breaking

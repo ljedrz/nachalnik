@@ -331,7 +331,8 @@ fn malformed(call: &ToolCall, schema: &Value, ops: &[Op]) -> Option<String> {
 /// What to say about an action nobody implements.
 fn unknown(action: &str, known: &[&str]) -> String {
     format!(
-        "there is no `{action}`; this tool does {}",
+        "there is no `{}`; this tool does {}",
+        crate::tools::clipped(action),
         known.join(", ")
     )
 }

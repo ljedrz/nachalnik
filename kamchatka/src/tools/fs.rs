@@ -153,6 +153,9 @@ const WHERE_GREP: &str = "a file to search, or a directory to search everything 
                           working directory if left out. When the `glob` argument is given, a \
                           file that does not match it is skipped, even one named here";
 
+/// The size a path has to be under, in bytes: Linux's `PATH_MAX`.
+const LONGEST: usize = 4096;
+
 /// Everything a session may do to a file, as one tool.
 pub(super) struct Fs {
     read: Read,
@@ -206,7 +209,10 @@ impl Fs {
                     "no `action`, and nothing was done; `fs` does {does}, named in `action`.{more}"
                 ),
                 Value::String(named) => {
-                    format!("`{named}` is not something `fs` does; it does {does}.{more}")
+                    format!(
+                        "`{}` is not something `fs` does; it does {does}.{more}",
+                        crate::tools::clipped(named)
+                    )
                 }
                 other => format!(
                     "`action` is one word, and this one is {}; nothing was done. `fs` does {does}.",
@@ -217,6 +223,15 @@ impl Fs {
 
         if let Some(refusal) = unread(&action, &args, &self.ops) {
             return Err(refusal);
+        }
+        // note: before anything reads the path, because what refuses one names it, some of them
+        // more than once. A model that put a file's contents in `path` got them all back
+        if let Some(path) = args["path"].as_str().filter(|path| path.len() >= LONGEST) {
+            return Err(format!(
+                "`path` is longer than any path can be, and nothing was done. What arrived was \
+                 `{}`. A file's contents do not go in `path`.",
+                crate::tools::clipped(path)
+            ));
         }
 
         Ok((args, action))
